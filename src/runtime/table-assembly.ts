@@ -139,7 +139,16 @@ export function assembleTable(deps: TableDeps): AssembledTable {
   const onError = deps.onError ?? (() => {});
   const aidm = actorId("aidm");
   const seat = deps.humanSeat ?? {};
-  const humanId = seat === "none" ? undefined : (seat.id ?? actorId("player"));
+  // The human seat's engine id MUST be the roster's actorId — the `/check`
+  // handler resolves the invoker to that id, so a made-up "player" id splits
+  // the identity and strands the DM's pending check (#46 live bug: 「你当前
+  // 没有待掷的检定」while a check sat registered under "player").
+  const rosterHumanEntry =
+    seat !== "none"
+      ? (deps.rosterStore.get(deps.campaign) ?? []).find((e) => e.kind === "human")
+      : undefined;
+  const humanId =
+    seat === "none" ? undefined : (seat.id ?? rosterHumanEntry?.actorId ?? actorId("player"));
 
   // Observability: one tap per agent into the shared sink.
   const sink = deps.traceSink;
@@ -175,11 +184,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
   // The human player's real Discord id (cue @真人, #56): explicit override
   // first, then the campaign roster's first human seat.
   const humanDiscordId =
-    seat !== "none"
-      ? (seat.discordUserId ??
-        (deps.rosterStore.get(deps.campaign) ?? []).find((e) => e.kind === "human")
-          ?.discordUserId)
-      : undefined;
+    seat !== "none" ? (seat.discordUserId ?? rosterHumanEntry?.discordUserId) : undefined;
 
   const cast = assembleAidmCast({
     rosterStore: deps.rosterStore,

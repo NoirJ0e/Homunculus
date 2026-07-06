@@ -71,6 +71,8 @@ describe("assembleTable — 牌桌装配 deep module", () => {
     const table = base();
     expect(table.teammates.map((t) => t.personaCore.name)).toEqual(["周慎", "铁拳·冈"]);
     expect(table.degraded).toBe(false);
+    // #46 live fix: the human seat's engine id IS the roster actorId (the
+    // `/check` handler resolves the invoker to it) — never a made-up "player".
     expect(table.humanId).toBe(HUMAN);
     // The prompt carries the cast by REAL name (#58) and the scene id.
     expect(table.systemPrompt).toContain("周慎");
@@ -116,6 +118,28 @@ describe("assembleTable — 牌桌装配 deep module", () => {
     const pooled = base({ botPool: [bot], guildId: "g1" });
     expect(pooled.substrate).toBeInstanceOf(MultiBotSubstrate);
     expect(nicknames).toEqual(["周慎"]); // pool of 1 → first teammate bound, rest overflow
+  });
+
+  test("#46 检定环身份：真人席 id 从 roster 派生（如 Discord user id），显式 seat.id 可覆盖", async () => {
+    const uid = actorId("701803840193691649"); // set-roster 登记的真实形态
+    const table = base({
+      rosterStore: {
+        get: () => [
+          { actorId: uid, kind: "human", approved: true, discordUserId: "701803840193691649" },
+          { actorId: ZHOU, kind: "ai", approved: true },
+        ],
+        set() {},
+        markApproved() {},
+      },
+    });
+    // 引擎席位 = roster actorId → DM 的 call_check 与 /check handler 查的是同一个 id。
+    expect(table.humanId).toBe(uid);
+    await table.referee.callCheck(uid, "调查", "12");
+    expect(table.referee.pendingCheckFor(uid)).toBeDefined();
+    expect(table.systemPrompt).toContain(uid);
+
+    const overridden = base({ humanSeat: { id: actorId("custom-id") } });
+    expect(overridden.humanId).toBe(actorId("custom-id"));
   });
 
   test('humanSeat:"none" 的全 AI 诊断桌：真人不在场（点名真人被拒）、prompt 无真人席', async () => {
