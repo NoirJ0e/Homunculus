@@ -7,6 +7,8 @@ import { dmQueryStream } from "../adapters/agent-sdk/sdk-runner.js";
 import type { PoolBot } from "../adapters/discord/bot-pool.js";
 import { buildConciergePrompt } from "../adapters/agent-sdk/concierge-prompt.js";
 import { createCardMcpServer, type CardDraftTarget } from "../adapters/agent-sdk/card-mcp.js";
+import { buildCardAssistantPrompt } from "../adapters/agent-sdk/card-assistant-prompt.js";
+import type { CampaignBible } from "../domain/campaign.js";
 import { assembleTable } from "./table-assembly.js";
 import { createDiscordAdminMcpServer } from "../adapters/agent-sdk/discord-admin-mcp.js";
 import { createGenesisMcpServer } from "../adapters/agent-sdk/genesis-mcp.js";
@@ -324,13 +326,6 @@ export function makeRunners(deps: RunnerDeps): Runners {
   return { runConciergeQuery, runAidmQuery, runCardCreationQuery, deleteSession };
 }
 
-/** The open-card 开卡向导 system prompt (ADR-0012 Phase 5; hold_card 管线 arch-C2). */
-const CARD_ASSISTANT_PROMPT =
-  "你是开卡向导：用轻松对话帮玩家把一个角色概念落成一张卡——名字、性格、目标、背景。" +
-  "不要主持游戏、不要叙事。聊清楚后复述确认；玩家认可这一版人设时，调用 `hold_card` 工具" +
-  "把它落成草稿（名字/性格/目标），然后提示他用 `/verify-card` 交审。" +
-  "玩家改主意就继续聊，聊定再调一次 `hold_card` 覆盖旧草稿。";
-
 /**
  * Build the `startAssistant` seam the `/create-character-card` handler injects
  * (#34). Each call spins up a streaming-input `query()` bound to ONE open-card
@@ -350,15 +345,20 @@ export function makeCardCreationAssistant(deps: {
   /** The thread's draft landing target (session + campaign rule system); see
    *  {@link CardDraftTarget}. Undefined → the hold tool reports "no session". */
   readonly resolveDraftTarget: (threadId: string) => CardDraftTarget | undefined;
+  /** The campaign's registered bible — its NON-SECRET framing feeds the
+   *  assistant's prompt (#46 live fix: a D&D dungeon-crawl table was offered a
+   *  modern-day office worker). Undefined → generic prompt. */
+  readonly bibleFor?: (campaign: CampaignId) => CampaignBible | undefined;
   readonly onError?: (where: string, error: unknown) => void;
-}): (threadId: string) => (text: string) => void {
+}): (threadId: string, campaign?: CampaignId) => (text: string) => void {
   const onError = deps.onError ?? (() => {});
-  return (threadId: string) => {
+  return (threadId: string, campaign?: CampaignId) => {
     const channel = new StreamInputChannel();
+    const bible = campaign !== undefined ? deps.bibleFor?.(campaign) : undefined;
     const stream = query({
       prompt: channel.iterable,
       options: {
-        systemPrompt: CARD_ASSISTANT_PROMPT,
+        systemPrompt: buildCardAssistantPrompt(bible),
         mcpServers: { card: createCardMcpServer(() => deps.resolveDraftTarget(threadId)) },
         allowedTools: ["mcp__card__hold_card"],
         permissionMode: "bypassPermissions",

@@ -31,9 +31,11 @@ export interface CreateCharacterCardDeps {
   readonly resolveCampaign: (event: CommandEvent) => CampaignId;
   /**
    * Start the open-card assistant for the thread, returning its streaming
-   * `deliver`. Live impl spins up a `query()`; tests return a recording stub.
+   * `deliver`. The campaign rides along so the assistant's prompt carries the
+   * table's non-secret framing (#46 live fix). Live impl spins up a `query()`;
+   * tests return a recording stub.
    */
-  readonly startAssistant: (threadId: string) => (text: string) => void;
+  readonly startAssistant: (threadId: string, campaign?: CampaignId) => (text: string) => void;
   /** Post the onboarding message into the new thread. */
   readonly postOnboarding: (threadId: string, text: string) => Promise<void>;
 }
@@ -50,7 +52,7 @@ export function createCreateCharacterCardHandler(deps: CreateCharacterCardDeps):
     const threadName = `开卡-${event.invokerId}`;
     const threadId = await deps.createThread(event.channelId, threadName);
 
-    const deliver = deps.startAssistant(threadId);
+    const deliver = deps.startAssistant(threadId, campaign);
     const session = new CardCreationSession({
       threadId,
       actorId: actor,

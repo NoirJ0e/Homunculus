@@ -182,6 +182,9 @@ const startCardAssistant = makeCardCreationAssistant({
     if (!session) return undefined;
     return { session, system: campaignStore.get(session.campaignId)?.system ?? "coc7" };
   },
+  // #46 live fix — the assistant's prompt carries the campaign's non-secret
+  // framing (system/tone/levelBand) so it stops inventing off-table personas.
+  bibleFor: (campaign) => campaignStore.get(campaign),
   onError: (where, error) => console.error(`[card-assistant-error] ${where}`, error),
 });
 
