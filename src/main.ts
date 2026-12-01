@@ -33,6 +33,7 @@ import { FileCardWriter, FileCardStore } from "./adapters/store/file-card-store.
 import { FileExceptionStore } from "./adapters/store/file-exception-store.js";
 import { FileTraceSink } from "./adapters/trace/file-trace-sink.js";
 import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
+import { LOBBY } from "./adapters/web/protocol.js";
 import { startWebServer } from "./adapters/web/server.js";
 import { Dispatcher, type Routing } from "./runtime/dispatcher.js";
 import { CardCreationSessionTable } from "./runtime/card-creation-session.js";
@@ -88,6 +89,7 @@ const say: Say = (room, who, text) => {
 };
 /** A room is "<campaign>/<scene>" (see roomOf); the server rejects "/" in ids. */
 const campaignOf = (room: string): CampaignId => campaignId(room.slice(0, room.indexOf("/")));
+const lobbyRoom = roomOf(LOBBY.campaign, LOBBY.scene);
 const aidmRouting = (room: string): Routing => ({
   campaign: campaignOf(room),
   role: "aidm",
@@ -137,6 +139,12 @@ const runners = makeRunners({
   },
   humanSeat: { id: human.actorId, username: human.name },
   campaignStore,
+  // The local player opened it → they own it (the owner capture ADR-0012 left
+  // for provisioning); then send the lobby page to the new campaign.
+  onCampaignCreated: (campaign, premise) => {
+    metaStore.set(campaign, { ownerId: cfg.humanId, title: premise });
+    hub.publish(lobbyRoom, { kind: "goto", campaign, scene: "main" });
+  },
   soulStore,
   rosterStore,
   defaultArchetype: cfg.defaultArchetype,
@@ -290,7 +298,11 @@ const server = await startWebServer(
     humanFor: () => human,
     onInbound: (route, inbound) => {
       const room = roomOf(route.campaign, route.scene);
-      dispatcher.deliver(aidmRouting(room), {
+      const routing: Routing =
+        room === lobbyRoom
+          ? { campaign: route.campaign, role: "concierge", scene: route.scene }
+          : aidmRouting(room);
+      dispatcher.deliver(routing, {
         room,
         userId: cfg.humanId,
         turn: inbound.kind === "pass" ? inbound : { kind: "prose", prose: inbound.text },
@@ -321,6 +333,8 @@ const server = await startWebServer(
         await reply(`「${cmd.name}」处理出错：${e instanceof Error ? e.message : String(e)}`);
       }
     },
+    listCampaigns: () =>
+      campaignStore.list().map((id) => ({ id, title: metaStore.get(id)?.title ?? id })),
     staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),
   },
   cfg.port,

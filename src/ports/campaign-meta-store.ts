@@ -1,18 +1,17 @@
 import type { CampaignId } from "../domain/ids.js";
 
 /**
- * Per-campaign meta that is neither bible nor roster (ADR-0012). v1 holds only
- * the campaign OWNER — the Discord user whose id the `isOwner` authority
- * predicate checks for owner-scoped commands (`/开场`, `/批准`, `/set-roster`).
- *
- * The owner is the lobby invoker who created the campaign; the proper capture
- * point is provisioning. As a #33 slice this is persisted by the `set-roster`
- * handler instead (the first owner-gated touch); wiring owner-capture into
- * provisioning is a flagged follow-up.
+ * Per-campaign meta that is neither bible nor roster (ADR-0012): the campaign
+ * OWNER (whose id the `isOwner` authority predicate checks for owner-scoped
+ * commands) and its lobby title. Captured at genesis — the local player who
+ * opened the campaign owns it (#65); `set-roster` still claims an owner-less
+ * campaign (pre-#65 data).
  */
 export interface CampaignMeta {
-  /** Discord user snowflake of the campaign owner. */
+  /** The campaign owner's id (the local player in the Web substrate). */
   readonly ownerId: string;
+  /** Display name for the lobby list (the premise, set at genesis). */
+  readonly title?: string;
 }
 
 export interface CampaignMetaStore {

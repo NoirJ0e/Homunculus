@@ -2,9 +2,9 @@ import { describe, expect, test } from "vite-plus/test";
 import { buildConciergePrompt } from "../src/adapters/agent-sdk/concierge-prompt.js";
 
 /**
- * #26 — the concierge system prompt (ADR-0011). The concierge chats a player
- * into a CampaignSeed (premise / tone / desiredClimax / levelBand), then builds
- * the channel skeleton and writes the routing pointer into the topic.
+ * #26 — the concierge system prompt (ADR-0011, re-cut by ADR-0014 / #65). The
+ * concierge chats a player into a CampaignSeed and registers it via genesis; the
+ * Web page navigates by itself — no channels, no topics.
  *
  * IRON RULE under test: the concierge is provisioning-only. The prompt must
  * guide collecting the four seed fields and must carry NO narrate authorization
@@ -21,10 +21,10 @@ describe("concierge prompt", () => {
     expect(prompt).toContain("levelBand");
   });
 
-  test("describes the provisioning job: skeleton + topic routing pointer", () => {
-    // It should mention building the campaign skeleton and writing the topic.
-    expect(prompt).toMatch(/category|频道|skeleton|骨架/);
-    expect(prompt).toMatch(/topic/);
+  test("registers through genesis_campaign only — no Discord provisioning left (ADR-0014)", () => {
+    expect(prompt).toContain("genesis_campaign");
+    expect(prompt).toContain("system");
+    expect(prompt).not.toMatch(/create_category|set_channel_topic|webhook|topic|Discord/i);
   });
 
   test("carries NO narrate authorization and NO speak-as-character license", () => {

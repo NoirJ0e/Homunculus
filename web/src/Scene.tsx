@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { Inbound, SceneEvent, Speaker } from "../../src/adapters/web/protocol.ts";
+import type {
+  CampaignSummary,
+  Inbound,
+  SceneEvent,
+  Speaker,
+} from "../../src/adapters/web/protocol.ts";
 
 type PostEvent = Extract<SceneEvent, { kind: "post" }>;
 type Waiting = Omit<Extract<SceneEvent, { kind: "waiting" }>, "kind">;
+const scenePath = (campaign: string, scene: string) =>
+  `/c/${encodeURIComponent(campaign)}/s/${encodeURIComponent(scene)}`;
 type Entry = PostEvent & { readonly id: number };
 
 const SPEAKER_STYLE: Record<Speaker["kind"], string> = {
@@ -12,7 +19,16 @@ const SPEAKER_STYLE: Record<Speaker["kind"], string> = {
   system: "text-stone-400",
 };
 
-export function Scene({ campaign, scene }: { campaign: string; scene: string }) {
+/** A room's page. `lobby` = the concierge chat: no table controls, plus the campaign list. */
+export function Scene({
+  campaign,
+  scene,
+  lobby = false,
+}: {
+  campaign: string;
+  scene: string;
+  lobby?: boolean;
+}) {
   const base = `/api/c/${encodeURIComponent(campaign)}/s/${encodeURIComponent(scene)}`;
   const [posts, setPosts] = useState<Entry[]>([]);
   const [waiting, setWaiting] = useState<Waiting>({ actors: [] });
@@ -31,6 +47,7 @@ export function Scene({ campaign, scene }: { campaign: string; scene: string }) 
     es.onmessage = (m: MessageEvent<string>) => {
       const ev = JSON.parse(m.data) as SceneEvent;
       if (ev.kind === "post") setPosts((p) => [...p, { ...ev, id: Number(m.lastEventId) }]);
+      else if (ev.kind === "goto") location.assign(scenePath(ev.campaign, ev.scene));
       else setWaiting(ev);
     };
     return () => es.close();
@@ -76,16 +93,25 @@ export function Scene({ campaign, scene }: { campaign: string; scene: string }) 
   return (
     <div className="mx-auto flex h-screen max-w-3xl flex-col px-4">
       <header className="flex items-baseline justify-between border-b border-stone-800 py-3">
-        <h1 className="font-semibold tracking-wide">
-          {campaign} <span className="text-stone-500">/ {scene}</span>
-        </h1>
+        {lobby ? (
+          <h1 className="font-semibold tracking-wide">Homunculus · 大厅</h1>
+        ) : (
+          <h1 className="font-semibold tracking-wide">
+            <a href="/" className="mr-2 text-stone-500 hover:text-stone-300">
+              大厅
+            </a>
+            {campaign} <span className="text-stone-500">/ {scene}</span>
+          </h1>
+        )}
         <div className="flex items-baseline gap-3">
-          <FreeRoll onRoll={(expr) => command("roll", { expr })} />
+          {!lobby && <FreeRoll onRoll={(expr) => command("roll", { expr })} />}
           <span className={`text-xs ${online ? "text-emerald-400" : "text-rose-400"}`}>
             {online ? "已连接" : "连接中…"}
           </span>
         </div>
       </header>
+
+      {lobby && <CampaignList />}
 
       <ol aria-label="消息" className="flex-1 space-y-3 overflow-y-auto py-4">
         {posts.map((p) => (
@@ -144,26 +170,30 @@ export function Scene({ campaign, scene }: { campaign: string; scene: string }) 
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={4000}
-          placeholder="描述你的行动…"
+          placeholder={lobby ? "想跑一个什么样的团？和门房聊聊…" : "描述你的行动…"}
           className="flex-1 rounded bg-stone-900 px-3 py-2 outline-none focus:ring-1 focus:ring-amber-400"
         />
         <button className="rounded bg-amber-500 px-4 py-2 font-medium text-stone-950 hover:bg-amber-400">
-          行动
+          {lobby ? "发送" : "行动"}
         </button>
-        <button
-          type="button"
-          onClick={() => draft.trim() && void send({ kind: "ooc", text: draft })}
-          className="rounded border border-stone-700 px-3 py-2 text-stone-300 hover:bg-stone-800"
-        >
-          场外
-        </button>
-        <button
-          type="button"
-          onClick={() => void send({ kind: "pass" })}
-          className="rounded border border-stone-700 px-3 py-2 text-stone-300 hover:bg-stone-800"
-        >
-          过
-        </button>
+        {!lobby && (
+          <>
+            <button
+              type="button"
+              onClick={() => draft.trim() && void send({ kind: "ooc", text: draft })}
+              className="rounded border border-stone-700 px-3 py-2 text-stone-300 hover:bg-stone-800"
+            >
+              场外
+            </button>
+            <button
+              type="button"
+              onClick={() => void send({ kind: "pass" })}
+              className="rounded border border-stone-700 px-3 py-2 text-stone-300 hover:bg-stone-800"
+            >
+              过
+            </button>
+          </>
+        )}
       </form>
     </div>
   );
@@ -193,5 +223,36 @@ function FreeRoll({ onRoll }: { onRoll: (expr: string) => void }) {
         掷
       </button>
     </form>
+  );
+}
+
+/** The lobby's existing campaigns; each opens its main scene. */
+function CampaignList() {
+  const [list, setList] = useState<readonly CampaignSummary[]>();
+  useEffect(() => {
+    void fetch("/api/campaigns")
+      .then((r) => r.json() as Promise<CampaignSummary[]>)
+      .then(setList, () => setList([]));
+  }, []);
+  if (list === undefined) return null;
+  return (
+    <nav aria-label="战役" className="border-b border-stone-800 py-3 text-sm">
+      {list.length === 0 ? (
+        <p className="text-stone-500">还没有战役。和门房聊聊，开第一场团。</p>
+      ) : (
+        <ul className="flex flex-wrap gap-2">
+          {list.map((c) => (
+            <li key={c.id}>
+              <a
+                href={scenePath(c.id, "main")}
+                className="block rounded border border-stone-700 px-3 py-1 hover:bg-stone-800"
+              >
+                {c.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </nav>
   );
 }

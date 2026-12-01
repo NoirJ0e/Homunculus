@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { genesisTools } from "../src/adapters/agent-sdk/genesis-mcp.js";
 import type { CampaignStore } from "../src/ports/campaign-store.js";
 import { FileCampaignStore } from "../src/adapters/store/file-campaign-store.js";
-import { campaignId } from "../src/domain/ids.js";
+import type { CampaignId } from "../src/domain/ids.js";
 
 /**
  * #32-seam — the concierge's genesis_campaign tool now persists the CampaignBible
@@ -14,11 +14,17 @@ import { campaignId } from "../src/domain/ids.js";
  * Headless: no SDK call, no discord.js; drive the tool handler directly against a
  * real temp-dir FileCampaignStore (cheap, proves the disk path).
  */
-async function callGenesis(store: CampaignStore, args: unknown): Promise<string> {
-  const t = genesisTools(store).find((x) => x.name === "genesis_campaign");
+/** Run the tool; returns the campaign id it minted (via onCreated) + its text. */
+async function callGenesis(store: CampaignStore, args: unknown) {
+  let created: { id: CampaignId; premise: string } | undefined;
+  const t = genesisTools(store, (id, premise) => (created = { id, premise })).find(
+    (x) => x.name === "genesis_campaign",
+  );
   if (!t) throw new Error("no genesis_campaign tool");
   const result = await t.handler(args as never, undefined as never);
-  return result.content.map((c) => ("text" in c ? c.text : "")).join("");
+  if (!created) throw new Error("onCreated not called");
+  const text = result.content.map((c) => ("text" in c ? c.text : "")).join("");
+  return { ...created, text };
 }
 
 let dataDir: string;
@@ -32,11 +38,10 @@ afterEach(() => {
 });
 
 describe("genesis_campaign MCP tool", () => {
-  test("persists a CampaignBible keyed by campaignId, derived from the seed", async () => {
+  test("mints a fresh campaign id, persists the bible under it, reports it (ADR-0014)", async () => {
     const store: CampaignStore = new FileCampaignStore(dataDir);
 
-    await callGenesis(store, {
-      campaignId: "cat-123",
+    const { id, premise, text } = await callGenesis(store, {
       premise: "沉船湾海底的古老诅咒正在苏醒",
       tone: "克系恐怖",
       desiredClimax: "潜入沉船核心斩断诅咒之源",
@@ -45,7 +50,9 @@ describe("genesis_campaign MCP tool", () => {
       system: "coc7",
     });
 
-    const bible = store.get(campaignId("cat-123"));
+    expect(premise).toBe("沉船湾海底的古老诅咒正在苏醒");
+    expect(text).toContain(id);
+    const bible = store.get(id);
     expect(bible).toBeDefined();
     // The deterministic distiller embeds premise/tone/climax into the AIDM 底牌.
     expect(bible?.secretTruth).toContain("沉船湾海底的古老诅咒正在苏醒");
@@ -57,8 +64,7 @@ describe("genesis_campaign MCP tool", () => {
   });
 
   test("a FRESH store over the same dir reads the bible the tool wrote (restart semantics)", async () => {
-    await callGenesis(new FileCampaignStore(dataDir), {
-      campaignId: "cat-restart",
+    const { id } = await callGenesis(new FileCampaignStore(dataDir), {
       premise: "市集深处有一扇不该存在的门",
       tone: "都市怪谈",
       desiredClimax: "封印那扇门",
@@ -68,9 +74,18 @@ describe("genesis_campaign MCP tool", () => {
     });
 
     // Simulate a process restart: a brand-new instance reads from disk, not memory.
-    const reloaded = new FileCampaignStore(dataDir).get(campaignId("cat-restart"));
+    const reloaded = new FileCampaignStore(dataDir).get(id);
     expect(reloaded).toBeDefined();
     expect(reloaded?.secretTruth).toContain("市集深处有一扇不该存在的门");
+  });
+
+  test("two campaigns get distinct ids; the store lists both (the lobby list)", async () => {
+    const store = new FileCampaignStore(dataDir);
+    const seed = { tone: "t", desiredClimax: "c", minLevel: 1, maxLevel: 3, system: "coc7" };
+    const a = await callGenesis(store, { ...seed, premise: "甲" });
+    const b = await callGenesis(store, { ...seed, premise: "乙" });
+    expect(a.id).not.toBe(b.id);
+    expect(new FileCampaignStore(dataDir).list().sort()).toEqual([a.id, b.id].sort());
   });
 
   test("exposes exactly the genesis_campaign tool", () => {

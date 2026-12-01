@@ -8,12 +8,14 @@
  *
  * Real wiring (PushInbox → waiting events, WebSubstrate → SSE, server → inbox,
  * check/roll commands → roll turns); only the DM is fake: it opens, answers each
- * turn, and calls a 侦查 check after every action (a fixed "roll" of 42).
+ * turn, and calls a 侦查 check after every action (a fixed "roll" of 42). The
+ * lobby's fake concierge "opens" the demo campaign on the first thing you say.
  */
 import { fileURLToPath } from "node:url";
 import { actorId, campaignId, sceneId } from "../src/domain/ids.js";
 import { SceneHub, WebSubstrate, roomOf, type Speaker } from "../src/adapters/web/scene-hub.js";
 import { startWebServer } from "../src/adapters/web/server.js";
+import { LOBBY } from "../src/adapters/web/protocol.js";
 import { PushInbox } from "../src/runtime/push-inbox.js";
 
 const camp = campaignId("demo");
@@ -42,8 +44,17 @@ const server = await startWebServer(
   {
     hub,
     humanFor: () => human,
-    onInbound: (_route, turn) =>
-      inbox.deliverTurn(turn.kind === "pass" ? turn : { kind: "prose", prose: turn.text }),
+    onInbound: (route, turn) => {
+      if (route.campaign === LOBBY.campaign) {
+        const lobby = roomOf(LOBBY.campaign, LOBBY.scene);
+        const concierge: Speaker = { actorId: actorId("concierge"), name: "门房", kind: "system" };
+        hub.publish(lobby, { kind: "post", speaker: concierge, prose: "（假门房）团建好了。" });
+        hub.publish(lobby, { kind: "goto", campaign: camp, scene });
+        return;
+      }
+      inbox.deliverTurn(turn.kind === "pass" ? turn : { kind: "prose", prose: turn.text });
+    },
+    listCampaigns: () => [{ id: camp, title: "雾中矿坑" }],
     onCommand: async (_route, cmd) => {
       if (cmd.name === "check") {
         if (pending === undefined) {

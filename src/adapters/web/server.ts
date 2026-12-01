@@ -4,7 +4,7 @@ import { extname, join, normalize, sep } from "node:path";
 import type { AddressInfo } from "node:net";
 import { campaignId, sceneId, type CampaignId, type SceneId } from "../../domain/ids.js";
 import { roomOf, type Envelope, type SceneHub } from "./scene-hub.js";
-import type { Inbound, Speaker } from "./protocol.js";
+import type { CampaignSummary, Inbound, Speaker } from "./protocol.js";
 
 export type { Inbound } from "./protocol.js";
 
@@ -14,6 +14,7 @@ export type { Inbound } from "./protocol.js";
  *   GET  /api/c/:campaign/s/:scene/events   SSE; replays after Last-Event-ID
  *   POST /api/c/:campaign/s/:scene/inbound  { kind: "prose"|"ooc", text } | { kind: "pass" }
  *   POST /api/c/:campaign/s/:scene/command  { name, options? } — a control action
+ *   GET  /api/campaigns                      the lobby's campaign list
  *   GET  anything else                       the built SPA (index.html fallback)
  *
  * Single-user local v1: binds loopback only, no auth. Multi-user MUST add both.
@@ -34,6 +35,8 @@ export interface WebServerDeps {
   readonly onInbound: (route: Route, inbound: Exclude<Inbound, { kind: "ooc" }>) => void;
   /** Run a control action (the command router in production). Absent → 404. */
   readonly onCommand?: (route: Route, command: Command) => Promise<void>;
+  /** The lobby's campaign list. Absent → empty. */
+  readonly listCampaigns?: () => readonly CampaignSummary[];
   /** Built SPA directory (web/dist). Absent → API only (dev uses Vite's proxy). */
   readonly staticDir?: string;
 }
@@ -109,6 +112,10 @@ export function startWebServer(
       }
       return void res.writeHead(405).end();
     }
+    if (rawPath === "/api/campaigns" && req.method === "GET") {
+      res.writeHead(200, { "content-type": "application/json" });
+      return void res.end(JSON.stringify(deps.listCampaigns?.() ?? []));
+    }
     const path = decodeURIComponentSafe(rawPath);
     if (path === undefined) return void res.writeHead(400).end();
     if (path.startsWith("/api/")) return void res.writeHead(404).end();
@@ -135,7 +142,8 @@ export function startWebServer(
       if (e.id > replayedUpTo) send(e);
     });
     for (const e of deps.hub.since(room, lastId)) {
-      send(e);
+      if (e.event.kind !== "goto") send(e); // a navigation is live-only
+
       replayedUpTo = e.id;
     }
     streams.add(res);

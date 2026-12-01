@@ -12,6 +12,9 @@ import {
   type RunningServer,
 } from "../../src/adapters/web/server.js";
 import { PushInbox } from "../../src/runtime/push-inbox.js";
+import { genesisTools } from "../../src/adapters/agent-sdk/genesis-mcp.js";
+import { FileCampaignStore } from "../../src/adapters/store/file-campaign-store.js";
+import { LOBBY } from "../../src/adapters/web/protocol.js";
 
 const camp = campaignId("c1");
 const scene = sceneId("main");
@@ -247,5 +250,56 @@ describe("Web substrate — SPA hosting", () => {
     expect(await page.text()).toBe("<html>spa</html>");
     expect((await fetch(`${url}/..%2f..%2f..%2fetc%2fhosts.txt`)).status).toBe(403);
     expect((await fetch(`${url}/api/nope`)).status).toBe(404);
+  });
+});
+
+describe("Web substrate — lobby (#65)", () => {
+  test("a concierge's genesis registers the campaign and sends the live page there; a reconnect is not sent again", async () => {
+    const hub = new SceneHub();
+    const store = new FileCampaignStore(mkdtempSync(join(tmpdir(), "homunculus-lobby-")));
+    const lobby = roomOf(LOBBY.campaign, LOBBY.scene);
+    server = await startWebServer({
+      hub,
+      humanFor: () => me,
+      onInbound: () => {},
+      listCampaigns: () => store.list().map((id) => ({ id, title: `t-${id}` })),
+    });
+    const lobbyEvents = `${server.url}/api/c/${LOBBY.campaign}/s/${LOBBY.scene}/events`;
+    // The fake concierge: calls the real genesis tool; onCreated is main's glue.
+    const genesis = genesisTools(store, (campaign) =>
+      hub.publish(lobby, { kind: "goto", campaign, scene: "main" }),
+    )[0]!;
+
+    const reading = readEvents(lobbyEvents, 1);
+    await new Promise((r) => setTimeout(r, 50)); // let the SSE subscribe first
+    await genesis.handler(
+      {
+        premise: "雾港的钟声",
+        tone: "黑色侦探",
+        desiredClimax: "揭穿市长",
+        minLevel: 1,
+        maxLevel: 3,
+        system: "coc7",
+      } as never,
+      undefined as never,
+    );
+    const [goto] = await reading;
+    const id = goto!.data["campaign"] as string;
+    expect(goto!.data).toEqual({ kind: "goto", campaign: id, scene: "main" });
+    expect(store.get(campaignId(id))?.system).toBe("coc7");
+
+    // The lobby list shows it.
+    const list = (await (await fetch(`${server.url}/api/campaigns`)).json()) as unknown;
+    expect(list).toEqual([{ id, title: `t-${id}` }]);
+
+    // Refreshing the lobby replays its history but never the navigation.
+    hub.publish(lobby, { kind: "post", speaker: dm, prose: "团建好了" });
+    const replay = await readEvents(lobbyEvents, 1);
+    expect(replay.map((e) => e.data["kind"])).toEqual(["post"]);
+  });
+
+  test("no campaign list wired → an empty list", async () => {
+    const { url } = await boot();
+    expect(await (await fetch(`${url}/api/campaigns`)).json()).toEqual([]);
   });
 });

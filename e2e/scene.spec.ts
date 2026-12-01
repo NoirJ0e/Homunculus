@@ -32,3 +32,19 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await page.reload();
   await expect(log).toContainText("你说「我举起火把往里走」");
 });
+
+test("lobby: lists campaigns; chatting with the concierge lands on the new campaign", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByRole("navigation", { name: "战役" })).toContainText("雾中矿坑");
+  await page.getByLabel("你的行动").fill("想跑一个矿坑探险团");
+  await page.getByRole("button", { name: "发送" }).click();
+  await expect(page).toHaveURL(/\/c\/demo\/s\/main$/);
+
+  // Back in the lobby, the history is there but the navigation is not replayed.
+  await page.goto("/");
+  await expect(page.getByRole("list", { name: "消息" })).toContainText("团建好了");
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/\/$/);
+});

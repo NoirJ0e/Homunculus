@@ -68,6 +68,8 @@ export interface RunnerDeps {
    * context survives a restart (the in-memory Map of ADR-0011 forgot on restart).
    */
   readonly campaignStore: CampaignStore;
+  /** The concierge just registered a campaign (owner/title + navigate the page). */
+  readonly onCampaignCreated?: (campaign: CampaignId, premise: string) => void;
   /**
    * Persisted souls (#30, ADR-0004). The AIDM runner reads its VERIFIED, BOUND AI
    * teammates back from here — replacing ADR-0011's inlined `genesisFullAuto`
@@ -257,7 +259,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
   const runConciergeQuery = (ctx: QueryRunnerContext): QueryHandle =>
     runConversation(ctx, CONCIERGE, {
       systemPrompt: buildConciergePrompt(),
-      mcpServers: { genesis: createGenesisMcpServer(campaignStore) },
+      mcpServers: { genesis: createGenesisMcpServer(campaignStore, deps.onCampaignCreated) },
       allowedTools: [...CONCIERGE_TOOLS],
       permissionMode: "bypassPermissions",
     });
