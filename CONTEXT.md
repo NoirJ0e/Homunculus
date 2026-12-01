@@ -37,7 +37,7 @@
 | **MCP 工具裁判 (engine as MCP referee)** | 引擎把不变量（屏障/可见性/canonicity/检定…）暴露为进程内 MCP 工具；DM/NPC agent 调工具，引擎只裁判。共治/暂停/唯一写权威成为**工具边界物理事实**。见 [ADR-0009]。 |
 | **canonicity** | "这一段算不算数"的开关。成长 + 记忆 + 人格演化捆在同一开关上，按 git 分支 fork/merge/discard。 |
 | **共治** | Agent 出叙事，确定性引擎掌权威状态。见 [ADR-0002]。 |
-| **风味级映射** | 后端是真实的逻辑模型（git 分支/场景/canonicity）；Discord 只做出"风味"，不必把每个构造都可视化。 |
+| **风味级映射** | 后端是真实的逻辑模型（git 分支/场景/canonicity）；Web 基底只做出"风味"，不必把每个构造都可视化。 |
 | **剧情脊柱 (spine)** | AIDM 循的"剧本"：一串承重的里程碑 beat，节点之间留给即兴。见 [ADR-0007]。 |
 | **里程碑 (milestone)** | 脊柱上的承重节点（"这件事必须发生"）；细节 JIT 充实。 |
 | **世界时钟 (world clock)** | 隐藏的进度轨（反派计划/沦陷度）；玩家拖延时推进，AIDM 用来施加"软引力"。 |
@@ -46,7 +46,7 @@
 ## 架构骨架
 
 ```
-Discord（基底；webhook=人格分身，thread=场景）
+Web SPA（基底；SSE 出 / POST 入，URL=战役/场景，控件=控制面；ADR-0014）
         │
         ▼
 Agent 层（Agent SDK 驱动）
@@ -65,7 +65,7 @@ TS 引擎（v2 主体）= 进程内 MCP 工具裁判 + 共享状态
 ```
 
 - **技术栈与骰子集成**：TS 主体 + BCDice 进程内库实现 `DicePort`（ADR-0013，修订 ADR-0001 的 SealDice 边车）。`NativeDice` 为回退。
-- **共治与纯叙事**：玩家/NPC 纯叙事；AIDM 独写状态；掷骰是显式口子——人类用 `/check`/`/roll` slash 命令亲手投，NPC agent 用 `roll` 工具（每个 actor 自己扣扳机，无 AIDM 代掷；ADR-0013）。落地为工具权限（NPC 无 narrate/推进权；DM 对卡只读）。见 [ADR-0002]、[ADR-0009]、[ADR-0013]。
+- **共治与纯叙事**：玩家/NPC 纯叙事；AIDM 独写状态；掷骰是显式口子——人类用 Web 检定控件亲手投（原 `/check`/`/roll` slash，ADR-0014），NPC agent 用 `roll` 工具（每个 actor 自己扣扳机，无 AIDM 代掷；ADR-0013）。落地为工具权限（NPC 无 narrate/推进权；DM 对卡只读）。见 [ADR-0002]、[ADR-0009]、[ADR-0013]。
 - **Agent SDK 驱动 + 引擎即 MCP 裁判**：DM 自驱、NPC 引擎带节奏；引擎能力=进程内 MCP 工具；复用订阅鉴权。见 [ADR-0009]。
 - **节奏模型**：简化战斗轮（后手看前手 + 真人是闸 + 溢出一轮即暂停）。见 [ADR-0003]。
 - **持久灵魂与 canonicity**：git fork/merge 模型；两层记忆；人格全演化 + 护栏。见 [ADR-0004]。
@@ -74,7 +74,8 @@ TS 引擎（v2 主体）= 进程内 MCP 工具裁判 + 共享状态
 - **AIDM 剧情脊柱（里程碑骨架 + 软引力 + 隐藏世界时钟 + 盲盒开团）**：见 [ADR-0007]。
 - **情节记忆召回 v1（最近性 + 关键词，接口可替换为向量库）**：见 [ADR-0008]。
 - **Agent SDK 驱动 + 引擎即 MCP 工具裁判（控制权半反转）**：见 [ADR-0009]。
-- **Integration 运行时（Discord 可玩化 + NPC 三层模型 + 真人 gateway 等待）**：见 [ADR-0010]。
+- **Integration 运行时（Discord 可玩化 + NPC 三层模型 + 真人 gateway 等待）**：见 [ADR-0010]（Discord 拓扑部分已被 [ADR-0014] 取代）。
+- **基底 = 本地 Web SPA（Vite+ / React / Tailwind），Discord 废弃**：见 [ADR-0014]。
 - **零摩擦开团（bot-as-admin + 频道路由的 skill 注入；skill=role/channel=which role；topic 存路由指针、本体在 soul-store）**：见 [ADR-0011]。
 - **开卡→审卡→开场 命令驱动生命周期 + 战役持久化（slash command 管状态、文本管内容；审卡只认权威状态+owner /批准；JSON 按 campaign 分目录）**：见 [ADR-0012]。
 - **机械域引擎 = BCDice（npm 进程内库实现 DicePort，卡仍归我们；取代 SealDice 边车，修订 ADR-0001）**：见 [ADR-0013]。
