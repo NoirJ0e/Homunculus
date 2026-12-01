@@ -16,7 +16,7 @@ export type HumanTurn =
 /**
  * Human inbox port — the inbound side of the substrate. The engine polls it for
  * an awaited human's turn; `undefined` means the human is silent (→ infinite
- * hold). A real Discord adapter backs this in #4; tests use a scripted fake.
+ * hold). The Web substrate backs it with PushInbox; tests use a scripted fake.
  */
 export interface HumanInboxPort {
   poll(actor: ActorId, sceneId: SceneId): Promise<HumanTurn | undefined>;

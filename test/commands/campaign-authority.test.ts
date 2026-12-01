@@ -10,7 +10,7 @@ import { createCampaignAuthority } from "../../src/runtime/commands/campaign-aut
  * #33 — the real {@link CommandAuthority}, backing #31's injected predicates with
  * the stored campaign owner (CampaignMetaStore) and the explicit party
  * (RosterStore). `isOwner` = invoker matches the stored ownerId; `inRoster` =
- * invoker matches a roster entry's discordUserId.
+ * invoker matches a roster entry's actorId (the local human's seat id).
  */
 
 const meta = (ownerId: string): CampaignMetaStore => ({
@@ -25,7 +25,7 @@ const rosterWith = (entries: readonly RosterEntry[]): RosterStore => ({
 });
 
 const entry = (discordUserId: string): RosterEntry => ({
-  actorId: actorId(`actor-${discordUserId}`),
+  actorId: actorId(discordUserId),
   discordUserId,
   kind: "human",
   approved: false,

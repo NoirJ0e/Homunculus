@@ -1,25 +1,23 @@
 /**
  * live-realdm.ts — REAL DM path diagnostic. Same real engine + real NPC LLMs +
- * real Discord + dice as live-game.ts, BUT the DM is the REAL self-driving
+ * Web substrate + dice as live-game.ts, BUT the DM is the REAL self-driving
  * `dmQueryStream` LLM (calls narrate/nominate/call_check MCP tools), not a script.
  * This isolates the original live bug ("完全没消息"): does the real DM agent, given
  * the #52 nominate tool + prompt, actually narrate + nominate + drive the table?
  *
  * arch-C1: the table itself comes from the PRODUCTION `assembleTable` recipe —
- * this script provisions the channel/pool, hands in in-memory stores, and drives
- * the DM query. A diagnostic run therefore exercises the exact production wiring
- * (per-NPC agents + trace taps + bot-pool substrate + Referee + DM prompt),
+ * this script starts a watch page, hands in in-memory stores, and drives the DM
+ * query. A diagnostic run therefore exercises the exact production wiring
+ * (per-NPC agents + trace taps + Web substrate + Referee + DM prompt),
  * FileTraceSink persistence (data/traces/realdm-acceptance/) and BCDice included.
  *
- *   node --env-file=.env --import vite-plus/register scripts/live-realdm.ts
+ *   vp build && node --env-file=.env --import vite-plus/register scripts/live-realdm.ts
+ *   (open the printed URL to watch the table live)
  */
-import { Client, GatewayIntentBits, ChannelType } from "discord.js";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { buildRuntimeConfig } from "../src/runtime/config.js";
 import { actorId as A, campaignId, sceneId as S } from "../src/domain/ids.js";
-import { createWebhookPostingClient } from "../src/adapters/discord/create-real-discord.js";
-import { createBotPool } from "../src/adapters/discord/bot-pool.js";
+import { startWatch } from "./watch.js";
 import { dmQueryStream } from "../src/adapters/agent-sdk/sdk-runner.js";
 import { messageToTraceEvents } from "../src/adapters/agent-sdk/trace-tap.js";
 import { assembleTable } from "../src/runtime/table-assembly.js";
@@ -101,22 +99,10 @@ function renderEv(ev: TraceEvent): string {
 }
 
 async function main(): Promise<void> {
-  const cfg = buildRuntimeConfig(process.env);
-  step(`# 真DM live 诊断 — ${new Date().toISOString()}\npool=${cfg.botPoolTokens.length}\n`);
-
-  const mainClient = new Client({ intents: [GatewayIntentBits.Guilds] });
-  await mainClient.login(cfg.botToken);
-  const guild = await mainClient.guilds.fetch(cfg.guildId);
-  const channel = await guild.channels.create({
-    name: `失书录-realdm-${stamp}`,
-    type: ChannelType.GuildText,
-  });
-  const channelId = channel.id;
-  step(`🟢 频道 #${channel.name} (${channelId})`);
-
-  const webhook = await createWebhookPostingClient(cfg.botToken);
-  const pool = await createBotPool(cfg.botPoolTokens);
-  step(`🟢 池 ${pool.length} bots\n`);
+  step(`# 真DM live 诊断 — ${new Date().toISOString()}\n`);
+  const channelId = `realdm-${stamp}`;
+  const watch = await startWatch("realdm", channelId);
+  step(`🟢 旁观页 ${watch.url}\n`);
 
   const bible: CampaignBible = {
     secretTruth: "黑皮书是邪典；偷书人是曹德远昔日学徒，已被书侵蚀。",
@@ -154,19 +140,16 @@ async function main(): Promise<void> {
     bespokeRules: {},
   };
 
-  // The PRODUCTION opening recipe — per-NPC agents, trace taps, bot-pool
-  // substrate, Referee, DM prompt — with this script only supplying the stores,
-  // the channel, and the dice.
+  // The PRODUCTION opening recipe — per-NPC agents, trace taps, Web substrate,
+  // Referee, DM prompt — with this script only supplying the stores, the watch
+  // page, and the dice.
   const table = assembleTable({
     scene: S(channelId),
-    channelId,
     campaign: campaignId("realdm"),
     rosterStore,
     soulStore,
     humanSeat: "none",
-    webhook,
-    botPool: pool,
-    guildId: cfg.guildId,
+    makeSubstrate: watch.makeSubstrate,
     dice: new BcdiceDice(new FakeCardStore(sheets), new LibBcdiceEvaluator()),
     bible,
     npcTimeout: { timeoutMs: 60_000, maxAttempts: 2, totalBudgetMs: 130_000 },
@@ -199,18 +182,8 @@ async function main(): Promise<void> {
     `\nDM stream 消息数=${msgs}；里程碑游标=${table.referee.cursorState()?.currentMilestone ?? "<done>"}`,
   );
 
-  try {
-    const ch = await guild.channels.fetch(channelId);
-    if (ch && "messages" in ch) {
-      const m = await (
-        ch as { messages: { fetch: (o: { limit: number }) => Promise<Map<string, unknown>> } }
-      ).messages.fetch({ limit: 100 });
-      step(`📨 频道实际消息条数=${m.size}`);
-    }
-  } catch {
-    /* ignore */
-  }
-  mainClient.destroy();
+  step(`📨 场景实际消息条数=${watch.postCount()}`);
+  await watch.close();
   process.exit(0);
 }
 main().catch((e) => {

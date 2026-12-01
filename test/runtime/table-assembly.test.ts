@@ -1,13 +1,10 @@
 import { describe, expect, test } from "vite-plus/test";
 import { assembleTable } from "../../src/runtime/table-assembly.js";
-import { DiscordSubstrate } from "../../src/adapters/discord/discord-substrate.js";
-import { MultiBotSubstrate } from "../../src/adapters/discord/multi-bot-substrate.js";
 import { actorId, campaignId, sceneId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
 import type { RosterStore } from "../../src/ports/roster-store.js";
 import type { SoulStore } from "../../src/ports/soul-store.js";
-import type { DiscordClient, SentMessage } from "../../src/adapters/discord/discord-substrate.js";
-import type { PoolBot } from "../../src/adapters/discord/bot-pool.js";
+import type { Speaker } from "../../src/domain/post.js";
 import type { TraceEvent } from "../../src/ports/trace-sink.js";
 
 /** arch-C1 — the one table-opening recipe. These tests are the wiring's test
@@ -28,7 +25,7 @@ function stores(): { rosterStore: RosterStore; soulStore: SoulStore } {
   return {
     rosterStore: {
       get: () => [
-        { actorId: HUMAN, kind: "human", approved: true, discordUserId: "111" },
+        { actorId: HUMAN, kind: "human", approved: true },
         { actorId: ZHOU, kind: "ai", approved: true },
         { actorId: TIE, kind: "ai", approved: true },
       ],
@@ -42,28 +39,12 @@ function stores(): { rosterStore: RosterStore; soulStore: SoulStore } {
   };
 }
 
-function fakeWebhook(): { client: DiscordClient; posts: SentMessage[] } {
-  const posts: SentMessage[] = [];
-  return {
-    client: {
-      async sendWebhookMessage(_thread, msg) {
-        posts.push(msg);
-      },
-      async fetchMessages() {
-        return [];
-      },
-    },
-    posts,
-  };
-}
-
 function base(over: Partial<Parameters<typeof assembleTable>[0]> = {}) {
   return assembleTable({
     scene: SCENE,
-    channelId: "chan-1",
     campaign: CAMP,
     ...stores(),
-    webhook: fakeWebhook().client,
+    makeSubstrate: () => ({ emit: async () => {} }),
     generate: async () => "……",
     ...over,
   });
@@ -107,20 +88,26 @@ describe("assembleTable — 牌桌装配 deep module", () => {
     expect(tableNpc(table, ZHOU)).not.toBe(tableNpc(table, TIE));
   });
 
-  test("无 bot 池 → 单 webhook substrate；有池 → MultiBotSubstrate 且设昵称", () => {
-    expect(base().substrate).toBeInstanceOf(DiscordSubstrate);
-
-    const nicknames: string[] = [];
-    const bot: PoolBot = {
-      userId: "bot-1",
-      async setNickname(_guild: string, nick: string) {
-        nicknames.push(nick);
+  test("substrate 拿到 DM + 真人 + 队友的说话人；inbox 的等待信号接到 onAwaiting", async () => {
+    let speakers: readonly Speaker[] = [];
+    const waits: Array<string | undefined> = [];
+    const table = base({
+      makeSubstrate: (s) => {
+        speakers = s;
+        return { emit: async () => {} };
       },
-      async sendMessage() {},
-    } as unknown as PoolBot;
-    const pooled = base({ botPool: [bot], guildId: "g1" });
-    expect(pooled.substrate).toBeInstanceOf(MultiBotSubstrate);
-    expect(nicknames).toEqual(["周慎"]); // pool of 1 → first teammate bound, rest overflow
+      onAwaiting: (a) => waits.push(a),
+    });
+    expect(speakers.map((s) => [s.name, s.kind])).toEqual([
+      ["地下城主", "dm"],
+      ["玩家", "human"],
+      ["周慎", "ai"],
+      ["铁拳·冈", "ai"],
+    ]);
+    const pending = table.inbox.poll(HUMAN, SCENE);
+    table.inbox.deliverTurn({ kind: "pass" });
+    await pending;
+    expect(waits).toEqual([HUMAN, undefined]);
   });
 
   test("#46 检定环身份：真人席 id 从 roster 派生（如 Discord user id），显式 seat.id 可覆盖", async () => {

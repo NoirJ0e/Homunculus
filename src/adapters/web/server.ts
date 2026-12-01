@@ -13,6 +13,7 @@ export type { Inbound } from "./protocol.js";
  *
  *   GET  /api/c/:campaign/s/:scene/events   SSE; replays after Last-Event-ID
  *   POST /api/c/:campaign/s/:scene/inbound  { kind: "prose"|"ooc", text } | { kind: "pass" }
+ *   POST /api/c/:campaign/s/:scene/command  { name, options? } — a control action
  *   GET  anything else                       the built SPA (index.html fallback)
  *
  * Single-user local v1: binds loopback only, no auth. Multi-user MUST add both.
@@ -30,7 +31,9 @@ export interface WebServerDeps {
   /** The local human's persona in a campaign — their own posts are echoed as it. */
   readonly humanFor: (campaign: CampaignId) => Speaker;
   /** Hand an in-character turn / pass to the table (the dispatcher in production). */
-  readonly onInbound: (route: Route, inbound: Inbound) => void;
+  readonly onInbound: (route: Route, inbound: Exclude<Inbound, { kind: "ooc" }>) => void;
+  /** Run a control action (the command router in production). Absent → 404. */
+  readonly onCommand?: (route: Route, command: Command) => Promise<void>;
   /** Built SPA directory (web/dist). Absent → API only (dev uses Vite's proxy). */
   readonly staticDir?: string;
 }
@@ -42,7 +45,25 @@ export interface RunningServer {
 
 const MAX_TEXT = 4000;
 const MAX_BODY = 16 * 1024;
-const ROUTE = /^\/api\/c\/([^/]+)\/s\/([^/]+)\/(events|inbound)$/;
+const ROUTE = /^\/api\/c\/([^/]+)\/s\/([^/]+)\/(events|inbound|command)$/;
+
+/** A control action from the page (start game, roll, pause, …). */
+export interface Command {
+  readonly name: string;
+  readonly options: Record<string, string>;
+}
+
+/** Validate an untrusted command body; returns undefined when malformed. */
+export function parseCommand(body: unknown): Command | undefined {
+  if (typeof body !== "object" || body === null) return undefined;
+  const { name, options = {} } = body as { name?: unknown; options?: unknown };
+  if (typeof name !== "string" || !/^[a-z][a-z-]{0,39}$/.test(name)) return undefined;
+  if (typeof options !== "object" || options === null || Array.isArray(options)) return undefined;
+  const entries = Object.entries(options);
+  if (entries.length > 10) return undefined;
+  if (!entries.every(([, v]) => typeof v === "string" && v.length <= MAX_TEXT)) return undefined;
+  return { name, options: Object.fromEntries(entries) as Record<string, string> };
+}
 
 /** Validate an untrusted inbound body; returns undefined when malformed. */
 export function parseInbound(body: unknown): Inbound | undefined {
@@ -71,15 +92,25 @@ export function startWebServer(
   });
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const path = decodeURIComponentSafe(new URL(req.url ?? "/", "http://x").pathname);
-    if (path === undefined) return void res.writeHead(400).end();
-    const m = ROUTE.exec(path);
+    const rawPath = new URL(req.url ?? "/", "http://x").pathname;
+    const m = ROUTE.exec(rawPath);
     if (m) {
-      const route = { campaign: campaignId(m[1]!), scene: sceneId(m[2]!) };
+      // Decode per segment: an encoded "/" must never forge a room separator.
+      const c = decodeURIComponentSafe(m[1]!);
+      const sc = decodeURIComponentSafe(m[2]!);
+      if (c === undefined || sc === undefined || c.includes("/") || sc.includes("/")) {
+        return void res.writeHead(400).end();
+      }
+      const route = { campaign: campaignId(c), scene: sceneId(sc) };
       if (m[3] === "events" && req.method === "GET") return events(req, res, route);
       if (m[3] === "inbound" && req.method === "POST") return inbound(req, res, route);
+      if (m[3] === "command" && req.method === "POST" && deps.onCommand) {
+        return command(req, res, route, deps.onCommand);
+      }
       return void res.writeHead(405).end();
     }
+    const path = decodeURIComponentSafe(rawPath);
+    if (path === undefined) return void res.writeHead(400).end();
     if (path.startsWith("/api/")) return void res.writeHead(404).end();
     if (req.method !== "GET" || deps.staticDir === undefined) return void res.writeHead(404).end();
     return serveStatic(deps.staticDir, path, res);
@@ -93,6 +124,9 @@ export function startWebServer(
       "cache-control": "no-cache",
       connection: "keep-alive",
     });
+    // Headers otherwise wait for the first write — an empty room would leave
+    // the client "connecting" until something happens.
+    res.flushHeaders();
     const send = (e: Envelope) => res.write(`id: ${e.id}\ndata: ${JSON.stringify(e.event)}\n\n`);
     // Subscribe before replaying so nothing published in between is lost;
     // the replay's last id dedupes the overlap.
@@ -121,15 +155,39 @@ export function startWebServer(
     const turn = parseInbound(body);
     if (turn === undefined) return void res.writeHead(400).end();
 
-    // Discord showed the human's own message natively; here we echo it.
-    deps.hub.publish(roomOf(route.campaign, route.scene), {
+    // Show the human's line now (the engine may only consume the turn later);
+    // its re-emit of the same line is absorbed by the hub.
+    const room = roomOf(route.campaign, route.scene);
+    const me = deps.humanFor(route.campaign);
+    if (turn.kind === "prose") deps.hub.noteEcho(room, me.actorId, turn.text);
+    deps.hub.publish(room, {
       kind: "post",
-      speaker: deps.humanFor(route.campaign),
+      speaker: me,
       prose: turn.kind === "pass" ? "（过）" : turn.text,
       ...(turn.kind === "ooc" && { ooc: true }),
       ...(turn.kind === "pass" && { pass: true }),
     });
     if (turn.kind !== "ooc") deps.onInbound(route, turn);
+    res.writeHead(204).end();
+  }
+
+  async function command(
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: Route,
+    run: (route: Route, command: Command) => Promise<void>,
+  ): Promise<void> {
+    let body: unknown;
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      return void res.writeHead(400).end();
+    }
+    const cmd = parseCommand(body);
+    if (cmd === undefined) return void res.writeHead(400).end();
+    // The command's outcome (accepted / refused + why) surfaces in the room as a
+    // system post; HTTP only says whether it was runnable.
+    await run(route, cmd);
     res.writeHead(204).end();
   }
 

@@ -1,19 +1,14 @@
-import type { DiscordClient } from "../adapters/discord/discord-substrate.js";
 import type { CharacterSheet, DiceSystem } from "../ports/card-store.js";
 import type { PersonaSeed } from "../domain/soul.js";
 import { createSoul } from "../domain/soul.js";
-import { postAssistantText } from "./runners.js";
 import type { CardCreationSession } from "./card-creation-session.js";
 
 /**
  * card-creation.ts — the headless seams of the open-card assistant (ADR-0012
  * Phase 5, #34). The live `query()`/LLM that actually chats with the player is
- * the HITL glue (it lives in runners.ts, like the concierge); these two pieces
- * are the unit-tested seams it composes:
+ * the HITL glue (it lives in runners.ts, like the concierge); this piece
+ * is the unit-tested seam it composes:
  *
- *   - {@link postCardAssistantText}: post the assistant's replies into the open-
- *     card THREAD as the 开卡向导 persona (reuses {@link postAssistantText} so the
- *     "[ready] 但完全没反应" invisible-agent bug can't recur here either).
  *   - {@link holdInitialDrafts}: turn a settled persona concept into a PENDING
  *     soul + sheet draft held ON THE SESSION (not bound to any store — binding
  *     is verify-pass, #35).
@@ -258,19 +253,6 @@ export function defaultArchetypeFor(system: DiceSystem): string {
 export function sheetForArchetype(system: DiceSystem, archetype: string): CharacterSheet {
   const table = system === "dnd5e" ? DND5E_ARCHETYPE_SHEETS : COC7_ARCHETYPE_SHEETS;
   return table[archetype] ?? defaultSheetFor(system);
-}
-
-/**
- * Drain the open-card assistant's streaming reply and post each text block into
- * the thread as 开卡向导. Thin wrapper over {@link postAssistantText} pinning the
- * persona; the live runner passes the real `query()` stream.
- */
-export async function postCardAssistantText(
-  client: DiscordClient,
-  threadId: string,
-  stream: AsyncIterable<unknown>,
-): Promise<void> {
-  await postAssistantText(client, threadId, CARD_ASSISTANT_PERSONA, stream);
 }
 
 /**

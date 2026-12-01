@@ -45,7 +45,7 @@ function intentKey(actor: ActorId, skill: string): string {
 export interface RefereeDeps {
   /** The AIDM — the sole narrator and authoritative-state writer (ADR-0002). */
   readonly aidmId: ActorId;
-  /** Where narrated/spoken posts surface (Discord in #4, in-memory in tests). */
+  /** Where narrated/spoken posts surface (the Web substrate; in-memory in tests). */
   readonly substrate: SubstratePort;
   /** Initial scene membership (sceneId → actor ids); the AIDM grows/shrinks it. */
   readonly scenes?: Record<string, readonly string[]>;

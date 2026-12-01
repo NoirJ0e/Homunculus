@@ -23,7 +23,7 @@ export class StreamInputChannel {
   private waiter: ((result: IteratorResult<SDKUserMessage>) => void) | undefined;
   private closed = false;
 
-  /** Enqueue a user turn (a raw string from Discord). No-op once closed. */
+  /** Enqueue a user turn (the player's raw text). No-op once closed. */
   push(text: string): void {
     if (this.closed) return;
     const message = toSdkUserMessage(text);

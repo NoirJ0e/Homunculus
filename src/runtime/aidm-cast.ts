@@ -4,7 +4,7 @@ import type { SoulStore } from "../ports/soul-store.js";
 import type { RosterStore } from "../ports/roster-store.js";
 import type { NpcPort } from "../ports/npc.js";
 import type { ActorKind } from "../engine/roster.js";
-import type { ActorPersona } from "../adapters/discord/scene-threads.js";
+import type { Speaker } from "../domain/post.js";
 import { loadBoundTeammates } from "./load-teammates.js";
 
 /**
@@ -32,11 +32,6 @@ export interface AidmCastInput {
   /** Username for the human in the cast (defaults to "玩家"). */
   readonly humanUsername?: string;
   /**
-   * The human player's real Discord (snowflake) id (#56). When present it is set
-   * on the human's persona so the 点名 cue can @-ping the real player (cue @真人).
-   */
-  readonly humanDiscordId?: string;
-  /**
    * Builds the NpcPort for ONE teammate soul (#51 修共脑 Bug1). Each teammate is
    * its own agent — its own persona, its own brain — so the cast calls this once
    * per teammate, never sharing a port. Production passes a factory that wraps a
@@ -57,8 +52,8 @@ export interface AidmCast {
    * collapsing onto one brain.
    */
   readonly npcFor: (actor: ActorId) => NpcPort | undefined;
-  /** Webhook personas for the human + teammate seats (the runner prepends aidm). */
-  readonly personas: readonly ActorPersona[];
+  /** Speakers for the human + teammate seats (the table prepends the DM). */
+  readonly personas: readonly Speaker[];
   /** actorId → kind for the engine roster (human + teammates). */
   readonly rosterKinds: Record<string, ActorKind>;
   /** True when no bound teammate exists — the AIDM opens solo (flagged). */
@@ -80,20 +75,14 @@ export function assembleAidmCast(input: AidmCastInput): AidmCast {
   const teammates = loadBoundTeammates(input.rosterStore, input.soulStore, input.campaign);
   const humanUsername = input.humanUsername ?? "玩家";
 
-  const personas: ActorPersona[] = [
-    {
-      actorId: input.humanId,
-      username: humanUsername,
-      ...(input.humanDiscordId !== undefined && { discordUserId: input.humanDiscordId }),
-    },
-  ];
+  const personas: Speaker[] = [{ actorId: input.humanId, name: humanUsername, kind: "human" }];
   const rosterKinds: Record<string, ActorKind> = { [input.humanId]: "human" };
 
   // One NpcPort per teammate, each built from ITS OWN persona core (#51). The map
   // is the anti-shared-brain lock: an actor resolves only to the port made for it.
   const ports = new Map<string, NpcPort>();
   for (const soul of teammates) {
-    personas.push({ actorId: soul.id, username: soul.personaCore.name });
+    personas.push({ actorId: soul.id, name: soul.personaCore.name, kind: "ai" });
     rosterKinds[soul.id] = "ai";
     if (input.makeNpc) {
       ports.set(soul.id, input.makeNpc({ soul, persona: buildNpcPersona(soul) }));

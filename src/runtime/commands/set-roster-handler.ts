@@ -32,7 +32,7 @@ export interface SetRosterDeps {
 
 /**
  * Collect player snowflakes from the `player1`..`player5` USER options (the
- * native @-member picker — see command-set.ts COMMAND_OPTIONS). A USER option's
+ * Discord-era @-member picker; the Web page passes ids the same way). An option's
  * value is already a bare snowflake; we still strip a `<@id>` wrapper defensively
  * and de-duplicate. Order is player1→player5; absent options are skipped.
  */

@@ -8,6 +8,7 @@ const SPEAKER_STYLE: Record<Speaker["kind"], string> = {
   dm: "text-amber-300",
   human: "text-sky-300",
   ai: "text-emerald-300",
+  system: "text-stone-400",
 };
 
 export function Scene({ campaign, scene }: { campaign: string; scene: string }) {

@@ -101,8 +101,8 @@ describe("assembleAidmCast", () => {
     expect(tieCall.persona).toContain("鲁莽好斗");
 
     // The cast still lists human + each teammate by saved name.
-    expect(cast.personas.find((p) => p.actorId === zhou)?.username).toBe("周慎");
-    expect(cast.personas.find((p) => p.actorId === tie)?.username).toBe("铁拳·冈");
+    expect(cast.personas.find((p) => p.actorId === zhou)?.name).toBe("周慎");
+    expect(cast.personas.find((p) => p.actorId === tie)?.name).toBe("铁拳·冈");
     expect(cast.rosterKinds[zhou]).toBe("ai");
     expect(cast.rosterKinds[tie]).toBe("ai");
     expect(cast.rosterKinds[human]).toBe("human");

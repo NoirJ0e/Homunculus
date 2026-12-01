@@ -1,6 +1,5 @@
 import { describe, expect, test, vi } from "vite-plus/test";
 import {
-  COMMAND_DESCRIPTIONS,
   createCommandSet,
   type CommandSetHandlers,
 } from "../../src/runtime/commands/command-set.js";
@@ -8,7 +7,6 @@ import {
   createCommandRouter,
   type CommandScope,
 } from "../../src/runtime/commands/command-router.js";
-import { describeCommands } from "../../src/adapters/discord/command-interaction.js";
 
 function noopHandlers(): CommandSetHandlers {
   return {
@@ -39,15 +37,6 @@ describe("#31 createCommandSet — ADR-0012 initial command set + scopes", () =>
     expect(scopeByName.get("roll")).toBe("player"); // #44 free roll
     expect(scopeByName.get("pause")).toBe("player"); // #55 any seated player may pause
     expect(set).toHaveLength(9);
-  });
-
-  test("every command has a registration-ready description", () => {
-    const set = createCommandSet(noopHandlers());
-    const descriptors = describeCommands(set, COMMAND_DESCRIPTIONS);
-    for (const d of descriptors) {
-      expect(d.description.length).toBeGreaterThan(0);
-      expect(d.description).not.toBe(d.name);
-    }
   });
 
   test("wired through the router, an owner invoking set-roster reaches setRoster", async () => {

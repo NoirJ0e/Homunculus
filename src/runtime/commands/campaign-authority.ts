@@ -11,10 +11,10 @@ import type { CommandAuthority, CommandEvent } from "./command-router.js";
  *   - `isOwner`  — the invoker matches the stored ownerId (CampaignMetaStore).
  *     No stored owner ⇒ false (owner-scoped commands are denied until an owner
  *     is recorded by `/set-roster`).
- *   - `inRoster` — the invoker matches a roster entry's discordUserId
- *     (RosterStore). No declared roster ⇒ false.
+ *   - `inRoster` — the invoker matches a roster entry's actorId (the seat id;
+ *     for Discord-era rosters it equals the user id). No declared roster ⇒ false.
  *
- * The campaign is resolved per-event (channel → campaign) via an injected
+ * The campaign is resolved per-event (room → campaign) via an injected
  * resolver, keeping this free of routing concerns. Pure + headless.
  */
 
@@ -33,7 +33,7 @@ export function createCampaignAuthority(deps: CampaignAuthorityDeps): CommandAut
     },
     inRoster(event: CommandEvent): boolean {
       const roster = deps.rosterStore.get(deps.resolveCampaign(event));
-      return roster !== undefined && roster.some((e) => e.discordUserId === event.invokerId);
+      return roster !== undefined && roster.some((e) => e.actorId === event.invokerId);
     },
   };
 }

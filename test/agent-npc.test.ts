@@ -40,6 +40,12 @@ describe("#21 AgentNpc — single-turn NPC backed by a generate() seam", () => {
     const sut = new AgentNpc({ persona: "沉默的守卫。", generate: async () => "   " });
     expect(await sut.takeTurn(ctx())).toEqual({ kind: "pass" });
   });
+  test("a literal 「空」 (the prompt's own word for nothing) is a pass too, not a line", async () => {
+    for (const reply of ["空", " （空） ", "(空)"]) {
+      const sut = new AgentNpc({ persona: "x", generate: async () => reply });
+      expect(await sut.takeTurn(ctx())).toEqual({ kind: "pass" });
+    }
+  });
 
   test("shouldSpeak is always true in v1 (wake-gate deferred, ADR-0010)", async () => {
     const sut = new AgentNpc({ persona: "x", generate: async () => "y" });

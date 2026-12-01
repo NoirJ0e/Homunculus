@@ -28,6 +28,27 @@ export const roomOf = (campaign: CampaignId | string, scene: SceneId | string): 
 export class SceneHub {
   private readonly logs = new Map<string, Envelope[]>();
   private readonly subs = new Map<string, Set<(e: Envelope) => void>>();
+  private readonly echoes = new Map<string, string[]>();
+
+  /**
+   * The server shows a human's line the moment it is submitted; the engine
+   * re-emits it when it consumes the turn. Record the echo so that re-emit is
+   * absorbed instead of showing the line twice.
+   */
+  noteEcho(room: string, actor: ActorId, prose: string): void {
+    const key = `${room}\u0000${actor}`;
+    this.echoes.set(key, [...(this.echoes.get(key) ?? []), prose]);
+  }
+
+  /** True (and forgets it) when this post is the engine's re-emit of an echo. */
+  absorbEcho(room: string, actor: ActorId, prose: string): boolean {
+    const key = `${room}\u0000${actor}`;
+    const pending = this.echoes.get(key) ?? [];
+    const i = pending.indexOf(prose);
+    if (i === -1) return false;
+    pending.splice(i, 1);
+    return true;
+  }
 
   publish(room: string, event: SceneEvent): Envelope {
     const log = this.logs.get(room) ?? [];
@@ -68,12 +89,14 @@ export class WebSubstrate implements SubstratePort {
   }
 
   emit(post: Post): Promise<void> {
+    const room = roomOf(this.campaign, post.sceneId);
+    if (this.hub.absorbEcho(room, post.actorId, post.prose)) return Promise.resolve();
     const speaker = this.speakers.get(post.actorId) ?? {
       actorId: post.actorId,
       name: post.actorId,
       kind: "ai" as const,
     };
-    this.hub.publish(roomOf(this.campaign, post.sceneId), {
+    this.hub.publish(room, {
       kind: "post",
       speaker,
       prose: post.prose,

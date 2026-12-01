@@ -3,23 +3,19 @@
  *
  * Drives the REAL engine (Referee.nominate/call_check/resolveRoll/milestones/#57)
  * + REAL dice (NativeDice, deterministic seed) + REAL NPC LLM agents (AgentNpc →
- * Agent SDK query) + REAL Discord output (MultiBotSubstrate → the 3 pool bots post
- * to a freshly-created channel; the DM narrates via webhook). The DM is a scripted
+ * Agent SDK query) + the Web substrate (watch the scene live at the printed URL). The DM is a scripted
  * playbook ("假设你是DM") so the module structure is guaranteed: a 5-investigation
  * CoC one-shot where ≥2 beats are @-help rolls (a teammate asks another to roll,
  * #57 injects the ask, the engine calls the check, the dice resolve). Every step is
  * written to a human step-trace AND echoed to stdout, proving each system fired.
  *
- *   node --env-file=.env --import vite-plus/register scripts/live-game.ts
+ *   vp build && node --env-file=.env --import vite-plus/register scripts/live-game.ts
  */
-import { Client, GatewayIntentBits, ChannelType } from "discord.js";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { buildRuntimeConfig } from "../src/runtime/config.js";
 import { actorId as A, campaignId, sceneId as S, type ActorId } from "../src/domain/ids.js";
 import { assembleTable } from "../src/runtime/table-assembly.js";
-import { createWebhookPostingClient } from "../src/adapters/discord/create-real-discord.js";
-import { createBotPool } from "../src/adapters/discord/bot-pool.js";
+import { startWatch } from "./watch.js";
 import { NativeDice } from "../src/adapters/dice/native-dice.js";
 import { BcdiceDice } from "../src/adapters/dice/bcdice-dice.js";
 import { LibBcdiceEvaluator } from "../src/adapters/dice/bcdice-evaluator.js";
@@ -97,25 +93,14 @@ function step(line: string): void {
 }
 
 async function main(): Promise<void> {
-  const cfg = buildRuntimeConfig(process.env);
   step(`# 《失书录》live 实跑 — ${new Date().toISOString()}`);
-  step(`seed=${SEED} · pool=${cfg.botPoolTokens.length} bots · guild=${cfg.guildId}\n`);
+  step(`seed=${SEED}
+`);
 
-  // Real Discord: a fresh channel + the webhook poster + the NPC bot pool.
-  const mainClient = new Client({ intents: [GatewayIntentBits.Guilds] });
-  await mainClient.login(cfg.botToken);
-  const guild = await mainClient.guilds.fetch(cfg.guildId);
-  const channel = await guild.channels.create({
-    name: `失书录-live-${stamp}`,
-    type: ChannelType.GuildText,
-  });
-  const channelId = channel.id;
+  const channelId = `xishulu-${stamp}`;
   const scene = S(channelId);
-  step(`🟢 已创建频道 #${channel.name} (id=${channelId})`);
-
-  const webhook = await createWebhookPostingClient(cfg.botToken);
-  const pool = await createBotPool(cfg.botPoolTokens);
-  step(`🟢 NPC bot 池登录：${pool.length} 个 → ${pool.map((b) => b.userId).join(", ")}\n`);
+  const watch = await startWatch("xishulu", channelId);
+  step(`🟢 旁观页 ${watch.url}\n`);
 
   const cards = new FakeCardStore(sheets);
   // DICE=bcdice → the production BCDice judge (ADR-0013, same path as `npm start`);
@@ -179,11 +164,10 @@ async function main(): Promise<void> {
   };
 
   // arch-C1: the table comes from the PRODUCTION assembleTable recipe — per-NPC
-  // roll-aware agents, bot-pool substrate + nicknames, Referee, #57 mentions.
+  // roll-aware agents, Web substrate, Referee, #57 mentions.
   // This script keeps only its own concerns: the scripted DM playbook + dice mode.
   const table = assembleTable({
     scene,
-    channelId,
     campaign: campaignId("xishulu"),
     rosterStore: {
       get: () => NPCS.map((id) => ({ actorId: id, kind: "ai" as const, approved: true })),
@@ -192,9 +176,7 @@ async function main(): Promise<void> {
     },
     soulStore: { load: (id) => souls[id], save() {} },
     humanSeat: "none",
-    webhook,
-    botPool: pool,
-    guildId: cfg.guildId,
+    makeSubstrate: watch.makeSubstrate,
     dice,
     cards,
     bible,
@@ -340,23 +322,12 @@ async function main(): Promise<void> {
   );
   step(`\n剧本里程碑游标：${ref.cursorState()?.currentMilestone ?? "<全部完成>"}`);
   step(`\n✅ 全场完成：5 次调查全部跑完，引擎/点名/检定/骰子/#57协商 全部经过真实链路。`);
-  step(`Discord 频道：#${channel.name} (${channelId})`);
+  step(`场景：${channelId}`);
 
-  // Confirm posts actually landed in the real channel.
-  try {
-    const ch = await guild.channels.fetch(channelId);
-    if (ch && "messages" in ch) {
-      const msgs = await (
-        ch as { messages: { fetch: (o: { limit: number }) => Promise<Map<string, unknown>> } }
-      ).messages.fetch({ limit: 100 });
-      step(`📨 频道实际消息条数：${msgs.size}`);
-    }
-  } catch (e) {
-    step(`(消息回读失败：${String(e)})`);
-  }
-
-  mainClient.destroy();
-  process.exit(0); // tears down the webhook + pool gateway sockets too
+  // Confirm posts actually landed in the scene.
+  step(`📨 场景实际消息条数：${watch.postCount()}`);
+  await watch.close();
+  process.exit(0);
 }
 
 main().catch((e) => {

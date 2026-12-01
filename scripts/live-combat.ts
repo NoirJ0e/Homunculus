@@ -2,23 +2,20 @@
  * live-combat.ts — #46 战斗轮 live 预验（无人值守可验部分）。
  *
  * The one AC never yet exercised live: combat resolved by BCDice. This drives the
- * REAL engine + REAL NPC LLMs + REAL Discord (pool bots) through a D&D5e skirmish
+ * REAL engine + REAL NPC LLMs + the Web substrate through a D&D5e skirmish
  * where the DM playbook calls `call_check(mode:"attack")` — the engine merges the
  * pending check into a RollRequest and BCDice (DungeonsAndDragons5) judges it via
  * `AT±mod>=AC` (ability mod + proficiency folded in). One AR perception check and
  * two AT attacks at different ACs, across full nominate rounds (round invariant
  * holds). The HITL rest of #46 (真人 /check、pause/resume、一坐到尾) stays human.
  *
- *   node --env-file=.env --import vite-plus/register scripts/live-combat.ts
+ *   vp build && node --env-file=.env --import vite-plus/register scripts/live-combat.ts
  */
-import { Client, GatewayIntentBits, ChannelType } from "discord.js";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { buildRuntimeConfig } from "../src/runtime/config.js";
 import { actorId as A, campaignId, sceneId as S, type ActorId } from "../src/domain/ids.js";
 import { assembleTable } from "../src/runtime/table-assembly.js";
-import { createWebhookPostingClient } from "../src/adapters/discord/create-real-discord.js";
-import { createBotPool } from "../src/adapters/discord/bot-pool.js";
+import { startWatch } from "./watch.js";
 import { BcdiceDice } from "../src/adapters/dice/bcdice-dice.js";
 import { LibBcdiceEvaluator } from "../src/adapters/dice/bcdice-evaluator.js";
 import { FakeCardStore } from "../src/adapters/memory/fake-card-store.js";
@@ -79,24 +76,12 @@ function step(line: string): void {
 }
 
 async function main(): Promise<void> {
-  const cfg = buildRuntimeConfig(process.env);
   step(`# D&D5e 战斗轮 live 预验（#46 无人值守部分） — ${new Date().toISOString()}`);
-  step(`pool=${cfg.botPoolTokens.length} bots · guild=${cfg.guildId}\n`);
 
-  const mainClient = new Client({ intents: [GatewayIntentBits.Guilds] });
-  await mainClient.login(cfg.botToken);
-  const guild = await mainClient.guilds.fetch(cfg.guildId);
-  const channel = await guild.channels.create({
-    name: `地窖遭遇战-${stamp}`,
-    type: ChannelType.GuildText,
-  });
-  const channelId = channel.id;
+  const channelId = `combat-${stamp}`;
   const scene = S(channelId);
-  step(`🟢 频道 #${channel.name} (${channelId})`);
-
-  const webhook = await createWebhookPostingClient(cfg.botToken);
-  const pool = await createBotPool(cfg.botPoolTokens);
-  step(`🟢 池 ${pool.length} bots\n`);
+  const watch = await startWatch("combat", channelId);
+  step(`🟢 旁观页 ${watch.url}\n`);
 
   const cards = new FakeCardStore(sheets);
   // The whole point of this run: combat judged by the PRODUCTION BCDice engine
@@ -142,7 +127,6 @@ async function main(): Promise<void> {
   // arch-C1: the table comes from the PRODUCTION assembleTable recipe.
   const table = assembleTable({
     scene,
-    channelId,
     campaign: campaignId("cellar-combat"),
     rosterStore: {
       get: () => NPCS.map((id) => ({ actorId: id, kind: "ai" as const, approved: true })),
@@ -151,9 +135,7 @@ async function main(): Promise<void> {
     },
     soulStore: { load: (id) => souls[id], save() {} },
     humanSeat: "none",
-    webhook,
-    botPool: pool,
-    guildId: cfg.guildId,
+    makeSubstrate: watch.makeSubstrate,
     dice,
     cards,
     bible,
@@ -257,22 +239,12 @@ async function main(): Promise<void> {
   const atCount = results.filter((r) => r.detail.startsWith("AT")).length;
   step(
     atCount === 2 && results.length === 3
-      ? `\n✅ 战斗轮 live 预验完成：BCDice DungeonsAndDragons5 真结算 — AR 检定 ×1 + AT 攻击 ×2 全部经真实链路（引擎 pending→roll→BCDice→叙事→Discord）。`
+      ? `\n✅ 战斗轮 live 预验完成：BCDice DungeonsAndDragons5 真结算 — AR 检定 ×1 + AT 攻击 ×2 全部经真实链路（引擎 pending→roll→BCDice→叙事→Web）。`
       : `\n⚠ 结算数不符预期（期望 AR×1+AT×2，实得 ${results.length} 条，AT×${atCount}）——检查上方轨迹。`,
   );
 
-  try {
-    const ch = await guild.channels.fetch(channelId);
-    if (ch && "messages" in ch) {
-      const m = await (
-        ch as { messages: { fetch: (o: { limit: number }) => Promise<Map<string, unknown>> } }
-      ).messages.fetch({ limit: 100 });
-      step(`📨 频道实际消息条数=${m.size}`);
-    }
-  } catch {
-    /* ignore */
-  }
-  mainClient.destroy();
+  step(`📨 场景实际消息条数：${watch.postCount()}`);
+  await watch.close();
   process.exit(0);
 }
 main().catch((e) => {

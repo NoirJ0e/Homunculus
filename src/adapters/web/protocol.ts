@@ -3,13 +3,9 @@
  * SPA (type-only import from web/). Keep this file types-only.
  */
 import type { ActorId } from "../../domain/ids.js";
+import type { Speaker } from "../../domain/post.js";
 
-/** Who a post is from, as the page renders it (replaces Discord webhook personas). */
-export interface Speaker {
-  readonly actorId: ActorId;
-  readonly name: string;
-  readonly kind: "dm" | "human" | "ai";
-}
+export type { Speaker } from "../../domain/post.js";
 
 export type SceneEvent =
   | {

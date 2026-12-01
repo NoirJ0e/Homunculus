@@ -8,11 +8,8 @@ import type { NpcPort } from "../ports/npc.js";
 import type { TraceSink } from "../ports/trace-sink.js";
 import type { RosterStore } from "../ports/roster-store.js";
 import type { SoulStore } from "../ports/soul-store.js";
-import type { DiscordClient } from "../adapters/discord/discord-substrate.js";
-import type { ActorPersona } from "../adapters/discord/scene-threads.js";
-import type { PoolBot } from "../adapters/discord/bot-pool.js";
-import { DiscordSubstrate } from "../adapters/discord/discord-substrate.js";
-import { MultiBotSubstrate } from "../adapters/discord/multi-bot-substrate.js";
+import type { Speaker } from "../domain/post.js";
+import type { SubstratePort } from "../ports/substrate.js";
 import { AgentNpc } from "../adapters/agent-sdk/agent-npc.js";
 import { npcGenerate } from "../adapters/agent-sdk/sdk-runner.js";
 import { messageToTraceEvents } from "../adapters/agent-sdk/trace-tap.js";
@@ -26,7 +23,6 @@ import { buildDmSystemPrompt } from "../adapters/agent-sdk/dm-prompt.js";
 import { Referee } from "../engine/referee.js";
 import { mapRoster } from "../engine/roster.js";
 import { assembleAidmCast } from "./aidm-cast.js";
-import { npcBotBindings } from "./npc-bot-assignment.js";
 import { PushInbox } from "./push-inbox.js";
 import { buildCampaignBrief } from "../domain/campaign.js";
 
@@ -58,16 +54,12 @@ export type HumanSeat =
   | {
       readonly id?: ActorId;
       readonly username?: string;
-      /** Overrides the roster-derived Discord id for the cue @真人 ping (#56). */
-      readonly discordUserId?: string;
     }
   | "none";
 
 export interface TableDeps {
-  /** The scene this table plays in (the channel IS the scene). */
+  /** The scene this table plays in. */
   readonly scene: SceneId;
-  /** The Discord channel/thread all scene posts route to. */
-  readonly channelId: string;
   readonly campaign: CampaignId;
 
   // ── cast source ──────────────────────────────────────────────────────────
@@ -78,12 +70,10 @@ export interface TableDeps {
   readonly humanSeat?: HumanSeat;
 
   // ── substrate ────────────────────────────────────────────────────────────
-  /** Webhook posting client (the AIDM + overflow personas speak through it). */
-  readonly webhook: DiscordClient;
-  /** NPC bot pool (#56). Empty/absent → single-webhook persona substrate. */
-  readonly botPool?: readonly PoolBot[];
-  /** Guild for per-NPC bot nicknames (best-effort, non-fatal). */
-  readonly guildId?: string;
+  /** Where the table's posts surface, given who can speak (DM + cast). */
+  readonly makeSubstrate: (speakers: readonly Speaker[]) => SubstratePort;
+  /** The human inbox's "now waiting on X / no longer" signal (ADR-0014). */
+  readonly onAwaiting?: (actor: ActorId | undefined) => void;
 
   // ── mechanics + spine ────────────────────────────────────────────────────
   /** The campaign's mechanical judge (#44). Absent → rolls stay passes. */
@@ -115,7 +105,7 @@ export interface TableDeps {
 
 export interface AssembledTable {
   readonly referee: Referee;
-  readonly substrate: DiscordSubstrate | MultiBotSubstrate;
+  readonly substrate: SubstratePort;
   readonly inbox: PushInbox;
   readonly aidmId: ActorId;
   /** The human seat's actor id; undefined on an all-AI table. */
@@ -178,56 +168,24 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     };
   };
 
-  // The human player's real Discord id (cue @真人, #56): explicit override
-  // first, then the campaign roster's first human seat.
-  const humanDiscordId =
-    seat !== "none" ? (seat.discordUserId ?? rosterHumanEntry?.discordUserId) : undefined;
-
   const cast = assembleAidmCast({
     rosterStore: deps.rosterStore,
     soulStore: deps.soulStore,
     campaign: deps.campaign,
     humanId: humanId ?? actorId("player"),
     ...(seat !== "none" && seat.username !== undefined && { humanUsername: seat.username }),
-    ...(humanDiscordId !== undefined && { humanDiscordId }),
     makeNpc,
   });
   if (cast.degraded) {
-    onError(`table:${deps.channelId}`, new Error("no bound AI teammate — AIDM opening solo"));
+    onError(`table:${deps.scene}`, new Error("no bound AI teammate — AIDM opening solo"));
   }
 
-  // On an all-AI table the human persona/roster entries are simply unused;
-  // what matters is presentActors below (the nominate round never points at
-  // an absent human).
-  const personas: ActorPersona[] = [{ actorId: aidm, username: "地下城主" }, ...cast.personas];
-  const threadMap = { [deps.scene]: deps.channelId };
+  // On an all-AI table the human speaker is simply unused; what matters is
+  // presentActors below (the nominate round never points at an absent human).
+  const speakers: Speaker[] = [{ actorId: aidm, name: "地下城主", kind: "dm" }, ...cast.personas];
+  const substrate = deps.makeSubstrate(speakers);
 
-  // #56 — bind each teammate to its own pool bot; degrade to single-webhook.
-  const pool = deps.botPool ?? [];
-  let substrate: DiscordSubstrate | MultiBotSubstrate;
-  if (pool.length > 0) {
-    const botByActor = npcBotBindings(
-      cast.teammates.map((t) => ({ id: t.id, name: t.personaCore.name })),
-      pool,
-      (bot, name) => {
-        if (deps.guildId !== undefined) {
-          void bot
-            .setNickname(deps.guildId, name)
-            .catch((e) => onError(`table:${deps.channelId}:nickname`, e));
-        }
-      },
-    );
-    substrate = new MultiBotSubstrate({
-      webhook: deps.webhook,
-      personas,
-      threadMap,
-      botFor: (a) => botByActor.get(a),
-    });
-  } else {
-    substrate = new DiscordSubstrate(deps.webhook, personas, threadMap);
-  }
-
-  const inbox = new PushInbox();
+  const inbox = new PushInbox(deps.onAwaiting);
 
   // #57 协商通道内核: a teammate's prose that names another present actor queues
   // a directed instruction for them. Built from the cast's REAL names — another

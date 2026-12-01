@@ -6,6 +6,7 @@ import { actorId, campaignId, sceneId } from "../../src/domain/ids.js";
 import { SceneHub, WebSubstrate, roomOf, type Speaker } from "../../src/adapters/web/scene-hub.js";
 import {
   startWebServer,
+  type Command,
   type Inbound,
   type Route,
   type RunningServer,
@@ -27,13 +28,15 @@ afterEach(async () => {
 async function boot(staticDir?: string) {
   const hub = new SceneHub();
   const received: Array<{ route: Route; inbound: Inbound }> = [];
+  const commands: Array<{ route: Route; command: Command }> = [];
   server = await startWebServer({
     hub,
     humanFor: () => me,
     onInbound: (route, inbound) => received.push({ route, inbound }),
+    onCommand: async (route, command) => void commands.push({ route, command }),
     ...(staticDir !== undefined && { staticDir }),
   });
-  return { hub, received, url: server.url };
+  return { hub, received, commands, url: server.url };
 }
 
 /** Minimal SSE client: collects `{id, data}` frames until `count` arrive. */
@@ -85,6 +88,15 @@ describe("Web substrate — SSE out", () => {
     expect(ev!.data).toEqual({ kind: "post", speaker: dm, prose: "雾从矿坑口漫出来。" });
   });
 
+  test("an empty room's stream opens immediately (headers are not held back)", async () => {
+    const { url } = await boot();
+    const ctrl = new AbortController();
+    const res = await fetch(eventsUrl(url), { signal: ctrl.signal });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/event-stream");
+    ctrl.abort();
+  });
+
   test("a fresh connection replays the history; Last-Event-ID replays only what was missed", async () => {
     const { hub, url } = await boot();
     hub.publish(room, { kind: "post", speaker: dm, prose: "一" });
@@ -134,6 +146,20 @@ describe("Web substrate — POST in", () => {
     ]);
   });
 
+  test("the engine's re-emit of a submitted line is absorbed — shown once; other human posts pass", async () => {
+    const { hub, url } = await boot();
+    await post(url, { kind: "prose", text: "我推开门。" });
+    const substrate = new WebSubstrate(hub, camp, [me, dm]);
+    await substrate.emit({ sceneId: scene, actorId: me.actorId, prose: "我推开门。" });
+    await substrate.emit({ sceneId: scene, actorId: me.actorId, prose: "侦查 45 → 成功" }); // a roll result
+    await substrate.emit({ sceneId: scene, actorId: me.actorId, prose: "我推开门。" }); // a genuine repeat
+    expect(hub.since(room, 0).map((e) => e.event.kind === "post" && e.event.prose)).toEqual([
+      "我推开门。",
+      "侦查 45 → 成功",
+      "我推开门。",
+    ]);
+  });
+
   test("OOC is shown but never reaches the table", async () => {
     const { hub, received, url } = await boot();
     expect((await post(url, { kind: "ooc", text: "先吃个饭" })).status).toBe(204);
@@ -165,6 +191,49 @@ describe("Web substrate — POST in", () => {
     }
     expect(received).toEqual([]);
     expect(hub.since(room, 0)).toEqual([]);
+  });
+});
+
+describe("Web substrate — control actions", () => {
+  const command = (url: string, body: unknown) =>
+    fetch(`${url}/api/c/c1/s/main/command`, { method: "POST", body: JSON.stringify(body) });
+
+  test("a well-formed command reaches the router with its route and options", async () => {
+    const { commands, url } = await boot();
+    expect(
+      (await command(url, { name: "check", options: { advantage: "advantage" } })).status,
+    ).toBe(204);
+    expect((await command(url, { name: "start-game" })).status).toBe(204);
+    expect(commands).toEqual([
+      {
+        route: { campaign: camp, scene },
+        command: { name: "check", options: { advantage: "advantage" } },
+      },
+      { route: { campaign: camp, scene }, command: { name: "start-game", options: {} } },
+    ]);
+  });
+
+  test("malformed commands are rejected and never run", async () => {
+    const { commands, url } = await boot();
+    for (const body of [
+      { name: "Bad Name" },
+      { name: "check", options: { n: 3 } },
+      { name: "check", options: ["x"] },
+      {},
+    ]) {
+      expect((await command(url, body)).status).toBe(400);
+    }
+    expect(commands).toEqual([]);
+  });
+
+  test("an encoded slash cannot forge a room separator", async () => {
+    const { received, url } = await boot();
+    const res = await fetch(`${url}/api/c/c1%2Fevil/s/main/inbound`, {
+      method: "POST",
+      body: JSON.stringify({ kind: "pass" }),
+    });
+    expect(res.status).toBe(400);
+    expect(received).toEqual([]);
   });
 });
 

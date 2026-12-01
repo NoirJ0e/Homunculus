@@ -32,7 +32,9 @@ export class AgentNpc implements NpcPort {
       ...(ctx.extraInstructions !== undefined && { extraInstructions: ctx.extraInstructions }),
     });
     const prose = (await this.deps.generate(prompt)).trim();
-    if (prose.length === 0) return { kind: "pass" };
+    // The prompt says 「回复空（什么都不输出）」— models sometimes answer the
+    // literal 「空」 (live, 2026-12-02); that is a pass, not a line.
+    if (prose.length === 0 || /^[（(]?空[）)]?$/.test(prose)) return { kind: "pass" };
     return { kind: "speak", prose };
   }
 }
