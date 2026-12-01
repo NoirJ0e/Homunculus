@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
+import type { CommandEvent } from "../../src/runtime/commands/command-router.js";
 import { actorId, campaignId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
 import type { CharacterSheet } from "../../src/ports/card-store.js";
@@ -12,7 +12,7 @@ import type {
   CardVerifierLlm,
   VerifiableCard,
 } from "../../src/runtime/card-verifier.js";
-import { createVerifyCardHandler } from "../../src/adapters/discord/verify-card-handler.js";
+import { createVerifyCardHandler } from "../../src/runtime/commands/verify-card-handler.js";
 
 /**
  * #35 — the `/verify-card` command handler (player, roster-gated by #31). It

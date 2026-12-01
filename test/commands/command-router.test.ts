@@ -3,7 +3,7 @@ import {
   createCommandRouter,
   type CommandEvent,
   type CommandRegistration,
-} from "../../src/adapters/discord/command-router.js";
+} from "../../src/runtime/commands/command-router.js";
 
 function event(overrides: Partial<CommandEvent> = {}): CommandEvent {
   return {

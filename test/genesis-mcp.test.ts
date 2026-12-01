@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { genesisTools } from "../../src/adapters/agent-sdk/genesis-mcp.js";
-import type { CampaignStore } from "../../src/ports/campaign-store.js";
-import { FileCampaignStore } from "../../src/adapters/store/file-campaign-store.js";
-import { campaignId } from "../../src/domain/ids.js";
+import { genesisTools } from "../src/adapters/agent-sdk/genesis-mcp.js";
+import type { CampaignStore } from "../src/ports/campaign-store.js";
+import { FileCampaignStore } from "../src/adapters/store/file-campaign-store.js";
+import { campaignId } from "../src/domain/ids.js";
 
 /**
  * #32-seam — the concierge's genesis_campaign tool now persists the CampaignBible

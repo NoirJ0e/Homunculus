@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
+import type { CommandEvent } from "../../src/runtime/commands/command-router.js";
 import { actorId, campaignId, type CampaignId } from "../../src/domain/ids.js";
 import type { RosterEntry } from "../../src/domain/card-lifecycle.js";
 import type { RosterStore } from "../../src/ports/roster-store.js";
-import { createStartGameHandler } from "../../src/adapters/discord/start-game-handler.js";
+import { createStartGameHandler } from "../../src/runtime/commands/start-game-handler.js";
 
 /**
  * #33 OPEN GATE — the `/start-game` handler (owner-scoped; the router gates it

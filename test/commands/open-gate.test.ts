@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
-import { createCommandRouter } from "../../src/adapters/discord/command-router.js";
-import { createCommandSet } from "../../src/adapters/discord/command-set.js";
+import type { CommandEvent } from "../../src/runtime/commands/command-router.js";
+import { createCommandRouter } from "../../src/runtime/commands/command-router.js";
+import { createCommandSet } from "../../src/runtime/commands/command-set.js";
 import { actorId, campaignId, type CampaignId } from "../../src/domain/ids.js";
 import type { RosterEntry } from "../../src/domain/card-lifecycle.js";
 import type { RosterStore } from "../../src/ports/roster-store.js";
 import type { CampaignMeta, CampaignMetaStore } from "../../src/ports/campaign-meta-store.js";
-import { createCampaignAuthority } from "../../src/adapters/discord/campaign-authority.js";
-import { createSetRosterHandler } from "../../src/adapters/discord/set-roster-handler.js";
-import { createStartGameHandler } from "../../src/adapters/discord/start-game-handler.js";
+import { createCampaignAuthority } from "../../src/runtime/commands/campaign-authority.js";
+import { createSetRosterHandler } from "../../src/runtime/commands/set-roster-handler.js";
+import { createStartGameHandler } from "../../src/runtime/commands/start-game-handler.js";
 
 /**
  * #33 — the open-gate slice end-to-end through #31's router with the REAL

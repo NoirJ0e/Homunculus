@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
+import type { CommandEvent } from "../../src/runtime/commands/command-router.js";
 import { actorId } from "../../src/domain/ids.js";
 import type { HumanTurn } from "../../src/ports/human-inbox.js";
 import type { CheckSessionHandle } from "../../src/runtime/check-session.js";
-import { createCheckHandler } from "../../src/adapters/discord/check-handler.js";
+import { createCheckHandler } from "../../src/runtime/commands/check-handler.js";
 
 /**
  * #44 — the `/check` handler. The human pulls the trigger on their OWN pending

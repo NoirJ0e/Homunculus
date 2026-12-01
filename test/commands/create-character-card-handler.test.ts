@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
+import type { CommandEvent } from "../../src/runtime/commands/command-router.js";
 import { actorId } from "../../src/domain/ids.js";
 import { CardCreationSessionTable } from "../../src/runtime/card-creation-session.js";
-import { createCreateCharacterCardHandler } from "../../src/adapters/discord/create-character-card-handler.js";
+import { createCreateCharacterCardHandler } from "../../src/runtime/commands/create-character-card-handler.js";
 
 /**
  * #34 — the `/create-character-card` command handler. On invoke (player, already

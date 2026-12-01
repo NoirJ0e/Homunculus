@@ -3,11 +3,11 @@ import {
   COMMAND_DESCRIPTIONS,
   createCommandSet,
   type CommandSetHandlers,
-} from "../../src/adapters/discord/command-set.js";
+} from "../../src/runtime/commands/command-set.js";
 import {
   createCommandRouter,
   type CommandScope,
-} from "../../src/adapters/discord/command-router.js";
+} from "../../src/runtime/commands/command-router.js";
 import { describeCommands } from "../../src/adapters/discord/command-interaction.js";
 
 function noopHandlers(): CommandSetHandlers {

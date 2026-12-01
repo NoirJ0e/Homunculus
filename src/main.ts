@@ -48,22 +48,22 @@ import {
   registerGuildCommands,
   describeCommands,
 } from "./adapters/discord/command-interaction.js";
-import { createCommandRouter, type CommandEvent } from "./adapters/discord/command-router.js";
+import { createCommandRouter, type CommandEvent } from "./runtime/commands/command-router.js";
 import {
   createCommandSet,
   COMMAND_DESCRIPTIONS,
   COMMAND_OPTIONS,
-} from "./adapters/discord/command-set.js";
-import { createCampaignAuthority } from "./adapters/discord/campaign-authority.js";
-import { createSetRosterHandler } from "./adapters/discord/set-roster-handler.js";
-import { createStartGameHandler } from "./adapters/discord/start-game-handler.js";
-import { createCreateCharacterCardHandler } from "./adapters/discord/create-character-card-handler.js";
-import { createVerifyCardHandler } from "./adapters/discord/verify-card-handler.js";
-import { createApproveHandler } from "./adapters/discord/approve-handler.js";
-import { createAddAiSeatHandler } from "./adapters/discord/add-ai-seat-handler.js";
-import { createCheckHandler } from "./adapters/discord/check-handler.js";
-import { createRollHandler } from "./adapters/discord/roll-handler.js";
-import { createPauseHandler } from "./adapters/discord/pause-handler.js";
+} from "./runtime/commands/command-set.js";
+import { createCampaignAuthority } from "./runtime/commands/campaign-authority.js";
+import { createSetRosterHandler } from "./runtime/commands/set-roster-handler.js";
+import { createStartGameHandler } from "./runtime/commands/start-game-handler.js";
+import { createCreateCharacterCardHandler } from "./runtime/commands/create-character-card-handler.js";
+import { createVerifyCardHandler } from "./runtime/commands/verify-card-handler.js";
+import { createApproveHandler } from "./runtime/commands/approve-handler.js";
+import { createAddAiSeatHandler } from "./runtime/commands/add-ai-seat-handler.js";
+import { createCheckHandler } from "./runtime/commands/check-handler.js";
+import { createRollHandler } from "./runtime/commands/roll-handler.js";
+import { createPauseHandler } from "./runtime/commands/pause-handler.js";
 import { PauseRegistry } from "./runtime/pause-registry.js";
 import { CheckSessionTable } from "./runtime/check-session.js";
 import { BcdiceDice } from "./adapters/dice/bcdice-dice.js";

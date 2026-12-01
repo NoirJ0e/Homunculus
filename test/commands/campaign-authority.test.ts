@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
+import type { CommandEvent } from "../../src/runtime/commands/command-router.js";
 import { actorId, campaignId, type CampaignId } from "../../src/domain/ids.js";
 import type { RosterEntry } from "../../src/domain/card-lifecycle.js";
 import type { RosterStore } from "../../src/ports/roster-store.js";
 import type { CampaignMeta, CampaignMetaStore } from "../../src/ports/campaign-meta-store.js";
-import { createCampaignAuthority } from "../../src/adapters/discord/campaign-authority.js";
+import { createCampaignAuthority } from "../../src/runtime/commands/campaign-authority.js";
 
 /**
  * #33 — the real {@link CommandAuthority}, backing #31's injected predicates with

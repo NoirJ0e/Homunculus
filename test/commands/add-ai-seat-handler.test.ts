@@ -13,8 +13,8 @@ import type {
 } from "../../src/runtime/card-verifier.js";
 import type { AiReviser } from "../../src/runtime/ai-seat.js";
 import type { Soul } from "../../src/domain/soul.js";
-import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
-import { createAddAiSeatHandler } from "../../src/adapters/discord/add-ai-seat-handler.js";
+import type { CommandEvent } from "../../src/runtime/commands/command-router.js";
+import { createAddAiSeatHandler } from "../../src/runtime/commands/add-ai-seat-handler.js";
 
 /**
  * #37 — the owner-facing `/add-ai-seat` handler (owner-scoped, gated by #31's

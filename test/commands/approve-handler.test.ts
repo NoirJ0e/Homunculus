@@ -2,10 +2,10 @@ import { describe, expect, test } from "vite-plus/test";
 import { campaignId } from "../../src/domain/ids.js";
 import type { CampaignId } from "../../src/domain/ids.js";
 import type { SanctionedException } from "../../src/domain/card-lifecycle.js";
-import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
-import { createCommandRouter } from "../../src/adapters/discord/command-router.js";
-import { createCommandSet } from "../../src/adapters/discord/command-set.js";
-import { createApproveHandler } from "../../src/adapters/discord/approve-handler.js";
+import type { CommandEvent } from "../../src/runtime/commands/command-router.js";
+import { createCommandRouter } from "../../src/runtime/commands/command-router.js";
+import { createCommandSet } from "../../src/runtime/commands/command-set.js";
+import { createApproveHandler } from "../../src/runtime/commands/approve-handler.js";
 import type { ExceptionStore } from "../../src/ports/exception-store.js";
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
-import { createPauseHandler } from "../../src/adapters/discord/pause-handler.js";
+import type { CommandEvent } from "../../src/runtime/commands/command-router.js";
+import { createPauseHandler } from "../../src/runtime/commands/pause-handler.js";
 
 /**
  * #55 — `/pause` handler. Any seated player (router scope = "player") may stop the

@@ -1,5 +1,9 @@
-import type { CommandEvent, CommandRegistration, CommandScope } from "./command-router.js";
-import type { CommandOption } from "./command-set.js";
+import type {
+  CommandEvent,
+  CommandRegistration,
+  CommandScope,
+} from "../../runtime/commands/command-router.js";
+import type { CommandOption } from "../../runtime/commands/command-set.js";
 
 /**
  * command-interaction.ts — the live discord.js wiring for slash commands
