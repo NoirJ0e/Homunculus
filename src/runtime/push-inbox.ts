@@ -23,6 +23,14 @@ export class PushInbox implements HumanInboxPort {
   private readonly buffer: HumanTurn[] = [];
   private waiter: ((turn: HumanTurn) => void) | undefined;
 
+  /**
+   * @param onAwaiting fired with the actor when a poll starts BLOCKING (the table
+   *   is now waiting on them) and with `undefined` when that wait resolves — the
+   *   Web substrate's "waiting on whom" signal (ADR-0014). Not fired when a
+   *   buffered turn answers the poll immediately.
+   */
+  constructor(private readonly onAwaiting?: (actor: ActorId | undefined) => void) {}
+
   /** Feed a dispatched message. OOC is skipped; a real turn resolves/buffers. */
   deliver(message: GatewayMessage): void {
     const mapped = mapContentToTurn(message.content);
@@ -41,15 +49,17 @@ export class PushInbox implements HumanInboxPort {
     if (this.waiter) {
       const resolve = this.waiter;
       this.waiter = undefined;
+      this.onAwaiting?.(undefined);
       resolve(turn);
       return;
     }
     this.buffer.push(turn);
   }
 
-  async poll(_actor: ActorId, _scene: SceneId): Promise<HumanTurn | undefined> {
+  async poll(actor: ActorId, _scene: SceneId): Promise<HumanTurn | undefined> {
     const buffered = this.buffer.shift();
     if (buffered !== undefined) return buffered;
+    this.onAwaiting?.(actor);
     // Block until the next delivered in-character turn (the ADR-0003 hold).
     return new Promise<HumanTurn>((resolve) => {
       this.waiter = resolve;

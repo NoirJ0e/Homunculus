@@ -47,3 +47,8 @@ jobs:
 
       - name: Test
         run: vp test run
+
+      - name: E2E smoke (fake DM)
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test

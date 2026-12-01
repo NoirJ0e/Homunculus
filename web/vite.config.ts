@@ -14,4 +14,6 @@ export default defineConfig({
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
   },
   plugins: lazyPlugins(() => [react(), tailwindcss()]),
+  // Dev: the backend (npm start / scripts/web-fake.ts) serves the API.
+  server: { proxy: { "/api": "http://127.0.0.1:8787" } },
 });
