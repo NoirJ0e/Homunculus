@@ -303,3 +303,80 @@ describe("Web substrate — lobby (#65)", () => {
     expect(await (await fetch(`${url}/api/campaigns`)).json()).toEqual([]);
   });
 });
+
+describe("Web substrate — the open gate over HTTP (#67)", () => {
+  test("start-game is refused with the reason while a seat is unapproved; once all pass, the AIDM starts", async () => {
+    const { createCommandRouter } = await import("../../src/runtime/commands/command-router.js");
+    const { createCommandSet } = await import("../../src/runtime/commands/command-set.js");
+    const { createStartGameHandler } =
+      await import("../../src/runtime/commands/start-game-handler.js");
+    const { createCampaignAuthority } =
+      await import("../../src/runtime/commands/campaign-authority.js");
+    type Entry = { actorId: ReturnType<typeof actorId>; kind: "human" | "ai"; approved: boolean };
+    let roster: Entry[] = [
+      { actorId: actorId("u1"), kind: "human", approved: false },
+      { actorId: actorId("ai:战士"), kind: "ai", approved: true },
+    ];
+    const rosterStore = {
+      get: () => roster,
+      set: (_c: unknown, r: readonly Entry[]) => void (roster = [...r]),
+      markApproved: () => {},
+    };
+    const metaStore = { get: () => ({ ownerId: "u1" }), set: () => {} };
+    const hub = new SceneHub();
+    const spawned: string[] = [];
+    const noop = async () => {};
+    const reply = async (text: string) =>
+      void hub.publish(room, { kind: "post", speaker: dm, prose: text });
+    const router = createCommandRouter(
+      createCommandSet({
+        createCharacterCard: noop,
+        verifyCard: noop,
+        closeCard: noop,
+        approve: noop,
+        setRoster: noop,
+        addAiSeat: noop,
+        check: noop,
+        roll: noop,
+        pause: noop,
+        startGame: createStartGameHandler({
+          rosterStore,
+          resolveCampaign: () => camp,
+          spawnAidm: (r) => void spawned.push(r),
+          reply,
+        }),
+      }),
+      createCampaignAuthority({ metaStore, rosterStore, resolveCampaign: () => camp }),
+    );
+    server = await startWebServer({
+      hub,
+      humanFor: () => me,
+      onInbound: () => {},
+      onCommand: async (route, cmd) => {
+        const result = await router.dispatch({
+          name: cmd.name,
+          invokerId: "u1",
+          channelId: roomOf(route.campaign, route.scene),
+          options: cmd.options,
+        });
+        if (result.kind === "denied") await reply(`「${cmd.name}」只有战役主人能用。`);
+      },
+    });
+    const start = () =>
+      fetch(`${server!.url}/api/c/c1/s/main/command`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "start-game" }),
+      });
+
+    expect((await start()).status).toBe(204);
+    expect(spawned).toEqual([]);
+    const [refusal] = await readEvents(eventsUrl(server.url), 1);
+    expect(refusal!.data["prose"]).toContain("还差这些席位过审");
+    expect(refusal!.data["prose"]).toContain("u1");
+
+    roster = roster.map((e) => ({ ...e, approved: true }));
+    await start();
+    expect(spawned).toEqual([room]);
+  });
+});

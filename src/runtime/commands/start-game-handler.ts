@@ -39,7 +39,7 @@ export function createStartGameHandler(deps: StartGameDeps): CommandHandler {
     const roster = deps.rosterStore.get(deps.resolveCampaign(event));
 
     if (roster === undefined || roster.length === 0) {
-      await deps.reply("还没有声明名单。先用 `/set-roster` 声明 party，等全员过审再开场。");
+      await deps.reply("名单还是空的。先「入座」，开卡过审后再开场。");
       return;
     }
 

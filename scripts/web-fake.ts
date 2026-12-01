@@ -34,6 +34,8 @@ const cardHelper: Speaker = {
   kind: "system",
 };
 const verifier: Speaker = { actorId: actorId("verifier"), name: "审卡官", kind: "system" };
+const roster = [{ actorId: "player", name: "玩家", kind: "human" as const, approved: false }];
+let started = false;
 let pending: string | undefined; // the skill the fake DM called a check on
 const inbox = new PushInbox((a) =>
   hub.publish(roomOf(camp, scene), {
@@ -82,6 +84,18 @@ const server = await startWebServer(
       inbox.deliverTurn(turn.kind === "pass" ? turn : { kind: "prose", prose: turn.text });
     },
     listCampaigns: () => [{ id: camp, title: "雾中矿坑" }],
+    campaignState: (c) =>
+      c === camp
+        ? {
+            id: camp,
+            title: "雾中矿坑",
+            isOwner: true,
+            seated: true,
+            started,
+            roster,
+            exceptions: [],
+          }
+        : undefined,
     onCommand: async (_route, cmd) => {
       if (cmd.name === "create-character-card") {
         hub.publish(roomOf(camp, scene), { kind: "goto", campaign: camp, scene: cardScene });
@@ -90,6 +104,12 @@ const server = await startWebServer(
       }
       if (cmd.name === "verify-card") {
         hub.publish(cardRoom, { kind: "post", speaker: verifier, prose: "✅ 审卡通过。" });
+        roster[0]!.approved = true;
+        return;
+      }
+      if (cmd.name === "start-game") {
+        if (roster.some((e) => !e.approved)) system("还差这些席位过审，暂不能开场：玩家");
+        else started = true;
         return;
       }
       if (cmd.name === "close-card") {

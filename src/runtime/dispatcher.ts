@@ -99,6 +99,11 @@ export class Dispatcher {
     this.active.set(room, this.deps.runAidmQuery({ room, routing }));
   }
 
+  /** Whether a room has a live query (e.g. the table's AIDM has started). */
+  isActive(room: string): boolean {
+    return this.active.has(room);
+  }
+
   /** Tear a room's query down (a closed card panel). No-op when none is live. */
   close(room: string): void {
     if (!this.active.delete(room)) return;

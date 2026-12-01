@@ -4,7 +4,7 @@ import { extname, join, normalize, sep } from "node:path";
 import type { AddressInfo } from "node:net";
 import { campaignId, sceneId, type CampaignId, type SceneId } from "../../domain/ids.js";
 import { roomOf, type Envelope, type SceneHub } from "./scene-hub.js";
-import type { CampaignSummary, Inbound, Speaker } from "./protocol.js";
+import type { CampaignState, CampaignSummary, Inbound, Speaker } from "./protocol.js";
 
 export type { Inbound } from "./protocol.js";
 
@@ -15,6 +15,7 @@ export type { Inbound } from "./protocol.js";
  *   POST /api/c/:campaign/s/:scene/inbound  { kind: "prose"|"ooc", text } | { kind: "pass" }
  *   POST /api/c/:campaign/s/:scene/command  { name, options? } — a control action
  *   GET  /api/campaigns                      the lobby's campaign list
+ *   GET  /api/campaigns/:id                  one campaign's table state (404 if unknown)
  *   GET  anything else                       the built SPA (index.html fallback)
  *
  * Single-user local v1: binds loopback only, no auth. Multi-user MUST add both.
@@ -37,6 +38,8 @@ export interface WebServerDeps {
   readonly onCommand?: (route: Route, command: Command) => Promise<void>;
   /** The lobby's campaign list. Absent → empty. */
   readonly listCampaigns?: () => readonly CampaignSummary[];
+  /** One campaign's table state; undefined → 404. */
+  readonly campaignState?: (campaign: CampaignId) => CampaignState | undefined;
   /** Built SPA directory (web/dist). Absent → API only (dev uses Vite's proxy). */
   readonly staticDir?: string;
 }
@@ -115,6 +118,14 @@ export function startWebServer(
     if (rawPath === "/api/campaigns" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json" });
       return void res.end(JSON.stringify(deps.listCampaigns?.() ?? []));
+    }
+    const one = /^\/api\/campaigns\/([^/]+)$/.exec(rawPath);
+    if (one && req.method === "GET") {
+      const id = decodeURIComponentSafe(one[1]!);
+      const state = id === undefined ? undefined : deps.campaignState?.(campaignId(id));
+      if (state === undefined) return void res.writeHead(404).end();
+      res.writeHead(200, { "content-type": "application/json" });
+      return void res.end(JSON.stringify(state));
     }
     const path = decodeURIComponentSafe(rawPath);
     if (path === undefined) return void res.writeHead(400).end();

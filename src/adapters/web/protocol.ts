@@ -35,6 +35,25 @@ export type SceneEvent =
 /** The lobby is this reserved room: the concierge's conversation (ADR-0014). */
 export const LOBBY = { campaign: "lobby", scene: "main" } as const;
 
+/** A campaign's table state for its page (GET /api/campaigns/:id) — the owner
+ *  controls and the open gate read it; the server stays the gate's authority. */
+export interface CampaignState {
+  readonly id: string;
+  readonly title: string;
+  readonly isOwner: boolean;
+  /** The local player has a seat on the roster. */
+  readonly seated: boolean;
+  /** The AIDM is running in this campaign's main scene. */
+  readonly started: boolean;
+  readonly roster: readonly {
+    readonly actorId: string;
+    readonly name: string;
+    readonly kind: "human" | "ai";
+    readonly approved: boolean;
+  }[];
+  readonly exceptions: readonly { readonly item: string; readonly note?: string }[];
+}
+
 /** One row of the lobby's campaign list (GET /api/campaigns). */
 export interface CampaignSummary {
   readonly id: string;

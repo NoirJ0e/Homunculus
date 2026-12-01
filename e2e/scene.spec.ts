@@ -6,6 +6,9 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
 
   await expect(log).toContainText("雾从矿坑口漫出来");
   await expect(page.getByRole("status")).toHaveText("轮到你了");
+  // The open gate: a seat still needs its card, so 开场 is not offered yet.
+  await expect(page.getByRole("list", { name: "名单" })).toContainText("待审卡");
+  await expect(page.getByRole("button", { name: "开场" })).toBeDisabled();
 
   await page.getByLabel("你的行动").fill("我举起火把往里走");
   await page.getByRole("button", { name: "行动" }).click();
@@ -73,4 +76,10 @@ test("card room: 开卡 → chat → live draft → 提交审卡 shows the verdi
 
   await panel.getByRole("button", { name: "关闭" }).click();
   await expect(page).toHaveURL(/\/c\/demo\/s\/main$/);
+
+  // Back at the table: every seat passed → the owner can open the game.
+  const roster = page.getByRole("list", { name: "名单" });
+  await expect(roster).toContainText("已过审");
+  await page.getByRole("button", { name: "开场" }).click();
+  await expect(page.getByText("已开场")).toBeVisible();
 });

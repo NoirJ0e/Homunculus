@@ -134,4 +134,35 @@ describe("setRoster handler", () => {
     expect(h.roster.get(campaignId("mine-01"))).toHaveLength(3);
     expect(h.meta.get(campaignId("mine-01"))?.ownerId).toBe("owner-1");
   });
+
+  test("#67 re-declaring keeps AI seats and a re-listed player's 过审 status", async () => {
+    const h = makeHandler();
+    const camp = campaignId("mine-01");
+    h.roster.set(camp, [
+      {
+        actorId: actorId("actor-owner-1"),
+        discordUserId: "owner-1",
+        kind: "human",
+        approved: true,
+      },
+      { actorId: actorId("ai:战士"), kind: "ai", approved: true },
+    ]);
+    h.meta.set(camp, { ownerId: "owner-1" });
+    await h.handler(event({ options: { player1: "user-alice" } }));
+    expect(h.roster.get(camp)).toEqual([
+      {
+        actorId: actorId("actor-owner-1"),
+        discordUserId: "owner-1",
+        kind: "human",
+        approved: true,
+      },
+      {
+        actorId: actorId("actor-user-alice"),
+        discordUserId: "user-alice",
+        kind: "human",
+        approved: false,
+      },
+      { actorId: actorId("ai:战士"), kind: "ai", approved: true },
+    ]);
+  });
 });

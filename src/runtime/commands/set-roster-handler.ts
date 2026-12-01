@@ -67,12 +67,15 @@ export function createSetRosterHandler(deps: SetRosterDeps): CommandHandler {
     const ids = [event.invokerId, ...parsePlayers(event.options)].filter(
       (id, i, all) => all.indexOf(id) === i,
     );
-    const entries: RosterEntry[] = ids.map((discordUserId) => ({
-      actorId: deps.resolveActor(discordUserId),
-      discordUserId,
-      kind: "human",
-      approved: false,
-    }));
+    // Re-declaring the humans keeps what is already settled: a re-listed
+    // player's 过审 status and every AI seat (#67 — it used to wipe both).
+    const existing = deps.rosterStore.get(campaign) ?? [];
+    const humans: RosterEntry[] = ids.map((discordUserId) => {
+      const actorId = deps.resolveActor(discordUserId);
+      const prior = existing.find((e) => e.actorId === actorId && e.kind === "human");
+      return { actorId, discordUserId, kind: "human", approved: prior?.approved ?? false };
+    });
+    const entries = [...humans, ...existing.filter((e) => e.kind === "ai")];
 
     deps.rosterStore.set(campaign, entries);
     const claimed = meta === undefined;
@@ -81,7 +84,7 @@ export function createSetRosterHandler(deps: SetRosterDeps): CommandHandler {
     await deps.reply(
       `名单已登记：${ids.length} 名玩家（含你自己，待开卡过审）。` +
         `${claimed ? "你已成为本团 owner。" : ""}` +
-        "各自 `/create-character-card` 开卡过审后，owner 用 `/start-game` 开场。",
+        "各自「开卡」过审后，主人点「开场」。",
     );
   };
 }

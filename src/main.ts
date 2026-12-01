@@ -146,6 +146,8 @@ const runners = makeRunners({
   // for provisioning); then send the lobby page to the new campaign.
   onCampaignCreated: (campaign, premise) => {
     metaStore.set(campaign, { ownerId: cfg.humanId, title: premise });
+    // The opener is seated (to 开卡, a player must be on the roster).
+    rosterStore.set(campaign, [{ actorId: human.actorId, kind: "human", approved: false }]);
     hub.publish(lobbyRoom, { kind: "goto", campaign, scene: "main" });
   },
   soulStoreFor,
@@ -358,6 +360,29 @@ const server = await startWebServer(
         console.error(`[command-error] ${cmd.name}`, e);
         await reply(`「${cmd.name}」处理出错：${e instanceof Error ? e.message : String(e)}`);
       }
+    },
+    campaignState: (campaign) => {
+      const bible = campaignStore.get(campaign);
+      if (bible === undefined) return undefined;
+      const meta = metaStore.get(campaign);
+      const souls = soulStoreFor(campaign);
+      return {
+        id: campaign,
+        title: meta?.title ?? campaign,
+        isOwner: meta?.ownerId === cfg.humanId,
+        seated: (rosterStore.get(campaign) ?? []).some((e) => e.actorId === human.actorId),
+        started: dispatcher.isActive(roomOf(campaign, "main")),
+        roster: (rosterStore.get(campaign) ?? []).map((e) => ({
+          actorId: e.actorId,
+          name:
+            e.actorId === human.actorId
+              ? human.name
+              : (souls.load(e.actorId)?.personaCore.name ?? e.actorId),
+          kind: e.kind === "ai" ? "ai" : "human",
+          approved: e.approved,
+        })),
+        exceptions: exceptionStore.list(campaign),
+      };
     },
     listCampaigns: () =>
       campaignStore.list().map((id) => ({ id, title: metaStore.get(id)?.title ?? id })),
