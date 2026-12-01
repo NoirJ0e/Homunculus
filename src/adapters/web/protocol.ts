@@ -43,6 +43,9 @@ export interface CampaignState {
   readonly isOwner: boolean;
   /** The local player has a seat on the roster. */
   readonly seated: boolean;
+  /** Scenes the local player can open ("main" first) — never a scene whose
+   *  members exclude them (ADR-0005: the scene IS the visibility unit). */
+  readonly scenes: readonly string[];
   /** The AIDM is running in this campaign's main scene. */
   readonly started: boolean;
   readonly roster: readonly {

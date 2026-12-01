@@ -16,31 +16,34 @@ import type { HumanInboxPort, HumanTurn } from "../ports/human-inbox.js";
 export class PushInbox implements HumanInboxPort {
   private readonly buffer: HumanTurn[] = [];
   private waiter: ((turn: HumanTurn) => void) | undefined;
+  private waitingIn: SceneId | undefined;
 
   /**
    * @param onAwaiting fired with the actor when a poll starts BLOCKING (the table
    *   is now waiting on them) and with `undefined` when that wait resolves — the
    *   Web substrate's "waiting on whom" signal (ADR-0014). Not fired when a
-   *   buffered turn answers the poll immediately.
+   *   buffered turn answers the poll immediately. `scene` is where the poll waits
+   *   (the clear names the same scene), so the page shows it there (#68).
    */
-  constructor(private readonly onAwaiting?: (actor: ActorId | undefined) => void) {}
+  constructor(private readonly onAwaiting?: (actor: ActorId | undefined, scene: SceneId) => void) {}
 
   /** Resolve a waiting poll with this turn, or buffer it for the next poll. */
   deliverTurn(turn: HumanTurn): void {
     if (this.waiter) {
       const resolve = this.waiter;
       this.waiter = undefined;
-      this.onAwaiting?.(undefined);
+      if (this.waitingIn !== undefined) this.onAwaiting?.(undefined, this.waitingIn);
       resolve(turn);
       return;
     }
     this.buffer.push(turn);
   }
 
-  async poll(actor: ActorId, _scene: SceneId): Promise<HumanTurn | undefined> {
+  async poll(actor: ActorId, scene: SceneId): Promise<HumanTurn | undefined> {
     const buffered = this.buffer.shift();
     if (buffered !== undefined) return buffered;
-    this.onAwaiting?.(actor);
+    this.waitingIn = scene;
+    this.onAwaiting?.(actor, scene);
     // Block until the next delivered turn (the ADR-0003 hold).
     return new Promise<HumanTurn>((resolve) => {
       this.waiter = resolve;

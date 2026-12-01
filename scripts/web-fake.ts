@@ -25,7 +25,8 @@ const human: Speaker = { actorId: actorId("player"), name: "玩家", kind: "huma
 const dm: Speaker = { actorId: actorId("aidm"), name: "地下城主", kind: "dm" };
 
 const hub = new SceneHub();
-const substrate = new WebSubstrate(hub, camp, [dm, human]);
+const zhao: Speaker = { actorId: actorId("ai:老赵"), name: "老赵", kind: "ai" };
+const substrate = new WebSubstrate(hub, camp, [dm, human, zhao]);
 const cardScene = sceneId("card-player");
 const cardRoom = roomOf(camp, cardScene);
 const cardHelper: Speaker = {
@@ -34,7 +35,10 @@ const cardHelper: Speaker = {
   kind: "system",
 };
 const verifier: Speaker = { actorId: actorId("verifier"), name: "审卡官", kind: "system" };
-const roster = [{ actorId: "player", name: "玩家", kind: "human" as const, approved: false }];
+const roster: Array<{ actorId: string; name: string; kind: "human" | "ai"; approved: boolean }> = [
+  { actorId: "player", name: "玩家", kind: "human", approved: false },
+  { actorId: "ai:老赵", name: "老赵", kind: "ai", approved: true },
+];
 let started = false;
 let pending: string | undefined; // the skill the fake DM called a check on
 const inbox = new PushInbox((a) =>
@@ -92,6 +96,7 @@ const server = await startWebServer(
             isOwner: true,
             seated: true,
             started,
+            scenes: ["main", "cellar"],
             roster,
             exceptions: [],
           }
@@ -136,10 +141,19 @@ console.log(`[web-fake] ${server.url}/c/demo/s/main`);
 
 const say = (prose: string) => substrate.emit({ sceneId: scene, actorId: dm.actorId, prose });
 
+// A second scene with its own record (the scene list / switching e2e).
+await substrate.emit({
+  sceneId: sceneId("cellar"),
+  actorId: dm.actorId,
+  prose: "（假 DM）地窖里只有滴水声。",
+});
 await say("（假 DM）雾从矿坑口漫出来，你们的火把只照得见三步远。你打算怎么做？");
 for (;;) {
   const turn = await inbox.poll(human.actorId, scene);
-  if (turn?.kind === "prose") {
+  if (turn?.kind === "prose" && turn.prose.includes("老赵")) {
+    // A mention: the named teammate answers first (the #57 mention semantics).
+    await substrate.emit({ sceneId: scene, actorId: zhao.actorId, prose: "老赵：我在，看见了。" });
+  } else if (turn?.kind === "prose") {
     await say(`（假 DM）你说「${turn.prose}」。黑暗里有什么动了一下——掷一次侦查。`);
     pending = "侦查";
   } else if (turn?.kind === "roll" && pending !== undefined) {

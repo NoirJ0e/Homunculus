@@ -75,7 +75,7 @@ export interface TableDeps {
   readonly makeSubstrate: (speakers: readonly Speaker[]) => SubstratePort;
   /** The human inbox's "now waiting on X / no longer" signal (ADR-0014), with
    *  the check X has pending (if any) — the page shows it as a roll card. */
-  readonly onAwaiting?: (actor: ActorId | undefined, check?: CheckCall) => void;
+  readonly onAwaiting?: (actor: ActorId | undefined, scene: SceneId, check?: CheckCall) => void;
 
   // ── mechanics + spine ────────────────────────────────────────────────────
   /** The campaign's mechanical judge (#44). Absent → rolls stay passes. */
@@ -190,7 +190,8 @@ export function assembleTable(deps: TableDeps): AssembledTable {
   const onAwaiting = deps.onAwaiting;
   const inbox = new PushInbox(
     onAwaiting &&
-      ((a) => onAwaiting(a, a === undefined ? undefined : hold.ref?.pendingCheckFor(a))),
+      ((a, scene) =>
+        onAwaiting(a, scene, a === undefined ? undefined : hold.ref?.pendingCheckFor(a))),
   );
 
   // #57 协商通道内核: a teammate's prose that names another present actor queues

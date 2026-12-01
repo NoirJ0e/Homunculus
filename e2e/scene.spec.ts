@@ -31,6 +31,25 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await page.getByRole("button", { name: "掷", exact: true }).click();
   await expect(log).toContainText("2d6 → 7（假骰）");
 
+  // @ completes from the roster's AI teammates; the named one answers.
+  await page.getByLabel("你的行动").fill("@老");
+  await page.getByRole("list", { name: "提及" }).getByRole("button", { name: "@老赵" }).click();
+  await expect(page.getByLabel("你的行动")).toHaveValue("@老赵 ");
+  await page.keyboard.type("你看到什么了？"); // typing continues after the mention
+  await expect(page.getByLabel("你的行动")).toHaveValue("@老赵 你看到什么了？");
+  await page.getByRole("button", { name: "行动" }).click();
+  await expect(log).toContainText("老赵：我在，看见了。");
+
+  // Scenes: each is its own URL + stream; switching shows only that scene's record.
+  await page
+    .getByRole("navigation", { name: "场景" })
+    .getByRole("link", { name: "cellar" })
+    .click();
+  await expect(page).toHaveURL(/\/c\/demo\/s\/cellar$/);
+  await expect(log).toContainText("地窖里只有滴水声");
+  await expect(log).not.toContainText("雾从矿坑口");
+  await page.getByRole("navigation", { name: "场景" }).getByRole("link", { name: "main" }).click();
+
   // Refresh replays the history.
   await page.reload();
   await expect(log).toContainText("你说「我举起火把往里走」");

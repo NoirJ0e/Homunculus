@@ -59,6 +59,11 @@ export class SceneHub {
     return env;
   }
 
+  /** Every room that has had an event. */
+  rooms(): string[] {
+    return [...this.logs.keys()];
+  }
+
   /** Every event after `lastId` (0 = the whole history). */
   since(room: string, lastId: number): readonly Envelope[] {
     return (this.logs.get(room) ?? []).slice(Math.max(0, lastId));

@@ -1,9 +1,16 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import { sceneId as brandScene, campaignId, type ActorId, type CampaignId } from "../domain/ids.js";
+import {
+  sceneId as brandScene,
+  campaignId,
+  type ActorId,
+  type CampaignId,
+  type SceneId,
+} from "../domain/ids.js";
 import type { Speaker } from "../domain/post.js";
 import type { CheckCall } from "../domain/agent.js";
 import type { SubstratePort } from "../ports/substrate.js";
 import type { TimeoutRetryOptions } from "../adapters/agent-sdk/timeout-npc.js";
+import type { Referee } from "../engine/referee.js";
 import { ISOLATED, dmQueryStream } from "../adapters/agent-sdk/sdk-runner.js";
 import { buildConciergePrompt } from "../adapters/agent-sdk/concierge-prompt.js";
 import { createCardMcpServer, type CardDraftTarget } from "../adapters/agent-sdk/card-mcp.js";
@@ -70,6 +77,8 @@ export interface RunnerDeps {
   readonly campaignStore: CampaignStore;
   /** The concierge just registered a campaign (owner/title + navigate the page). */
   readonly onCampaignCreated?: (campaign: CampaignId, premise: string) => void;
+  /** A campaign's table came up — its referee (scene membership for the page). */
+  readonly onTable?: (campaign: CampaignId, referee: Referee) => void;
   /**
    * Persisted souls (#30, ADR-0004). The AIDM runner reads its VERIFIED, BOUND AI
    * teammates back from here — replacing ADR-0011's inlined `genesisFullAuto`
@@ -194,8 +203,9 @@ export function makeRunners(deps: RunnerDeps): Runners {
       soulStore: deps.soulStoreFor(campaign),
       makeSubstrate: (speakers) => deps.makeSubstrate(campaign, speakers),
       ...(deps.onAwaiting && {
-        onAwaiting: (a: ActorId | undefined, check?: CheckCall) =>
-          deps.onAwaiting?.(ctx.room, a, check),
+        // The signal lands in the scene the engine is waiting in (#68).
+        onAwaiting: (a: ActorId | undefined, scene: SceneId, check?: CheckCall) =>
+          deps.onAwaiting?.(`${campaign}/${scene}`, a, check),
       }),
       ...(deps.humanSeat !== undefined && { humanSeat: deps.humanSeat }),
       ...(dice !== undefined && { dice }),
@@ -206,6 +216,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
       onError,
     });
     const { referee, inbox, systemPrompt, observe } = table;
+    deps.onTable?.(campaign, referee);
 
     // #44 — register this room's live AIDM session so the check handler can
     // resolve the invoker's pending check by injecting a roll turn into the inbox.

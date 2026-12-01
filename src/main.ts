@@ -34,6 +34,7 @@ import { FileExceptionStore } from "./adapters/store/file-exception-store.js";
 import { FileTraceSink } from "./adapters/trace/file-trace-sink.js";
 import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
 import { LOBBY } from "./adapters/web/protocol.js";
+import type { Referee } from "./engine/referee.js";
 import { startWebServer } from "./adapters/web/server.js";
 import { Dispatcher, type Routing } from "./runtime/dispatcher.js";
 import { CardCreationSessionTable } from "./runtime/card-creation-session.js";
@@ -45,7 +46,7 @@ import {
   defaultSheetFor,
   sheetForArchetype,
 } from "./runtime/card-creation.js";
-import { campaignId, actorId, type ActorId, type CampaignId } from "./domain/ids.js";
+import { campaignId, actorId, sceneId, type ActorId, type CampaignId } from "./domain/ids.js";
 import type { Speaker } from "./domain/post.js";
 import { createCommandRouter, type CommandEvent } from "./runtime/commands/command-router.js";
 import { createCommandSet } from "./runtime/commands/command-set.js";
@@ -91,6 +92,34 @@ const say: Say = (room, who, text) => {
 /** A room is "<campaign>/<scene>" (see roomOf); the server rejects "/" in ids. */
 const campaignOf = (room: string): CampaignId => campaignId(room.slice(0, room.indexOf("/")));
 const lobbyRoom = roomOf(LOBBY.campaign, LOBBY.scene);
+/**
+ * A campaign's table lives in its main room: ONE referee/AIDM serves every scene
+ * of the campaign (the DM narrates into scenes by id), so a turn or a table
+ * command from any scene page is handed to the main room's session (#68). A card
+ * room is not a scene — it keeps its own room.
+ */
+const tableRoomOf = (route: { campaign: string; scene: string }): string =>
+  route.scene.startsWith("card-")
+    ? roomOf(route.campaign, route.scene)
+    : roomOf(route.campaign, "main");
+/** Each campaign's live referee — the scene list reads its membership (ADR-0005). */
+const referees = new Map<string, Referee>();
+/** The campaign's scenes that have a record, minus any the local player is
+ *  not a member of (a scene with no declared members is the open table). */
+const scenesFor = (campaign: CampaignId): string[] => {
+  const members = referees.get(campaign)?.snapshot().sceneMembership ?? {};
+  const prefix = `${campaign}/`;
+  const seen = hub
+    .rooms()
+    .filter((r) => r.startsWith(prefix))
+    .map((r) => r.slice(prefix.length))
+    .filter((s) => !s.startsWith("card-") && s !== "main")
+    .filter((s) => {
+      const m = members[sceneId(s)];
+      return m === undefined || m.length === 0 || m.includes(human.actorId);
+    });
+  return ["main", ...seen];
+};
 const aidmRouting = (room: string): Routing => ({
   campaign: campaignOf(room),
   role: "aidm",
@@ -130,6 +159,7 @@ const makeTraceSink =
     : undefined;
 
 const runners = makeRunners({
+  onTable: (campaign, referee) => void referees.set(campaign, referee),
   say,
   makeSubstrate: (campaign, speakers) => new WebSubstrate(hub, campaign, speakers),
   onAwaiting: (room, a: ActorId | undefined, check) => {
@@ -232,7 +262,7 @@ const commandSet = createCommandSet({
     // The player's card room; the page that asked goes there.
     createThread: (room) => {
       const card = `card-${cfg.humanId}`;
-      hub.publish(room, { kind: "goto", campaign: campaignOf(room), scene: card });
+      hub.publish(replyRoom, { kind: "goto", campaign: campaignOf(room), scene: card });
       return Promise.resolve(roomOf(campaignOf(room), card));
     },
     resolveActor: (invokerId) => actorId(invokerId),
@@ -323,7 +353,10 @@ const server = await startWebServer(
     hub,
     humanFor: () => human,
     onInbound: (route, inbound) => {
-      const room = roomOf(route.campaign, route.scene);
+      const room =
+        route.campaign === LOBBY.campaign
+          ? roomOf(route.campaign, route.scene)
+          : tableRoomOf(route);
       const routing: Routing =
         room === lobbyRoom
           ? { campaign: route.campaign, role: "concierge", scene: route.scene }
@@ -339,7 +372,7 @@ const server = await startWebServer(
       const event: CommandEvent = {
         name: cmd.name,
         invokerId: cfg.humanId,
-        channelId: replyRoom,
+        channelId: tableRoomOf(route),
         // A card room plays the Discord-era card THREAD (verify-card only runs there).
         ...(route.scene.startsWith("card-") && { threadId: replyRoom }),
         options: cmd.options,
@@ -372,6 +405,7 @@ const server = await startWebServer(
         isOwner: meta?.ownerId === cfg.humanId,
         seated: (rosterStore.get(campaign) ?? []).some((e) => e.actorId === human.actorId),
         started: dispatcher.isActive(roomOf(campaign, "main")),
+        scenes: scenesFor(campaign),
         roster: (rosterStore.get(campaign) ?? []).map((e) => ({
           actorId: e.actorId,
           name:

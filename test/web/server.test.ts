@@ -380,3 +380,19 @@ describe("Web substrate — the open gate over HTTP (#67)", () => {
     expect(spawned).toEqual([room]);
   });
 });
+
+describe("Web substrate — scenes are separate streams (#68, ADR-0005)", () => {
+  test("a post in scene A never reaches a subscriber of scene B", async () => {
+    const { hub, url } = await boot();
+    const substrate = new WebSubstrate(hub, camp, [dm]);
+    const inB = readEvents(`${url}/api/c/c1/s/cellar/events`, 1);
+    await new Promise((r) => setTimeout(r, 50));
+    await substrate.emit({ sceneId: sceneId("main"), actorId: dm.actorId, prose: "主线的话" });
+    await substrate.emit({ sceneId: sceneId("cellar"), actorId: dm.actorId, prose: "地窖的话" });
+    const [only] = await inB;
+    expect(only!.data["prose"]).toBe("地窖的话");
+    // And scene A's own history holds only its post.
+    const inA = await readEvents(eventsUrl(url), 1);
+    expect(inA.map((e) => e.data["prose"])).toEqual(["主线的话"]);
+  });
+});

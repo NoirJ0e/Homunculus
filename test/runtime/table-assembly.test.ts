@@ -112,7 +112,7 @@ describe("assembleTable — 牌桌装配 deep module", () => {
 
   test("等待信号附带该席位的待掷检定（页面据此出检定卡片）；没有待掷则不带", async () => {
     const waits: Array<[string | undefined, unknown]> = [];
-    const table = base({ onAwaiting: (a, check) => void waits.push([a, check]) });
+    const table = base({ onAwaiting: (a, _scene, check) => void waits.push([a, check]) });
     const first = table.inbox.poll(HUMAN, SCENE);
     table.inbox.deliverTurn({ kind: "pass" });
     await first;

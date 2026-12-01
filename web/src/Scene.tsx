@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import type {
   CampaignState,
   CampaignSummary,
@@ -40,10 +41,19 @@ export function Scene({
   const [posts, setPosts] = useState<Entry[]>([]);
   const [waiting, setWaiting] = useState<Waiting>({ actors: [] });
   const [drafts, setDrafts] = useState<Drafts>();
+  const [table, setTable] = useState<CampaignState>();
+  const refreshTable = () => {
+    if (chat) return;
+    void fetch(`/api/campaigns/${encodeURIComponent(campaign)}`)
+      .then((r) => (r.ok ? (r.json() as Promise<CampaignState>) : undefined))
+      .then(setTable, () => setTable(undefined));
+  };
+  useEffect(refreshTable, [campaign, chat]);
   const [online, setOnline] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string>();
   const bottom = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     // EventSource reconnects on its own and resends Last-Event-ID, so the
@@ -54,8 +64,11 @@ export function Scene({
     es.onerror = () => setOnline(false);
     es.onmessage = (m: MessageEvent<string>) => {
       const ev = JSON.parse(m.data) as SceneEvent;
-      if (ev.kind === "post") setPosts((p) => [...p, { ...ev, id: Number(m.lastEventId) }]);
-      else if (ev.kind === "goto") location.assign(scenePath(ev.campaign, ev.scene));
+      if (ev.kind === "post") {
+        setPosts((p) => [...p, { ...ev, id: Number(m.lastEventId) }]);
+        // The DM may have opened a scene / the table moved on: re-read it.
+        if (ev.speaker.kind === "dm") refreshTable();
+      } else if (ev.kind === "goto") location.assign(scenePath(ev.campaign, ev.scene));
       else if (ev.kind === "draft") setDrafts(ev.drafts);
       else setWaiting(ev);
     };
@@ -133,7 +146,10 @@ export function Scene({
       {lobby && <CampaignList />}
       {!chat && (
         <TablePanel
+          state={table}
           campaign={campaign}
+          scene={scene}
+          refresh={refreshTable}
           run={(name, options = {}) => postJson("command", { name, options })}
         />
       )}
@@ -196,8 +212,22 @@ export function Scene({
         </p>
       )}
 
+      {!chat && (
+        <Mentions
+          draft={draft}
+          names={(table?.roster ?? []).filter((e) => e.kind === "ai").map((e) => e.name)}
+          onPick={(name) => {
+            // Commit the new value first, then keep typing after the mention.
+            flushSync(() => setDraft((d) => d.replace(/@[^\s@]*$/, `@${name} `)));
+            const el = field.current;
+            el?.focus();
+            el?.setSelectionRange(el.value.length, el.value.length);
+          }}
+        />
+      )}
       <form onSubmit={submit} className="flex gap-2 border-t border-stone-800 py-3">
         <input
+          ref={field}
           aria-label="你的行动"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -365,21 +395,21 @@ function DraftPanel({
  * once every seat passed; the server re-checks — the page is not the gate).
  */
 function TablePanel({
+  state,
   campaign,
+  scene,
+  refresh,
   run,
 }: {
+  state: CampaignState | undefined;
   campaign: string;
+  scene: string;
+  refresh: () => void;
   run: (name: string, options?: Record<string, string>) => Promise<boolean>;
 }) {
-  const [state, setState] = useState<CampaignState>();
   const [busy, setBusy] = useState<string>();
   const [archetype, setArchetype] = useState("");
   const [item, setItem] = useState("");
-  const refresh = () =>
-    void fetch(`/api/campaigns/${encodeURIComponent(campaign)}`)
-      .then((r) => (r.ok ? (r.json() as Promise<CampaignState>) : undefined))
-      .then(setState, () => setState(undefined));
-  useEffect(refresh, [campaign]);
 
   const act = async (label: string, name: string, options?: Record<string, string>) => {
     setBusy(label);
@@ -396,94 +426,148 @@ function TablePanel({
   const button = "rounded border border-stone-700 px-2 py-1 hover:bg-stone-800 disabled:opacity-40";
 
   return (
-    <details open={!state.started} className="border-b border-stone-800 py-2 text-sm">
-      <summary className="cursor-pointer text-stone-400">
-        战役 · {state.title}
-        {state.started && <span className="ml-2 text-emerald-400">已开场</span>}
-        {busy && <span className="ml-2 text-amber-300">{busy}…</span>}
-      </summary>
-      <ul aria-label="名单" className="mt-2 flex flex-wrap gap-2">
-        {roster.map((e) => (
-          <li key={e.actorId} className="rounded border border-stone-800 px-2 py-1">
-            {e.name}
-            <span className="ml-1 text-stone-500">{e.kind === "ai" ? "AI" : "玩家"}</span>
-            <span className={`ml-1 ${e.approved ? "text-emerald-400" : "text-amber-300"}`}>
-              {e.approved ? "已过审" : "待审卡"}
+    <>
+      <nav
+        aria-label="场景"
+        className="flex flex-wrap gap-2 border-b border-stone-800 py-2 text-sm"
+      >
+        {state.scenes.map((s) =>
+          s === scene ? (
+            <span key={s} aria-current="page" className="rounded bg-stone-800 px-2 py-1">
+              {s}
             </span>
-          </li>
-        ))}
-        {roster.length === 0 && <li className="text-stone-500">名单是空的。</li>}
-      </ul>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        {!state.seated && (
-          <button
-            className={button}
-            disabled={!!busy}
-            onClick={() => void act("入座中", "set-roster")}
-          >
-            入座
-          </button>
+          ) : (
+            <a
+              key={s}
+              href={scenePath(campaign, s)}
+              className="rounded border border-stone-800 px-2 py-1 hover:bg-stone-800"
+            >
+              {s}
+            </a>
+          ),
         )}
-        {state.isOwner && !state.started && (
-          <>
-            <form
-              className="flex gap-1"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void act(
-                  "AI 队友生成并审卡中",
-                  "add-ai-seat",
-                  archetype.trim() ? { archetype: archetype.trim() } : {},
-                );
-                setArchetype("");
-              }}
-            >
-              <input
-                aria-label="AI 队友职业"
-                value={archetype}
-                onChange={(e) => setArchetype(e.target.value)}
-                placeholder="职业（可空）"
-                className={input}
-              />
-              <button className={button} disabled={!!busy}>
-                加 AI 队友
-              </button>
-            </form>
-            <form
-              className="flex gap-1"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (item.trim()) void act("批准中", "approve", { item: item.trim() });
-                setItem("");
-              }}
-            >
-              <input
-                aria-label="批准例外"
-                value={item}
-                onChange={(e) => setItem(e.target.value)}
-                placeholder="例外，如 会飞的猫"
-                className={input}
-              />
-              <button className={button} disabled={!!busy}>
-                批准
-              </button>
-            </form>
+      </nav>
+      <details open={!state.started} className="border-b border-stone-800 py-2 text-sm">
+        <summary className="cursor-pointer text-stone-400">
+          战役 · {state.title}
+          {state.started && <span className="ml-2 text-emerald-400">已开场</span>}
+          {busy && <span className="ml-2 text-amber-300">{busy}…</span>}
+        </summary>
+        <ul aria-label="名单" className="mt-2 flex flex-wrap gap-2">
+          {roster.map((e) => (
+            <li key={e.actorId} className="rounded border border-stone-800 px-2 py-1">
+              {e.name}
+              <span className="ml-1 text-stone-500">{e.kind === "ai" ? "AI" : "玩家"}</span>
+              <span className={`ml-1 ${e.approved ? "text-emerald-400" : "text-amber-300"}`}>
+                {e.approved ? "已过审" : "待审卡"}
+              </span>
+            </li>
+          ))}
+          {roster.length === 0 && <li className="text-stone-500">名单是空的。</li>}
+        </ul>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {!state.seated && (
             <button
-              disabled={!ready || !!busy}
-              title={ready ? "" : "所有席位过审后才能开场"}
-              onClick={() => void act("开场中", "start-game")}
-              className="rounded bg-amber-500 px-3 py-1 font-medium text-stone-950 hover:bg-amber-400 disabled:opacity-40"
+              className={button}
+              disabled={!!busy}
+              onClick={() => void act("入座中", "set-roster")}
             >
-              开场
+              入座
             </button>
-          </>
+          )}
+          {state.isOwner && !state.started && (
+            <>
+              <form
+                className="flex gap-1"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void act(
+                    "AI 队友生成并审卡中",
+                    "add-ai-seat",
+                    archetype.trim() ? { archetype: archetype.trim() } : {},
+                  );
+                  setArchetype("");
+                }}
+              >
+                <input
+                  aria-label="AI 队友职业"
+                  value={archetype}
+                  onChange={(e) => setArchetype(e.target.value)}
+                  placeholder="职业（可空）"
+                  className={input}
+                />
+                <button className={button} disabled={!!busy}>
+                  加 AI 队友
+                </button>
+              </form>
+              <form
+                className="flex gap-1"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (item.trim()) void act("批准中", "approve", { item: item.trim() });
+                  setItem("");
+                }}
+              >
+                <input
+                  aria-label="批准例外"
+                  value={item}
+                  onChange={(e) => setItem(e.target.value)}
+                  placeholder="例外，如 会飞的猫"
+                  className={input}
+                />
+                <button className={button} disabled={!!busy}>
+                  批准
+                </button>
+              </form>
+              <button
+                disabled={!ready || !!busy}
+                title={ready ? "" : "所有席位过审后才能开场"}
+                onClick={() => void act("开场中", "start-game")}
+                className="rounded bg-amber-500 px-3 py-1 font-medium text-stone-950 hover:bg-amber-400 disabled:opacity-40"
+              >
+                开场
+              </button>
+            </>
+          )}
+        </div>
+        {state.exceptions.length > 0 && (
+          <p className="mt-2 text-stone-500">
+            已批准的例外：{state.exceptions.map((x) => x.item).join("、")}
+          </p>
         )}
-      </div>
-      {state.exceptions.length > 0 && (
-        <p className="mt-2 text-stone-500">
-          已批准的例外：{state.exceptions.map((x) => x.item).join("、")}
-        </p>
-      )}
-    </details>
+      </details>
+    </>
+  );
+}
+
+/** `@` completion: while the draft ends in "@…", offer the matching AI teammates.
+ *  The engine reads a mention by the teammate's name in the prose (#57). */
+function Mentions({
+  draft,
+  names,
+  onPick,
+}: {
+  draft: string;
+  names: readonly string[];
+  onPick: (name: string) => void;
+}) {
+  const typed = /@([^\s@]*)$/.exec(draft)?.[1];
+  if (typed === undefined) return null;
+  const hits = names.filter((n) => n.startsWith(typed));
+  if (hits.length === 0) return null;
+  return (
+    <ul aria-label="提及" className="flex gap-2 pt-2 text-sm">
+      {hits.map((n) => (
+        <li key={n}>
+          <button
+            type="button"
+            onClick={() => onPick(n)}
+            className="rounded border border-emerald-700 px-2 py-1 text-emerald-300 hover:bg-emerald-900/40"
+          >
+            @{n}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

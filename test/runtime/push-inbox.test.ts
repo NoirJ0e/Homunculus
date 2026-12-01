@@ -49,4 +49,17 @@ describe("PushInbox — the substrate-fed HumanInboxPort", () => {
     await pending;
     expect(seen).toEqual([human, undefined]);
   });
+
+  test("#68 the wait and its clear name the scene the engine polls in", async () => {
+    const seen: Array<[ActorId | undefined, string]> = [];
+    const inbox = new PushInbox((a, sc) => seen.push([a, sc]));
+    const cellar = sceneId("cellar");
+    const pending = inbox.poll(human, cellar);
+    inbox.deliverTurn({ kind: "pass" });
+    await pending;
+    expect(seen).toEqual([
+      [human, cellar],
+      [undefined, cellar],
+    ]);
+  });
 });
