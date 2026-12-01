@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, campaignId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
 import type { Soul } from "../../src/domain/soul.js";
@@ -72,11 +72,20 @@ function makeHarness(opts: {
   };
 
   const soulStore: SoulStore = { load: () => undefined, save: (s) => binds.souls.push(s) };
-  const cardWriter: CardWriter = { write: () => { binds.sheets += 1; } };
+  const cardWriter: CardWriter = {
+    write: () => {
+      binds.sheets += 1;
+    },
+  };
   const rosterStore: RosterStore = {
     get: () => roster,
-    set: (_c, r) => { roster.length = 0; roster.push(...r); },
-    markApproved: (_c, a) => { binds.approved.push(a); },
+    set: (_c, r) => {
+      roster.length = 0;
+      roster.push(...r);
+    },
+    markApproved: (_c, a) => {
+      binds.approved.push(a);
+    },
   };
 
   const deps: AiSeatDeps = {
@@ -90,7 +99,9 @@ function makeHarness(opts: {
     soulStore,
     cardWriter,
     rosterStore,
-    notifyOwner: async (msg) => { notified.push(msg); },
+    notifyOwner: async (msg) => {
+      notified.push(msg);
+    },
     ...(opts.maxRevisions !== undefined ? { maxRevisions: opts.maxRevisions } : {}),
   };
 

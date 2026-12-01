@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
 import { actorId } from "../../src/domain/ids.js";
 import type { HumanTurn } from "../../src/ports/human-inbox.js";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId } from "../../src/domain/ids.js";
 import { assignNpcsToBots } from "../../src/runtime/npc-bot-assignment.js";
 

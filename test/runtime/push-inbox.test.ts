@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, sceneId } from "../../src/domain/ids.js";
 import type { GatewayMessage } from "../../src/adapters/discord/message-events.js";
 import { PushInbox } from "../../src/runtime/push-inbox.js";

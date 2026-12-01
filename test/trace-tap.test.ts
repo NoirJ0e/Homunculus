@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { messageToTraceEvents } from "../src/adapters/agent-sdk/trace-tap.js";
 import { renderTraceEvent } from "../src/adapters/trace/markdown-trace.js";
 
@@ -42,7 +42,11 @@ describe("messageToTraceEvents — derives trace events from SDK stream messages
   test("flattens a tool_result's content array to text (exposes await_actors's meagre return)", () => {
     const msg = {
       type: "user",
-      message: { content: [{ type: "tool_result", content: [{ type: "text", text: "released: 1 post(s)" }] }] },
+      message: {
+        content: [
+          { type: "tool_result", content: [{ type: "text", text: "released: 1 post(s)" }] },
+        ],
+      },
     };
     expect(messageToTraceEvents("aidm", "run1", msg)).toEqual([
       { kind: "tool-result", runId: "run1", agent: "aidm", result: "released: 1 post(s)" },
@@ -76,7 +80,12 @@ describe("renderTraceEvent — human-readable markdown", () => {
   });
 
   test("renders multi-line thinking as a single blockquote", () => {
-    const md = renderTraceEvent({ kind: "thinking", runId: "r", agent: "aidm", text: "line1\nline2" });
+    const md = renderTraceEvent({
+      kind: "thinking",
+      runId: "r",
+      agent: "aidm",
+      text: "line1\nline2",
+    });
     expect(md).toContain("> 🧠 **思考**");
     expect(md).toContain("> line1");
     expect(md).toContain("> line2");

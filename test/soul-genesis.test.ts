@@ -1,10 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId } from "../src/domain/ids.js";
-import {
-  genesisSoul,
-  genesisFullAuto,
-  type SoulSeed,
-} from "../src/genesis/soul-genesis.js";
+import { genesisSoul, genesisFullAuto, type SoulSeed } from "../src/genesis/soul-genesis.js";
 
 describe("#12 soul genesis — structured persona core from seed", () => {
   const id = actorId("soul:renn");

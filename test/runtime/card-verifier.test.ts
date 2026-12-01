@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId } from "../../src/domain/ids.js";
 import { createSoul, type Soul } from "../../src/domain/soul.js";
 import type { CharacterSheet } from "../../src/ports/card-store.js";
@@ -45,7 +45,10 @@ const bible = (over: Partial<CampaignBible> = {}): CampaignBible => ({
 
 /** A stub LLM that decides purely from what the legality state actually carries. */
 function llmStub(
-  decide: (card: VerifiableCard, legality: CampaignLegality) => { passed: boolean; feedback: string },
+  decide: (
+    card: VerifiableCard,
+    legality: CampaignLegality,
+  ) => { passed: boolean; feedback: string },
 ): CardVerifierLlm {
   return { adjudicate: async (card, legality) => decide(card, legality) };
 }

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, campaignId } from "../../src/domain/ids.js";
 import type { ActorId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
@@ -23,7 +23,10 @@ const zhou = actorId("npc-zhoushen");
 const tie = actorId("npc-tiequan");
 const camp = campaignId("camp-1");
 
-function makeStores(roster: RosterEntry[], souls: Soul[]): {
+function makeStores(
+  roster: RosterEntry[],
+  souls: Soul[],
+): {
   rosterStore: RosterStore;
   soulStore: SoulStore;
 } {

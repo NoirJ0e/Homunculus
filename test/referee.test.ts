@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, sceneId } from "../src/domain/ids.js";
 import { Referee } from "../src/engine/referee.js";
 import { createDmMcpServer, dmTools } from "../src/adapters/agent-sdk/engine-mcp.js";
@@ -47,7 +47,12 @@ describe("#15 referee + in-process MCP tool server (narrate)", () => {
   test("the nominate tool points one actor and reports its result + remaining (await_actors 退役)", async () => {
     const substrate = new FakeSubstrate();
     const npc = new FakeNpc({ "npc-rogue": [{ kind: "speak", prose: "罗格点头。" }] });
-    const referee = new Referee({ aidmId: aidm, substrate, npcFor: () => npc, presentActors: [rogue] });
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate,
+      npcFor: () => npc,
+      presentActors: [rogue],
+    });
 
     const tools = dmTools(referee);
     // #52 改写 ADR-0003：批量 await_actors 退役，串行 nominate 成为 narrate 的搭档。
@@ -74,7 +79,9 @@ describe("#51 per-actor NpcPort (绝不共脑)", () => {
   test("each AI actor is driven by ITS OWN NpcPort, never one shared brain", async () => {
     const substrate = new FakeSubstrate();
     // Two DISTINCT agents — 周慎 and 铁拳 each have their own brain.
-    const agentZhou = new FakeNpc({ "npc-zhoushen": [{ kind: "speak", prose: "周慎翻开那本书。" }] });
+    const agentZhou = new FakeNpc({
+      "npc-zhoushen": [{ kind: "speak", prose: "周慎翻开那本书。" }],
+    });
     const agentTie = new FakeNpc({ "npc-tiequan": [{ kind: "speak", prose: "铁拳攥紧了拳头。" }] });
     const ports: Record<string, NpcPort> = { [zhou]: agentZhou, [tie]: agentTie };
 
@@ -161,7 +168,12 @@ describe("#52 nominate (串行点名 + 眼睛 + 轮不变量)", () => {
   test("the in-fiction cue (desc) is posted under the DM before the actor acts", async () => {
     const substrate = new FakeSubstrate();
     const agent = new FakeNpc({ "npc-zhoushen": [{ kind: "speak", prose: "周慎应声。" }] });
-    const referee = new Referee({ aidmId: aidm, substrate, npcFor: () => agent, presentActors: [zhou] });
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate,
+      npcFor: () => agent,
+      presentActors: [zhou],
+    });
 
     await referee.nominate(tavern, zhou, "周慎，门外有脚步声。");
 
@@ -174,7 +186,12 @@ describe("#52 nominate (串行点名 + 眼睛 + 轮不变量)", () => {
   test("the cue post tags the nominee in `mentions` so the substrate can @ them (#56 cue @真人)", async () => {
     const substrate = new FakeSubstrate();
     const agent = new FakeNpc({ "npc-zhoushen": [{ kind: "speak", prose: "周慎应声。" }] });
-    const referee = new Referee({ aidmId: aidm, substrate, npcFor: () => agent, presentActors: [zhou] });
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate,
+      npcFor: () => agent,
+      presentActors: [zhou],
+    });
 
     await referee.nominate(tavern, zhou, "周慎，轮到你了。");
 
@@ -186,10 +203,18 @@ describe("#52 nominate (串行点名 + 眼睛 + 轮不变量)", () => {
   test("round invariants: reject 点重复 / 点不在场, full coverage before a new round resets 全员", async () => {
     const substrate = new FakeSubstrate();
     const agent = new FakeNpc({
-      "npc-zhoushen": [{ kind: "speak", prose: "周一" }, { kind: "speak", prose: "周二" }],
+      "npc-zhoushen": [
+        { kind: "speak", prose: "周一" },
+        { kind: "speak", prose: "周二" },
+      ],
       "npc-tiequan": [{ kind: "speak", prose: "铁一" }],
     });
-    const referee = new Referee({ aidmId: aidm, substrate, npcFor: () => agent, presentActors: [zhou, tie] });
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate,
+      npcFor: () => agent,
+      presentActors: [zhou, tie],
+    });
 
     await referee.nominate(tavern, zhou); // 周慎 done; remaining = [铁拳]
 
@@ -239,7 +264,12 @@ describe("#52 nominate (串行点名 + 眼睛 + 轮不变量)", () => {
   test("agent 槽 pass → passed（跳过），human pass → passed", async () => {
     const substrate = new FakeSubstrate();
     const agent = new FakeNpc({ "npc-zhoushen": [{ kind: "pass" }] });
-    const referee = new Referee({ aidmId: aidm, substrate, npcFor: () => agent, presentActors: [zhou] });
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate,
+      npcFor: () => agent,
+      presentActors: [zhou],
+    });
 
     const res = await referee.nominate(tavern, zhou);
     expect(res.kind).toBe("passed");
@@ -328,7 +358,12 @@ describe("#54 检定硬请求地板（玩家显式请求 → pending intent → 
   test("an unanswered intent is surfaced to the DM by the nominate tool — 不可静默丢弃", async () => {
     const substrate = new FakeSubstrate();
     const npc = new FakeNpc({ "npc-rogue": [{ kind: "speak", prose: "罗格点头。" }] });
-    const referee = new Referee({ aidmId: aidm, substrate, npcFor: () => npc, presentActors: [rogue] });
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate,
+      npcFor: () => npc,
+      presentActors: [rogue],
+    });
     referee.requestCheck(player, "侦查");
 
     const nominate = dmTools(referee).find((t) => t.name === "nominate")!;

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import type { CampaignBible } from "../src/domain/campaign.js";
 import { initCursor, completeCurrent, discoverLead } from "../src/engine/milestone-cursor.js";
 
@@ -8,8 +8,22 @@ const bible: CampaignBible = {
   tone: "黑色侦探",
   levelBand: [1, 5],
   milestones: [
-    { id: "m1", goal: "进城遇袭", enterCue: "城门口的骚乱", scenes: [], triggers: [], branchPoints: [] },
-    { id: "m2", goal: "查到邪教线索", enterCue: "地窖的符号", scenes: [], triggers: [], branchPoints: [] },
+    {
+      id: "m1",
+      goal: "进城遇袭",
+      enterCue: "城门口的骚乱",
+      scenes: [],
+      triggers: [],
+      branchPoints: [],
+    },
+    {
+      id: "m2",
+      goal: "查到邪教线索",
+      enterCue: "地窖的符号",
+      scenes: [],
+      triggers: [],
+      branchPoints: [],
+    },
     { id: "m3", goal: "对峙市长", enterCue: "市政厅", scenes: [], triggers: [], branchPoints: [] },
   ],
   npcs: [],

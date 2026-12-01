@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, campaignId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
 import type { CharacterSheet } from "../../src/ports/card-store.js";
@@ -6,7 +6,11 @@ import type { SoulStore } from "../../src/ports/soul-store.js";
 import type { CardWriter } from "../../src/ports/card-writer.js";
 import type { RosterStore } from "../../src/ports/roster-store.js";
 import type { RosterEntry } from "../../src/domain/card-lifecycle.js";
-import type { CampaignLegality, CardVerifierLlm, VerifiableCard } from "../../src/runtime/card-verifier.js";
+import type {
+  CampaignLegality,
+  CardVerifierLlm,
+  VerifiableCard,
+} from "../../src/runtime/card-verifier.js";
 import type { AiReviser } from "../../src/runtime/ai-seat.js";
 import type { Soul } from "../../src/domain/soul.js";
 import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
@@ -49,7 +53,8 @@ function makeHarness(verdicts: Array<{ passed: boolean; feedback: string }>): Ha
 
   let i = 0;
   const llm: CardVerifierLlm = {
-    adjudicate: async () => verdicts[Math.min(i++, verdicts.length - 1)] ?? { passed: false, feedback: "n/a" },
+    adjudicate: async () =>
+      verdicts[Math.min(i++, verdicts.length - 1)] ?? { passed: false, feedback: "n/a" },
   };
   const reviser: AiReviser = async (card, feedback) => ({
     soul: createSoul(card.soul.id, { name: card.soul.personaCore.name, temperament: feedback }),
@@ -63,11 +68,20 @@ function makeHarness(verdicts: Array<{ passed: boolean; feedback: string }>): Ha
       binds.lastSoul = s;
     },
   };
-  const cardWriter: CardWriter = { write: () => { binds.sheets += 1; } };
+  const cardWriter: CardWriter = {
+    write: () => {
+      binds.sheets += 1;
+    },
+  };
   const rosterStore: RosterStore = {
     get: () => roster,
-    set: (_c, r) => { roster.length = 0; roster.push(...r); },
-    markApproved: (_c, a) => { binds.approved.push(a); },
+    set: (_c, r) => {
+      roster.length = 0;
+      roster.push(...r);
+    },
+    markApproved: (_c, a) => {
+      binds.approved.push(a);
+    },
   };
 
   const handler = createAddAiSeatHandler({
@@ -86,7 +100,9 @@ function makeHarness(verdicts: Array<{ passed: boolean; feedback: string }>): Ha
     soulStore,
     cardWriter,
     rosterStore,
-    reply: async (t) => { replies.push(t); },
+    reply: async (t) => {
+      replies.push(t);
+    },
     maxRevisions: 1,
   });
 

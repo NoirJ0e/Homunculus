@@ -30,7 +30,10 @@ export const TEMPERAMENT_INERTIA = 2;
 
 export interface ReflectionResult {
   readonly accepted: readonly PersonaChangeProposal[];
-  readonly rejected: readonly { readonly change: PersonaChangeProposal; readonly reason: RejectionReason }[];
+  readonly rejected: readonly {
+    readonly change: PersonaChangeProposal;
+    readonly reason: RejectionReason;
+  }[];
 }
 
 export function reflect(soul: Soul, proposals: readonly PersonaChangeProposal[]): ReflectionResult {
@@ -70,7 +73,7 @@ export function applyChangelog(
   changes: readonly PersonaChangeProposal[],
   decision: ChangelogDecision = {},
 ): PersonaCore {
-  const vetoed = new Set(decision.letGo ? [] : decision.veto ?? []);
+  const vetoed = new Set(decision.letGo ? [] : (decision.veto ?? []));
   let temperament = core.temperament;
   const relationships: Record<string, string> = { ...core.relationships };
   const goals = [...core.goals];

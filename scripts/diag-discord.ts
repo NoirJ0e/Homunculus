@@ -2,7 +2,7 @@
  * diag-discord.ts — REAL integration diagnostic (not a unit test).
  * Logs in each configured bot token individually and reports identity + guild
  * membership, so we can see exactly which token/bot is broken. Run:
- *   node --env-file=.env --import tsx scripts/diag-discord.ts
+ *   node --env-file=.env --import vite-plus/register scripts/diag-discord.ts
  */
 import { Client, GatewayIntentBits } from "discord.js";
 import { buildRuntimeConfig } from "../src/runtime/config.js";
@@ -24,7 +24,9 @@ async function probe(label: string, token: string): Promise<void> {
     } catch (e) {
       inGuild = `guild-fetch-FAILED: ${(e as Error).message}`;
     }
-    console.log(`✅ ${label}: ${tag} (id=${id}) | in guild ${guildId}: ${inGuild} | ${Date.now() - t0}ms`);
+    console.log(
+      `✅ ${label}: ${tag} (id=${id}) | in guild ${guildId}: ${inGuild} | ${Date.now() - t0}ms`,
+    );
   } catch (e) {
     console.log(`❌ ${label}: LOGIN FAILED — ${(e as Error).message}`);
   } finally {

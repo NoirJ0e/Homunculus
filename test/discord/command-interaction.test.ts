@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { mapInteractionToCommandEvent } from "../../src/adapters/discord/command-interaction.js";
 
 /**

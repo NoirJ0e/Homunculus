@@ -36,11 +36,7 @@ function resultText(content: unknown): string {
   return content === undefined ? "" : JSON.stringify(content);
 }
 
-export function messageToTraceEvents(
-  agent: string,
-  runId: string,
-  message: unknown,
-): TraceEvent[] {
+export function messageToTraceEvents(agent: string, runId: string, message: unknown): TraceEvent[] {
   const msg = message as SdkStreamMessage;
   // Lifecycle messages frame a turn.
   if (msg.type === "system") return [{ kind: "turn-start", runId, agent }];
@@ -58,7 +54,13 @@ export function messageToTraceEvents(
         if (block.thinking) events.push({ kind: "thinking", runId, agent, text: block.thinking });
         break;
       case "tool_use":
-        events.push({ kind: "tool-use", runId, agent, tool: block.name ?? "<unknown>", args: block.input });
+        events.push({
+          kind: "tool-use",
+          runId,
+          agent,
+          tool: block.name ?? "<unknown>",
+          args: block.input,
+        });
         break;
       case "tool_result":
         events.push({ kind: "tool-result", runId, agent, result: resultText(block.content) });

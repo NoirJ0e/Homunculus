@@ -1,11 +1,6 @@
-import { describe, expect, test } from "vitest";
-import { actorId, sceneId } from "../src/domain/ids.js";
-import {
-  createSoul,
-  serializeSoul,
-  deserializeSoul,
-  type Soul,
-} from "../src/domain/soul.js";
+import { describe, expect, test } from "vite-plus/test";
+import { actorId } from "../src/domain/ids.js";
+import { createSoul, serializeSoul, deserializeSoul, type Soul } from "../src/domain/soul.js";
 
 const id = actorId("soul:kael");
 

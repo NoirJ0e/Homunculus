@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { withTimeoutRetry, type Clock } from "../src/adapters/agent-sdk/timeout-npc.js";
 
 /**
@@ -74,7 +74,7 @@ describe("#53 withTimeoutRetry — agent-slot timeout + retry decorator", () => 
     expect(call).toBe(2);
   });
 
-  test("(c) every attempt times out, attempts exhausted → returns \"\"", async () => {
+  test('(c) every attempt times out, attempts exhausted → returns ""', async () => {
     const clock = new FakeClock();
     let call = 0;
     const generate = (_prompt: string): Promise<string> => {
@@ -93,7 +93,7 @@ describe("#53 withTimeoutRetry — agent-slot timeout + retry decorator", () => 
     expect(call).toBe(opts.maxAttempts);
   });
 
-  test("(d) total budget exhausted before maxAttempts → returns \"\"", async () => {
+  test('(d) total budget exhausted before maxAttempts → returns ""', async () => {
     // Budget (50s) < timeoutMs * maxAttempts (30s * 3): the budget, not the
     // attempt counter, must stop the loop. Attempt 1 burns 30s; the remaining
     // 20s is too little to be worth another full attempt → bail to "".

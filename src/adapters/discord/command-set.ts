@@ -38,12 +38,14 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "create-character-card": "Start building your character — opens your private card thread.",
   "verify-card": "Submit your character card for review (or resubmit after edits).",
   "start-game": "Owner only: start the game once every roster card is verified.",
-  "approve": "Owner only: approve a verifier exception for the campaign.",
+  approve: "Owner only: approve a verifier exception for the campaign.",
   "set-roster": "Declare the campaign roster (first caller becomes owner; @ yourself to play too).",
-  "add-ai-seat": "Owner only: add an AI teammate seat (auto-generated, then reviewed like any card).",
-  "check": "Roll your pending check, or request one by naming a 技能 the DM must answer. Optionally pass 优势/劣势.",
-  "roll": "Roll free dice for this campaign's system, e.g. 2d6.",
-  "pause": "Pause the table for tonight — any seated player can call it; pick up later.",
+  "add-ai-seat":
+    "Owner only: add an AI teammate seat (auto-generated, then reviewed like any card).",
+  check:
+    "Roll your pending check, or request one by naming a 技能 the DM must answer. Optionally pass 优势/劣势.",
+  roll: "Roll free dice for this campaign's system, e.g. 2d6.",
+  pause: "Pause the table for tonight — any seated player can call it; pick up later.",
 };
 
 /**
@@ -72,7 +74,11 @@ export const COMMAND_OPTIONS: Readonly<Record<string, readonly CommandOption[]>>
   // ADR-0007), so you never have to pick yourself (the picker may not surface
   // self in a fresh server). @ here only to add OTHER players.
   "set-roster": [
-    { type: 6, name: "player1", description: "另一位玩家（@ 选择；你自己会自动加入，无需 @ 自己）" },
+    {
+      type: 6,
+      name: "player1",
+      description: "另一位玩家（@ 选择；你自己会自动加入，无需 @ 自己）",
+    },
     { type: 6, name: "player2", description: "另一位玩家（可选）" },
     { type: 6, name: "player3", description: "另一位玩家（可选）" },
     { type: 6, name: "player4", description: "另一位玩家（可选）" },
@@ -94,9 +100,7 @@ export const COMMAND_OPTIONS: Readonly<Record<string, readonly CommandOption[]>>
     { type: 3, name: "advantage", description: "优势 或 劣势（留空＝普通检定）" },
   ],
   // `/roll`: one required STRING free expression, e.g. 2d6 / 1d20+3.
-  roll: [
-    { type: 3, name: "expr", description: "掷骰表达式，例如 2d6 或 1d20+3", required: true },
-  ],
+  roll: [{ type: 3, name: "expr", description: "掷骰表达式，例如 2d6 或 1d20+3", required: true }],
 };
 
 /**

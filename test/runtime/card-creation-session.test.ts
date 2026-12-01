@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, campaignId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
 import {

@@ -125,9 +125,7 @@ export async function createRealDiscordClient(
 
       if (!response.ok) {
         const body: unknown = await response.text();
-        throw new Error(
-          `Discord webhook POST failed (HTTP ${response.status}): ${String(body)}`,
-        );
+        throw new Error(`Discord webhook POST failed (HTTP ${response.status}): ${String(body)}`);
       }
     },
 
@@ -146,10 +144,7 @@ export async function createRealDiscordClient(
       }
 
       // Use discord.js REST to authenticate with the bot token
-      const rawMessages = (await rest.get(
-        Routes.channelMessages(threadId),
-        { query },
-      )) as Array<{
+      const rawMessages = (await rest.get(Routes.channelMessages(threadId), { query })) as Array<{
         id: string;
         author: { id: string };
         content: string;
@@ -157,13 +152,11 @@ export async function createRealDiscordClient(
 
       // Map Discord API shape → our InboundMessage shape
       // Discord returns messages newest-first; reverse so callers get oldest-first
-      return rawMessages
-        .reverse()
-        .map((m) => ({
-          messageId: m.id,
-          userId: m.author.id,
-          content: m.content,
-        }));
+      return rawMessages.reverse().map((m) => ({
+        messageId: m.id,
+        userId: m.author.id,
+        content: m.content,
+      }));
     },
   };
 }

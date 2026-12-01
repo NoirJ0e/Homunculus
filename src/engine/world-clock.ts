@@ -39,7 +39,10 @@ function band(state: WorldClockState): ClockBand {
 }
 
 /** What a player may perceive: a qualitative band, NEVER the raw number. */
-export function playerSignal(state: WorldClockState): { readonly name: string; readonly band: ClockBand } {
+export function playerSignal(state: WorldClockState): {
+  readonly name: string;
+  readonly band: ClockBand;
+} {
   return { name: state.name, band: band(state) };
 }
 

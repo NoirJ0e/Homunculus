@@ -155,7 +155,7 @@ DISCORD_PLAYER_USER_ID=...         # your Discord user id (routes your turns)
 **Run:**
 
 ```bash
-npm start          # = node --env-file=.env --import tsx src/main.ts
+npm start          # = node --env-file=.env --import vite-plus/register src/main.ts
 ```
 
 The DM (a long-lived Agent-SDK `query()`) narrates into the thread, then calls

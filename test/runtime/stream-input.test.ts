@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { StreamInputChannel } from "../../src/runtime/stream-input.js";
 
 /** Pull `n` messages' text from the channel's async iterable. */

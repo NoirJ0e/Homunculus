@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, sceneId } from "../src/domain/ids.js";
 import type { Post } from "../src/domain/post.js";
 import { SceneBook } from "../src/engine/scenes.js";
@@ -8,7 +8,11 @@ const B = sceneId("scene:B");
 const alice = actorId("alice");
 const bob = actorId("bob");
 
-const post = (scene: ReturnType<typeof sceneId>, actor: ReturnType<typeof actorId>, prose: string): Post => ({
+const post = (
+  scene: ReturnType<typeof sceneId>,
+  actor: ReturnType<typeof actorId>,
+  prose: string,
+): Post => ({
   sceneId: scene,
   actorId: actor,
   prose,

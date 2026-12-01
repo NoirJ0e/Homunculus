@@ -1,11 +1,8 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId } from "../src/domain/ids.js";
 import { createSoul } from "../src/domain/soul.js";
 import type { CharacterSheet } from "../src/ports/card-store.js";
-import type {
-  CampaignLegality,
-  VerifiableCard,
-} from "../src/runtime/card-verifier.js";
+import type { CampaignLegality, VerifiableCard } from "../src/runtime/card-verifier.js";
 import {
   buildReviserPrompt,
   buildVerifierPrompt,
@@ -61,7 +58,12 @@ describe("verifier prompt", () => {
   });
 
   test("instructs system-fit by RULE SYSTEM, not tone (coc7 forbids D&D race/class constructs)", () => {
-    const p = buildVerifierPrompt(card, { system: "coc7", tone: "克系恐怖", bespokeRules: {}, exceptions: [] });
+    const p = buildVerifierPrompt(card, {
+      system: "coc7",
+      tone: "克系恐怖",
+      bespokeRules: {},
+      exceptions: [],
+    });
     expect(p).toContain("coc7");
     // Tells the model coc7 has no races/classes → a 半精灵游侠 is illegal…
     expect(p).toContain("种族");
@@ -140,10 +142,7 @@ describe("reviser prompt + parse", () => {
   });
 
   test("parseRevisedCard applies new persona fields, carries the sheet over", () => {
-    const revised = parseRevisedCard(
-      "NAME: 凯尔·新\nTEMPERAMENT: 谨慎\nGOALS: 复仇; 自保",
-      card,
-    );
+    const revised = parseRevisedCard("NAME: 凯尔·新\nTEMPERAMENT: 谨慎\nGOALS: 复仇; 自保", card);
     expect(revised.soul.personaCore.name).toBe("凯尔·新");
     expect(revised.soul.personaCore.temperament).toBe("谨慎");
     expect(revised.soul.personaCore.goals).toEqual(["复仇", "自保"]);

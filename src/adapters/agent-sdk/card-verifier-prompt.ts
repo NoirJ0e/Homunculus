@@ -1,8 +1,4 @@
-import type {
-  CampaignLegality,
-  VerifiableCard,
-  Verdict,
-} from "../../runtime/card-verifier.js";
+import type { CampaignLegality, VerifiableCard, Verdict } from "../../runtime/card-verifier.js";
 
 /**
  * card-verifier-prompt.ts — the PURE, headless-testable pieces of the live
@@ -24,7 +20,8 @@ export function renderLegality(legality: CampaignLegality): string {
   if (legality.system !== undefined) {
     lines.push(`- 规则系统（决定哪些角色选项合法）：${legality.system}`);
   }
-  if (legality.tone !== undefined) lines.push(`- 基调/题材（风味，非合法性约束）：${legality.tone}`);
+  if (legality.tone !== undefined)
+    lines.push(`- 基调/题材（风味，非合法性约束）：${legality.tone}`);
   if (legality.era !== undefined) lines.push(`- 年代/设定：${legality.era}`);
   if (legality.levelBand !== undefined) {
     lines.push(`- 能力区间（含）：${legality.levelBand[0]}–${legality.levelBand[1]}`);

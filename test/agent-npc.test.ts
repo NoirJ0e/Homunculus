@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, sceneId } from "../src/domain/ids.js";
 import type { Post } from "../src/domain/post.js";
 import type { TurnContext } from "../src/domain/agent.js";

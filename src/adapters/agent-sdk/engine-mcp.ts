@@ -55,7 +55,9 @@ export function dmTools(referee: Referee): SdkMcpToolDefinition<any>[] {
       },
       async (args) => {
         await referee.callCheck(actorId(args.actor), args.skill, args.difficulty, args.mode);
-        return { content: [{ type: "text", text: `check called on ${args.actor}: ${args.skill}` }] };
+        return {
+          content: [{ type: "text", text: `check called on ${args.actor}: ${args.skill}` }],
+        };
       },
     ),
     tool(

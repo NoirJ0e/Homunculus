@@ -129,11 +129,7 @@ export class DiscordSubstrate implements SubstratePort {
   private readonly personaIndex: ReadonlyMap<string, ActorPersona>;
   private readonly threadMap: SceneThreadMap;
 
-  constructor(
-    client: DiscordClient,
-    personas: ActorPersona[],
-    threadMap: SceneThreadMap,
-  ) {
+  constructor(client: DiscordClient, personas: ActorPersona[], threadMap: SceneThreadMap) {
     this.client = client;
     this.threadMap = threadMap;
     // Build an index by actorId string for O(1) lookup
@@ -168,9 +164,10 @@ export class DiscordSubstrate implements SubstratePort {
     }
 
     // Build message — omit avatarURL key when not set (exactOptionalPropertyTypes)
-    const message: SentMessage = persona.avatarURL !== undefined
-      ? { content: post.prose, username: persona.username, avatarURL: persona.avatarURL }
-      : { content: post.prose, username: persona.username };
+    const message: SentMessage =
+      persona.avatarURL !== undefined
+        ? { content: post.prose, username: persona.username, avatarURL: persona.avatarURL }
+        : { content: post.prose, username: persona.username };
 
     await this.client.sendWebhookMessage(threadId, message);
   }

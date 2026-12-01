@@ -2,19 +2,15 @@
   "name": "homunculus",
   "version": "2.0.0",
   "private": true,
-  "type": "module",
   "description": "Multi-agent TTRPG core — deterministic engine behind Agent / SealDice / Substrate ports.",
+  "workspaces": [
+    "web"
+  ],
+  "type": "module",
   "scripts": {
-    "build": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "start": "node --env-file=.env --import tsx src/main.ts"
-  },
-  "devDependencies": {
-    "@types/node": "^25.9.1",
-    "tsx": "^4.19.2",
-    "typescript": "^5.5.4",
-    "vitest": "^2.0.5"
+    "test": "vp test run",
+    "test:watch": "vp test",
+    "start": "node --env-file=.env --import vite-plus/register src/main.ts"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.159",
@@ -22,5 +18,12 @@
     "bcdice": "^4.9.0",
     "discord.js": "^14.26.4",
     "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.1",
+    "vite-plus": "1.8.0"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
   }
 }

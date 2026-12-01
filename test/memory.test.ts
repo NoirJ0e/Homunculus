@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, sceneId } from "../src/domain/ids.js";
 import { createSoul } from "../src/domain/soul.js";
 import { remember, recall } from "../src/engine/memory.js";
@@ -10,7 +10,11 @@ const market = sceneId("scene:market");
 describe("#7 two-layer memory — recency + keyword recall (ADR-0004 v1)", () => {
   test("remember appends a scene-scoped episodic memory with a monotonic seq", () => {
     let soul = createSoul(id, { name: "凯尔", temperament: "高傲", goals: [] });
-    soul = remember(soul, { sceneId: cellar, summary: "在地窖发现邪教符号", tags: ["邪教", "地窖"] });
+    soul = remember(soul, {
+      sceneId: cellar,
+      summary: "在地窖发现邪教符号",
+      tags: ["邪教", "地窖"],
+    });
     soul = remember(soul, { sceneId: market, summary: "在集市与商人争执", tags: ["集市"] });
 
     expect(soul.episodic.map((m) => m.seq)).toEqual([0, 1]);

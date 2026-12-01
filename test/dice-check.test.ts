@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, sceneId } from "../src/domain/ids.js";
 import { NativeDice } from "../src/adapters/dice/native-dice.js";
 import { FakeCardStore } from "../src/adapters/memory/fake-card-store.js";
@@ -46,9 +46,13 @@ describe("NativeDice — deterministic check resolution via injected RNG", () =>
     const cards = new FakeCardStore({ "inv-1": { system: "coc7", skills: { 侦查: 60 } } });
     // threshold hard = floor(60/2) = 30. roll 30 → success, roll 31 → failure.
     const pass = new NativeDice(cards, scriptRng([0.29])); // d100 = 30
-    const fail = new NativeDice(cards, scriptRng([0.30])); // d100 = 31
-    expect((await pass.roll({ actorId: inv, skill: "侦查", difficulty: "hard" })).success).toBe(true);
-    expect((await fail.roll({ actorId: inv, skill: "侦查", difficulty: "hard" })).success).toBe(false);
+    const fail = new NativeDice(cards, scriptRng([0.3])); // d100 = 31
+    expect((await pass.roll({ actorId: inv, skill: "侦查", difficulty: "hard" })).success).toBe(
+      true,
+    );
+    expect((await fail.roll({ actorId: inv, skill: "侦查", difficulty: "hard" })).success).toBe(
+      false,
+    );
   });
 
   test("COC7: extreme is a fifth of the threshold", async () => {
@@ -56,8 +60,12 @@ describe("NativeDice — deterministic check resolution via injected RNG", () =>
     // threshold extreme = floor(60/5) = 12. roll 12 → success, roll 13 → failure.
     const pass = new NativeDice(cards, scriptRng([0.11])); // d100 = 12
     const fail = new NativeDice(cards, scriptRng([0.12])); // d100 = 13
-    expect((await pass.roll({ actorId: inv, skill: "侦查", difficulty: "extreme" })).success).toBe(true);
-    expect((await fail.roll({ actorId: inv, skill: "侦查", difficulty: "extreme" })).success).toBe(false);
+    expect((await pass.roll({ actorId: inv, skill: "侦查", difficulty: "extreme" })).success).toBe(
+      true,
+    );
+    expect((await fail.roll({ actorId: inv, skill: "侦查", difficulty: "extreme" })).success).toBe(
+      false,
+    );
   });
 
   test("DND5e: d20 + modifier vs DC; success iff total >= DC", async () => {
@@ -111,7 +119,12 @@ describe("check flow — DM calls, the called character rolls its own pending", 
     ]);
     // A check-resolved event carries the structured result.
     const resolved = flow.awaits[0]!.events.find((e) => e.kind === "check-resolved");
-    expect(resolved).toMatchObject({ kind: "check-resolved", actorId: inv, success: true, total: 37 });
+    expect(resolved).toMatchObject({
+      kind: "check-resolved",
+      actorId: inv,
+      success: true,
+      total: 37,
+    });
   });
 
   test("with NativeDice end-to-end: a controlled rng resolves a real COC7 check", async () => {
@@ -119,7 +132,13 @@ describe("check flow — DM calls, the called character rolls its own pending", 
     const cards = new FakeCardStore({ "inv-1": { system: "coc7", skills: { 侦查: 60 } } });
     const dice = new NativeDice(cards, () => 0.36); // d100 = 37
     const npc = new FakeNpc({ "inv-1": [{ kind: "roll" }] });
-    const referee = new Referee({ aidmId: actorId("aidm"), substrate, npcFor: () => npc, dice, cards });
+    const referee = new Referee({
+      aidmId: actorId("aidm"),
+      substrate,
+      npcFor: () => npc,
+      dice,
+      cards,
+    });
 
     await referee.callCheck(inv, "侦查");
     await runDmToolFlow(referee, [{ tool: "await_actors", sceneId: scene, order: [inv] }]);
@@ -177,7 +196,13 @@ describe("#44 check live loop — mode + advantage thread into the RollRequest",
     const substrate = new FakeSubstrate();
     const npc = new FakeNpc({ "hero-1": [{ kind: "roll" }] });
     const dice = new FakeDice([
-      { actorId: hero, skill: "攻击", total: 19, success: true, detail: "AT+5>=15 → 19 → 成功（攻击）" },
+      {
+        actorId: hero,
+        skill: "攻击",
+        total: 19,
+        success: true,
+        detail: "AT+5>=15 → 19 → 成功（攻击）",
+      },
     ]);
     const referee = new Referee({ aidmId: actorId("aidm"), substrate, npcFor: () => npc, dice });
 
@@ -196,7 +221,13 @@ describe("#44 check live loop — mode + advantage thread into the RollRequest",
     const inbox = new FakeHumanInbox({ "hero-1": { kind: "roll", advantage: "advantage" } });
     const roster = mapRoster({ "hero-1": "human" });
     const dice = new FakeDice([
-      { actorId: hero, skill: "察觉", total: 18, success: true, detail: "AR+3>=10A → 18 → 成功（察觉）" },
+      {
+        actorId: hero,
+        skill: "察觉",
+        total: 18,
+        success: true,
+        detail: "AR+3>=10A → 18 → 成功（察觉）",
+      },
     ]);
     const referee = new Referee({
       aidmId: actorId("aidm"),

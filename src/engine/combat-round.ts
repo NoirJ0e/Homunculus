@@ -1,11 +1,6 @@
 import type { ActorId, SceneId } from "../domain/ids.js";
 import type { Post } from "../domain/post.js";
-import {
-  classifyBeat,
-  pauseFrom,
-  type PauseState,
-  type TurnOutcome,
-} from "./pacing.js";
+import { classifyBeat, pauseFrom, type PauseState, type TurnOutcome } from "./pacing.js";
 
 export type SlotResult =
   | { readonly kind: "acted"; readonly post: Post }

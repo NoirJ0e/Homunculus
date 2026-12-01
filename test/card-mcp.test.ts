@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { cardTools } from "../src/adapters/agent-sdk/card-mcp.js";
 import { CardCreationSession } from "../src/runtime/card-creation-session.js";
 import { actorId, campaignId } from "../src/domain/ids.js";

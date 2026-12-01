@@ -6,7 +6,7 @@
  *
  * If BCDice's result shape or command syntax ever drifts, this fails.
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { BcdiceDice } from "../src/adapters/dice/bcdice-dice.js";
 import { LibBcdiceEvaluator } from "../src/adapters/dice/bcdice-evaluator.js";
 import type { CardStore, CharacterSheet } from "../src/ports/card-store.js";

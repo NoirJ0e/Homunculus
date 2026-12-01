@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { runDmDriver } from "../src/runtime/dm-driver.js";
 import { buildDmSystemPrompt } from "../src/adapters/agent-sdk/dm-prompt.js";
 
@@ -131,14 +131,14 @@ describe("#20 buildDmSystemPrompt — pure prompt assembly", () => {
     expect(prompt).toContain("extreme");
     expect(prompt).toContain("没有 DC");
     // The D&D5e difficulty guidance must NOT leak into a CoC7 table.
-    expect(prompt).not.toContain("mode 传 \"attack\"");
+    expect(prompt).not.toContain('mode 传 "attack"');
   });
 
   test("#58: D&D5e 难度语义——DC/AC 数字目标 + 攻击走 mode attack", () => {
     const prompt = buildDmSystemPrompt({ brief: "x", sceneId: "s", cast: [], system: "dnd5e" });
     expect(prompt).toContain("DC");
     expect(prompt).toContain("AC");
-    expect(prompt).toContain("mode 传 \"attack\"");
+    expect(prompt).toContain('mode 传 "attack"');
     expect(prompt).not.toContain("没有 DC");
   });
 

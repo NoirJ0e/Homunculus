@@ -39,7 +39,7 @@ function difficultySection(system?: string): readonly string[] {
     return [
       "## 本团骰子系统：D&D5e（d20 + 调整值 vs 目标数）",
       "- `call_check` 的 difficulty 写目标数字：技能检定/豁免＝DC，攻击＝目标 AC。",
-      "- 攻击必须把 mode 传 \"attack\"（走攻击结算）；检定省略 mode 即可。",
+      '- 攻击必须把 mode 传 "attack"（走攻击结算）；检定省略 mode 即可。',
       "- 优势/劣势由掷骰的一方声明，你只负责喊检定与定难度。",
     ];
   }

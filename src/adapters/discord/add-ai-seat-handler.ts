@@ -91,6 +91,8 @@ export function createAddAiSeatHandler(deps: AddAiSeatDeps): CommandHandler {
     const next = [...existing.filter((e) => e.actorId !== actor), seat];
     deps.rosterStore.set(campaign, next);
 
-    await deps.reply(`AI 队友席位「${actor}」已过审并绑定，已加入名单（${result.revisions} 次改写）。`);
+    await deps.reply(
+      `AI 队友席位「${actor}」已过审并绑定，已加入名单（${result.revisions} 次改写）。`,
+    );
   };
 }

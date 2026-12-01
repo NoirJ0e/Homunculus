@@ -1,10 +1,7 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, sceneId } from "../src/domain/ids.js";
 import type { Post } from "../src/domain/post.js";
-import {
-  runCombatRound,
-  type ProduceSlot,
-} from "../src/engine/combat-round.js";
+import { runCombatRound, type ProduceSlot } from "../src/engine/combat-round.js";
 
 const scn = sceneId("scene-1");
 const aidm = actorId("aidm");
@@ -43,11 +40,7 @@ describe("combat-round — acted accumulates posts in order", () => {
 
     const result = await runCombatRound(scn, aidm, [a, b, c], produce);
 
-    expect(result.posts).toEqual([
-      post(a, "a acts"),
-      post(b, "b acts"),
-      post(c, "c acts"),
-    ]);
+    expect(result.posts).toEqual([post(a, "a acts"), post(b, "b acts"), post(c, "c acts")]);
   });
 });
 
@@ -68,9 +61,7 @@ describe("combat-round — released when no silence", () => {
 
   test("explicit pass also releases (pass ≠ silence)", async () => {
     const produce: ProduceSlot = (actor) =>
-      actor === a
-        ? { kind: "acted", post: post(actor, "a acts") }
-        : { kind: "passed" };
+      actor === a ? { kind: "acted", post: post(actor, "a acts") } : { kind: "passed" };
 
     const result = await runCombatRound(scn, aidm, [a, b], produce);
 
@@ -83,9 +74,7 @@ describe("combat-round — released when no silence", () => {
 describe("combat-round — silence holds the beat (ADR-0003)", () => {
   test("effect retention: earlier posts survive a later silence (no rollback)", async () => {
     const produce: ProduceSlot = (actor) =>
-      actor === a
-        ? { kind: "acted", post: post(actor, "a acts") }
-        : { kind: "silent" };
+      actor === a ? { kind: "acted", post: post(actor, "a acts") } : { kind: "silent" };
 
     const result = await runCombatRound(scn, aidm, [a, b], produce);
 

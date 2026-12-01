@@ -29,6 +29,9 @@ export class FakeCardShim implements CardShimPort {
   }
 
   async restore(snap: CardSnapshot): Promise<void> {
-    this.cards.set(brand(snap.actorId), JSON.parse(JSON.stringify(snap.state)) as Record<string, unknown>);
+    this.cards.set(
+      brand(snap.actorId),
+      JSON.parse(JSON.stringify(snap.state)) as Record<string, unknown>,
+    );
   }
 }

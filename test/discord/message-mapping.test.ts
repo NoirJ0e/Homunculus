@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { mapContentToTurn } from "../../src/adapters/discord/message-mapping.js";
 
 describe("#24 mapContentToTurn — OOC prefix dispatch", () => {

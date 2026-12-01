@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
 import { actorId, campaignId, type CampaignId } from "../../src/domain/ids.js";
 import type { RosterEntry } from "../../src/domain/card-lifecycle.js";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import {
   adminTools,
   createDiscordAdminMcpServer,
@@ -49,11 +49,7 @@ function makeStubPort(): { port: DiscordAdminPort; calls: RecordedCall[] } {
 }
 
 /** Find an admin tool by name and invoke its handler with raw args. */
-async function callTool(
-  port: DiscordAdminPort,
-  name: string,
-  args: unknown,
-): Promise<string> {
+async function callTool(port: DiscordAdminPort, name: string, args: unknown): Promise<string> {
   const t = adminTools(port).find((x) => x.name === name);
   if (!t) throw new Error(`no such admin tool: ${name}`);
   const result = await t.handler(args as never, undefined as never);
@@ -109,7 +105,9 @@ describe("discord-admin MCP", () => {
 
   test("exposes exactly the five admin tools, no engine tools", () => {
     const { port } = makeStubPort();
-    const names = adminTools(port).map((t) => t.name).sort();
+    const names = adminTools(port)
+      .map((t) => t.name)
+      .sort();
     expect(names).toEqual(
       [
         "create_category",

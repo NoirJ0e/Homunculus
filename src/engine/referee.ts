@@ -98,7 +98,12 @@ export type AwaitEvent =
   | { readonly kind: "actor-silent"; readonly actorId: ActorId }
   | { readonly kind: "barrier-released" }
   | { readonly kind: "beat-held" }
-  | { readonly kind: "check-called"; readonly actorId: ActorId; readonly skill: string; readonly difficulty?: string }
+  | {
+      readonly kind: "check-called";
+      readonly actorId: ActorId;
+      readonly skill: string;
+      readonly difficulty?: string;
+    }
   | {
       readonly kind: "check-resolved";
       readonly actorId: ActorId;
@@ -115,7 +120,11 @@ export type AwaitEvent =
  * SDK the tool call simply never returns. The `pause` IS the save state.
  */
 export type AwaitOutcome =
-  | { readonly status: "released"; readonly posts: readonly Post[]; readonly events: readonly AwaitEvent[] }
+  | {
+      readonly status: "released";
+      readonly posts: readonly Post[];
+      readonly events: readonly AwaitEvent[];
+    }
   | { readonly status: "held"; readonly pause: PauseState; readonly events: readonly AwaitEvent[] };
 
 /**
@@ -608,9 +617,7 @@ export class Referee {
    */
   private receipt(outcome: NominateOutcome): NominateResult {
     const left =
-      outcome.remaining.length > 0
-        ? `还剩：${outcome.remaining.join("、")}`
-        : "本轮已全部点完";
+      outcome.remaining.length > 0 ? `还剩：${outcome.remaining.join("、")}` : "本轮已全部点完";
     let text: string;
     switch (outcome.kind) {
       case "rejected":

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, sceneId } from "../../src/domain/ids.js";
 import type { Post } from "../../src/domain/post.js";
 import type { ActorPersona } from "../../src/adapters/discord/scene-threads.js";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { PauseRegistry } from "../../src/runtime/pause-registry.js";
 import { runDmDriver } from "../../src/runtime/dm-driver.js";
 

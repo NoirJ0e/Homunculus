@@ -11,7 +11,7 @@
  * (per-NPC agents + trace taps + bot-pool substrate + Referee + DM prompt),
  * FileTraceSink persistence (data/traces/realdm-acceptance/) and BCDice included.
  *
- *   node --env-file=.env --import tsx scripts/live-realdm.ts
+ *   node --env-file=.env --import vite-plus/register scripts/live-realdm.ts
  */
 import { Client, GatewayIntentBits, ChannelType } from "discord.js";
 import { appendFileSync, mkdirSync } from "node:fs";
@@ -42,9 +42,21 @@ const NPCS = [ZHOU, TIE, LIN] as const;
 // The cast, as data: the assembly reads roster + souls exactly like production
 // reads its file stores. The "回应简短" table etiquette lives on the soul.
 const souls: Record<string, Soul> = {
-  [ZHOU]: createSoul(ZHOU, { name: "周慎", temperament: "谨慎多疑的私家侦探，说话简短；1923 上海克系调查团成员，回应简短一两句", goals: ["查清古籍来历"] }),
-  [TIE]: createSoul(TIE, { name: "铁拳·冈", temperament: "鲁莽护短的退伍拳手；1923 上海克系调查团成员，回应简短一两句", goals: ["保护同伴"] }),
-  [LIN]: createSoul(LIN, { name: "林萱", temperament: "冷静细致的女医师；1923 上海克系调查团成员，回应简短一两句", goals: ["不让无辜枉死"] }),
+  [ZHOU]: createSoul(ZHOU, {
+    name: "周慎",
+    temperament: "谨慎多疑的私家侦探，说话简短；1923 上海克系调查团成员，回应简短一两句",
+    goals: ["查清古籍来历"],
+  }),
+  [TIE]: createSoul(TIE, {
+    name: "铁拳·冈",
+    temperament: "鲁莽护短的退伍拳手；1923 上海克系调查团成员，回应简短一两句",
+    goals: ["保护同伴"],
+  }),
+  [LIN]: createSoul(LIN, {
+    name: "林萱",
+    temperament: "冷静细致的女医师；1923 上海克系调查团成员，回应简短一两句",
+    goals: ["不让无辜枉死"],
+  }),
 };
 const sheets: Record<string, CharacterSheet> = {
   [ZHOU]: { system: "coc7", skills: { 侦查: 70, 图书馆: 65, 聆听: 55, 心理学: 50 } },
@@ -73,12 +85,18 @@ function step(line: string): void {
 }
 function renderEv(ev: TraceEvent): string {
   switch (ev.kind) {
-    case "thinking": return `> 🧠 ${trunc(ev.text)}`;
-    case "text": return `🗣️ DM: ${trunc(ev.text)}`;
-    case "tool-use": return `🔧 ${ev.tool}(${trunc(JSON.stringify(ev.args), 200)})`;
-    case "tool-result": return `↩️ ${trunc(ev.result, 300)}`;
-    case "error": return `💥 ${ev.error}`;
-    default: return "";
+    case "thinking":
+      return `> 🧠 ${trunc(ev.text)}`;
+    case "text":
+      return `🗣️ DM: ${trunc(ev.text)}`;
+    case "tool-use":
+      return `🔧 ${ev.tool}(${trunc(JSON.stringify(ev.args), 200)})`;
+    case "tool-result":
+      return `↩️ ${trunc(ev.result, 300)}`;
+    case "error":
+      return `💥 ${ev.error}`;
+    default:
+      return "";
   }
 }
 
@@ -89,7 +107,10 @@ async function main(): Promise<void> {
   const mainClient = new Client({ intents: [GatewayIntentBits.Guilds] });
   await mainClient.login(cfg.botToken);
   const guild = await mainClient.guilds.fetch(cfg.guildId);
-  const channel = await guild.channels.create({ name: `失书录-realdm-${stamp}`, type: ChannelType.GuildText });
+  const channel = await guild.channels.create({
+    name: `失书录-realdm-${stamp}`,
+    type: ChannelType.GuildText,
+  });
   const channelId = channel.id;
   step(`🟢 频道 #${channel.name} (${channelId})`);
 
@@ -103,9 +124,30 @@ async function main(): Promise<void> {
     tone: "克系恐怖",
     levelBand: [1, 1],
     milestones: [
-      { id: "m1", goal: "勘验委托人的物证", enterCue: "白鹤阁茶馆密谈：失窃的无名黑皮书+暴毙书童", scenes: [S(channelId)], triggers: [], branchPoints: [] },
-      { id: "m2", goal: "查验书童尸体", enterCue: "停尸间", scenes: [S(channelId)], triggers: [], branchPoints: [] },
-      { id: "m3", goal: "勘查被破的书房暗格", enterCue: "曹宅书房", scenes: [S(channelId)], triggers: [], branchPoints: [] },
+      {
+        id: "m1",
+        goal: "勘验委托人的物证",
+        enterCue: "白鹤阁茶馆密谈：失窃的无名黑皮书+暴毙书童",
+        scenes: [S(channelId)],
+        triggers: [],
+        branchPoints: [],
+      },
+      {
+        id: "m2",
+        goal: "查验书童尸体",
+        enterCue: "停尸间",
+        scenes: [S(channelId)],
+        triggers: [],
+        branchPoints: [],
+      },
+      {
+        id: "m3",
+        goal: "勘查被破的书房暗格",
+        enterCue: "曹宅书房",
+        scenes: [S(channelId)],
+        triggers: [],
+        branchPoints: [],
+      },
     ],
     npcs: [],
     worldClocks: [],
@@ -153,12 +195,16 @@ async function main(): Promise<void> {
   } catch (e) {
     step(`\n💥 DM query 抛错：${(e as Error)?.stack ?? String(e)}`);
   }
-  step(`\nDM stream 消息数=${msgs}；里程碑游标=${table.referee.cursorState()?.currentMilestone ?? "<done>"}`);
+  step(
+    `\nDM stream 消息数=${msgs}；里程碑游标=${table.referee.cursorState()?.currentMilestone ?? "<done>"}`,
+  );
 
   try {
     const ch = await guild.channels.fetch(channelId);
     if (ch && "messages" in ch) {
-      const m = await (ch as { messages: { fetch: (o: { limit: number }) => Promise<Map<string, unknown>> } }).messages.fetch({ limit: 100 });
+      const m = await (
+        ch as { messages: { fetch: (o: { limit: number }) => Promise<Map<string, unknown>> } }
+      ).messages.fetch({ limit: 100 });
       step(`📨 频道实际消息条数=${m.size}`);
     }
   } catch {

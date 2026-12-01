@@ -13,7 +13,7 @@
  * All tests use a stub DiscordClient — zero real network calls.
  */
 
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import {
   DiscordSubstrate,
   type DiscordClient,
@@ -117,7 +117,11 @@ describe("DiscordSubstrate — webhook persona (人格分身)", () => {
     const client = stubClient();
     const substrate = new DiscordSubstrate(client, personas, threadMap);
 
-    await substrate.emit({ sceneId: tavernScene, actorId: bardId, prose: "A melody fills the room." });
+    await substrate.emit({
+      sceneId: tavernScene,
+      actorId: bardId,
+      prose: "A melody fills the room.",
+    });
 
     expect(client.calls[0]!.message.username).toBe("Lyra the Bard");
   });
@@ -126,7 +130,11 @@ describe("DiscordSubstrate — webhook persona (人格分身)", () => {
     const client = stubClient();
     const substrate = new DiscordSubstrate(client, personas, threadMap);
 
-    await substrate.emit({ sceneId: tavernScene, actorId: bardId, prose: "A melody fills the room." });
+    await substrate.emit({
+      sceneId: tavernScene,
+      actorId: bardId,
+      prose: "A melody fills the room.",
+    });
 
     expect(client.calls[0]!.message.avatarURL).toBe("https://cdn.example.com/lyra.png");
   });
@@ -135,7 +143,11 @@ describe("DiscordSubstrate — webhook persona (人格分身)", () => {
     const client = stubClient();
     const substrate = new DiscordSubstrate(client, personas, threadMap);
 
-    await substrate.emit({ sceneId: tavernScene, actorId: rogueId, prose: "I slide into the shadows." });
+    await substrate.emit({
+      sceneId: tavernScene,
+      actorId: rogueId,
+      prose: "I slide into the shadows.",
+    });
 
     expect(client.calls[0]!.message.username).toBe("Shadow");
     expect(client.calls[0]!.message.avatarURL).toBe("https://cdn.example.com/shadow.png");
@@ -183,7 +195,11 @@ describe("DiscordSubstrate — error handling", () => {
     const substrate = new DiscordSubstrate(client, personas, threadMap);
 
     await expect(
-      substrate.emit({ sceneId: tavernScene, actorId: actorId("actor-unknown"), prose: "Who am I?" }),
+      substrate.emit({
+        sceneId: tavernScene,
+        actorId: actorId("actor-unknown"),
+        prose: "Who am I?",
+      }),
     ).rejects.toThrow(DiscordSubstrateError);
   });
 

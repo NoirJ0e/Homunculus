@@ -9,7 +9,7 @@
  * two AT attacks at different ACs, across full nominate rounds (round invariant
  * holds). The HITL rest of #46 (真人 /check、pause/resume、一坐到尾) stays human.
  *
- *   node --env-file=.env --import tsx scripts/live-combat.ts
+ *   node --env-file=.env --import vite-plus/register scripts/live-combat.ts
  */
 import { Client, GatewayIntentBits, ChannelType } from "discord.js";
 import { appendFileSync, mkdirSync } from "node:fs";
@@ -35,12 +35,14 @@ const NAME: Record<string, string> = { [BROM]: "布罗姆", [KIRA]: "凯拉", [A
 const souls: Record<string, Soul> = {
   [BROM]: createSoul(BROM, {
     name: "布罗姆",
-    temperament: "沉默寡言的老雇佣兵战士，靠盾墙和直觉活过三场战争；先护同伴再挥剑。低魔奇幻世界雇佣兵二人组之一，正在地窖遭遇战中，回应简短一两句",
+    temperament:
+      "沉默寡言的老雇佣兵战士，靠盾墙和直觉活过三场战争；先护同伴再挥剑。低魔奇幻世界雇佣兵二人组之一，正在地窖遭遇战中，回应简短一两句",
     goals: ["把这趟护送活干完，谁都别死"],
   }),
   [KIRA]: createSoul(KIRA, {
     name: "凯拉",
-    temperament: "机敏毒舌的精灵游侠，眼睛比谁都尖；嘴上嫌弃布罗姆，箭永远补在他身侧。低魔奇幻世界雇佣兵二人组之一，正在地窖遭遇战中，回应简短一两句",
+    temperament:
+      "机敏毒舌的精灵游侠，眼睛比谁都尖；嘴上嫌弃布罗姆，箭永远补在他身侧。低魔奇幻世界雇佣兵二人组之一，正在地窖遭遇战中，回应简短一两句",
     goals: ["活着，并且比布罗姆先发现危险"],
   }),
 };
@@ -65,7 +67,6 @@ const sheets: Record<string, CharacterSheet> = {
     proficiencies: ["察觉", "潜行", "敏捷豁免"],
   },
 };
-
 
 const stamp = `${Date.now()}`;
 const outDir = join("data", "headless");
@@ -108,9 +109,30 @@ async function main(): Promise<void> {
     tone: "低魔奇幻冒险",
     levelBand: [3, 3],
     milestones: [
-      { id: "m1", goal: "察觉伏击", enterCue: "商队地窖取货", scenes: [scene], triggers: [], branchPoints: [] },
-      { id: "m2", goal: "击退第一只食尸鬼", enterCue: "接战", scenes: [scene], triggers: [], branchPoints: [] },
-      { id: "m3", goal: "解决第二只食尸鬼", enterCue: "收尾", scenes: [scene], triggers: [], branchPoints: [] },
+      {
+        id: "m1",
+        goal: "察觉伏击",
+        enterCue: "商队地窖取货",
+        scenes: [scene],
+        triggers: [],
+        branchPoints: [],
+      },
+      {
+        id: "m2",
+        goal: "击退第一只食尸鬼",
+        enterCue: "接战",
+        scenes: [scene],
+        triggers: [],
+        branchPoints: [],
+      },
+      {
+        id: "m3",
+        goal: "解决第二只食尸鬼",
+        enterCue: "收尾",
+        scenes: [scene],
+        triggers: [],
+        branchPoints: [],
+      },
     ],
     npcs: [],
     worldClocks: [],
@@ -122,7 +144,11 @@ async function main(): Promise<void> {
     scene,
     channelId,
     campaign: campaignId("cellar-combat"),
-    rosterStore: { get: () => NPCS.map((id) => ({ actorId: id, kind: "ai" as const, approved: true })), set() {}, markApproved() {} },
+    rosterStore: {
+      get: () => NPCS.map((id) => ({ actorId: id, kind: "ai" as const, approved: true })),
+      set() {},
+      markApproved() {},
+    },
     soulStore: { load: (id) => souls[id], save() {} },
     humanSeat: "none",
     webhook,
@@ -135,7 +161,9 @@ async function main(): Promise<void> {
     onError: (w, e) => step(`⚠ ${w}: ${String(e)}`),
   });
   const ref = table.referee;
-  step(`🟢 牌桌装配完成（生产 assembleTable 路径）：${table.teammates.map((t) => t.personaCore.name).join("、")}`);
+  step(
+    `🟢 牌桌装配完成（生产 assembleTable 路径）：${table.teammates.map((t) => t.personaCore.name).join("、")}`,
+  );
 
   // ── DM playbook helpers（每步双写 step-trace） ──────────────────────────────
   const narrate = async (text: string): Promise<void> => {
@@ -148,7 +176,9 @@ async function main(): Promise<void> {
     diff: string,
     mode?: "check" | "attack",
   ): Promise<void> => {
-    step(`🎲 DM 喊${mode === "attack" ? "攻击" : "检定"} → ${NAME[actor]} 掷「${skill}」vs ${diff}`);
+    step(
+      `🎲 DM 喊${mode === "attack" ? "攻击" : "检定"} → ${NAME[actor]} 掷「${skill}」vs ${diff}`,
+    );
     await ref.callCheck(actor, skill, diff, mode);
   };
   const nominate = async (actor: ActorId, cue: string) => {
@@ -158,7 +188,9 @@ async function main(): Promise<void> {
     if (r.kind === "acted") step(`▶ 点名 ${NAME[actor]} → 发言：${trunc(r.prose)}  · ${left}`);
     else if (r.kind === "passed") step(`▶ 点名 ${NAME[actor]} → 过 · ${left}`);
     else if (r.kind === "checked")
-      step(`▶ 点名 ${NAME[actor]} → 🎲「${r.skill}」：${r.detail} ⇒ ${r.success ? "✅" : "❌"} (total=${r.total}) · ${left}`);
+      step(
+        `▶ 点名 ${NAME[actor]} → 🎲「${r.skill}」：${r.detail} ⇒ ${r.success ? "✅" : "❌"} (total=${r.total}) · ${left}`,
+      );
     else if (r.kind === "held") step(`▶ 点名 ${NAME[actor]} → 挂起 · ${left}`);
     else step(`▶ 点名 ${NAME[actor]} → 拒绝(${(r as { reason: string }).reason}) · ${left}`);
     return r;
@@ -179,7 +211,10 @@ async function main(): Promise<void> {
     "湿冷的地窖里只有你们的火把在响。货箱后的阴影动了一下——不是老鼠的动静。凯拉，你的耳朵先竖了起来。",
   );
   await callCheck(KIRA, "察觉", "12");
-  const r1 = await nominate(KIRA, "凯拉，那阵窸窣声不对劲——掷个察觉，看你能不能在它扑出来之前锁定它。");
+  const r1 = await nominate(
+    KIRA,
+    "凯拉，那阵窸窣声不对劲——掷个察觉，看你能不能在它扑出来之前锁定它。",
+  );
   record("AR 察觉 vs DC12", r1);
   await nominate(BROM, "布罗姆，凯拉的手势你看见了——你的盾和剑作何反应？");
   const spotted = r1.kind === "checked" && r1.success;
@@ -229,7 +264,9 @@ async function main(): Promise<void> {
   try {
     const ch = await guild.channels.fetch(channelId);
     if (ch && "messages" in ch) {
-      const m = await (ch as { messages: { fetch: (o: { limit: number }) => Promise<Map<string, unknown>> } }).messages.fetch({ limit: 100 });
+      const m = await (
+        ch as { messages: { fetch: (o: { limit: number }) => Promise<Map<string, unknown>> } }
+      ).messages.fetch({ limit: 100 });
       step(`📨 频道实际消息条数=${m.size}`);
     }
   } catch {

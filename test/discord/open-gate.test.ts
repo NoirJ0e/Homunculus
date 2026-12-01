@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
 import { createCommandRouter } from "../../src/adapters/discord/command-router.js";
 import { createCommandSet } from "../../src/adapters/discord/command-set.js";
@@ -97,7 +97,11 @@ describe("#33 open-gate end-to-end (router + real authority)", () => {
   test("once an owner is claimed, a non-owner /set-roster writes no roster (handler self-guards)", async () => {
     const h = makeRouter(); // seeds ownerId = "owner-1"
     const result = await h.router.dispatch(
-      event({ name: "set-roster", invokerId: "imposter", options: { player1: "user-a", player2: "user-b" } }),
+      event({
+        name: "set-roster",
+        invokerId: "imposter",
+        options: { player1: "user-a", player2: "user-b" },
+      }),
     );
 
     // set-roster is scope "any" (bootstrap), so the router dispatches it; the
@@ -124,7 +128,11 @@ describe("#33 open-gate end-to-end (router + real authority)", () => {
     const h = makeRouter();
 
     await h.router.dispatch(
-      event({ name: "set-roster", invokerId: "owner-1", options: { player1: "user-a", player2: "user-b" } }),
+      event({
+        name: "set-roster",
+        invokerId: "owner-1",
+        options: { player1: "user-a", player2: "user-b" },
+      }),
     );
     const declared = h.rosterStore.get(campaignId("mine-01"));
     // owner-1 is auto-included alongside the two @'d players.
@@ -141,7 +149,9 @@ describe("#33 open-gate end-to-end (router + real authority)", () => {
     h.rosterStore.markApproved(campaignId("mine-01"), actorId("actor-owner-1"));
     h.rosterStore.markApproved(campaignId("mine-01"), actorId("actor-user-a"));
     h.rosterStore.markApproved(campaignId("mine-01"), actorId("actor-user-b"));
-    await h.router.dispatch(event({ name: "start-game", invokerId: "owner-1", channelId: "chan-main" }));
+    await h.router.dispatch(
+      event({ name: "start-game", invokerId: "owner-1", channelId: "chan-main" }),
+    );
     expect(h.spawns).toEqual(["chan-main"]);
   });
 });

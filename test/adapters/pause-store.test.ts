@@ -5,7 +5,7 @@
  * `<dataDir>/campaigns/<id>/pause.json`. Follows the same pattern as the
  * other file-store tests (mkdtempSync → test → rmSync).
  */
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -44,7 +44,15 @@ const richSnapshot: RefereeSnapshot = {
   sceneLog: [{ sceneId: tavern, actorId: aidm, prose: "夜风灌进酒馆。" }],
   pendingChecks: [{ actor: alice, skill: "侦查", difficulty: "困难" }],
   cursor: { currentMilestone: "m2", completed: ["m1"], discoveredLeads: ["line:key"] },
-  clocks: [{ id: "clock:doom", name: "Doom Clock", segments: ["calm", "tense", "fired"], position: 1, hidden: true }],
+  clocks: [
+    {
+      id: "clock:doom",
+      name: "Doom Clock",
+      segments: ["calm", "tense", "fired"],
+      position: 1,
+      hidden: true,
+    },
+  ],
   pauseState: {
     sceneId: tavern,
     aidmId: aidm,

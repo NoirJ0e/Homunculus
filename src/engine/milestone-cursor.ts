@@ -38,10 +38,7 @@ export function completeCurrent(
   };
 }
 
-export function discoverLead(
-  state: MilestoneCursorState,
-  lead: string,
-): MilestoneCursorState {
+export function discoverLead(state: MilestoneCursorState, lead: string): MilestoneCursorState {
   if (state.discoveredLeads.includes(lead)) return state;
   return { ...state, discoveredLeads: [...state.discoveredLeads, lead] };
 }

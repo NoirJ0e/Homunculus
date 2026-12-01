@@ -14,7 +14,11 @@ import type { Referee, AwaitOutcome } from "../../engine/referee.js";
  */
 export type DmStep =
   | { readonly tool: "narrate"; readonly sceneId: SceneId; readonly prose: string }
-  | { readonly tool: "await_actors"; readonly sceneId: SceneId; readonly order: readonly ActorId[] };
+  | {
+      readonly tool: "await_actors";
+      readonly sceneId: SceneId;
+      readonly order: readonly ActorId[];
+    };
 
 export interface DmToolFlowResult {
   /** True iff an `await_actors` step held (the DM loop is blocked / paused). */

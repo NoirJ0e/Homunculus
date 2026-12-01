@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, sceneId } from "../src/domain/ids.js";
 import { createSoul } from "../src/domain/soul.js";
 import { remember } from "../src/engine/memory.js";
@@ -17,7 +17,10 @@ describe("#8 canonicity — fork / merge / discard", () => {
     const branch = await fork({ branchId: "s1", soulIds: [kael], store });
     expect(branch.souls.get(kael)?.personaCore.name).toBe("凯尔");
     // Mutating the branch copy does not change canonical.
-    branch.souls.set(kael, remember(branch.souls.get(kael)!, { sceneId: crypt, summary: "支线往事", tags: [] }));
+    branch.souls.set(
+      kael,
+      remember(branch.souls.get(kael)!, { sceneId: crypt, summary: "支线往事", tags: [] }),
+    );
     expect(store.load(kael)?.episodic).toEqual([]);
   });
 
@@ -28,7 +31,10 @@ describe("#8 canonicity — fork / merge / discard", () => {
 
     const branch = await fork({ branchId: "s1", soulIds: [kael], store, cards });
     // In the session: gained a memory AND died (sheet torn → hp 0).
-    branch.souls.set(kael, remember(branch.souls.get(kael)!, { sceneId: crypt, summary: "惨死地穴", tags: ["死亡"] }));
+    branch.souls.set(
+      kael,
+      remember(branch.souls.get(kael)!, { sceneId: crypt, summary: "惨死地穴", tags: ["死亡"] }),
+    );
     cards.set(kael, { hp: 0 });
 
     await discard(branch, { store, cards });
@@ -43,7 +49,10 @@ describe("#8 canonicity — fork / merge / discard", () => {
     const cards = new FakeCardShim({ "soul:kael": { hp: 10 } });
 
     const branch = await fork({ branchId: "s1", soulIds: [kael], store, cards });
-    branch.souls.set(kael, remember(branch.souls.get(kael)!, { sceneId: crypt, summary: "击败首领", tags: ["胜利"] }));
+    branch.souls.set(
+      kael,
+      remember(branch.souls.get(kael)!, { sceneId: crypt, summary: "击败首领", tags: ["胜利"] }),
+    );
     cards.set(kael, { hp: 7 }); // took damage but survived
 
     await merge(branch, { store, cards });

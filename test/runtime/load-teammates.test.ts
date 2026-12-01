@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, campaignId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
 import type { Soul } from "../../src/domain/soul.js";
@@ -16,10 +16,10 @@ import { loadBoundTeammates } from "../../src/runtime/load-teammates.js";
  * empty result degrades gracefully (the runner flags it).
  */
 
-function makeStores(opts: {
-  roster: RosterEntry[];
-  souls: Soul[];
-}): { rosterStore: RosterStore; soulStore: SoulStore } {
+function makeStores(opts: { roster: RosterEntry[]; souls: Soul[] }): {
+  rosterStore: RosterStore;
+  soulStore: SoulStore;
+} {
   const soulMap = new Map(opts.souls.map((s) => [s.id, s]));
   return {
     rosterStore: { get: () => opts.roster, set: () => {}, markApproved: () => {} },
@@ -69,7 +69,11 @@ describe("loadBoundTeammates", () => {
   });
 
   test("degrades gracefully to an empty list when the roster is absent", () => {
-    const rosterStore: RosterStore = { get: () => undefined, set: () => {}, markApproved: () => {} };
+    const rosterStore: RosterStore = {
+      get: () => undefined,
+      set: () => {},
+      markApproved: () => {},
+    };
     const soulStore: SoulStore = { load: () => undefined, save: () => {} };
 
     expect(loadBoundTeammates(rosterStore, soulStore, camp)).toEqual([]);

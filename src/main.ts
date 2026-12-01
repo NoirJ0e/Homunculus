@@ -13,7 +13,7 @@
  *
  * HITL — run with auth + Discord env set (see .env.example):
  *
- *   npm start          # node --env-file=.env --import tsx src/main.ts
+ *   npm start          # node --env-file=.env --import vite-plus/register src/main.ts
  *
  * This file is the irreducible composition glue: type-checked, not unit-tested.
  * Ctrl-C stops the process (the in-flight await IS the pause).
@@ -37,7 +37,11 @@ import { CardCreationSessionTable } from "./runtime/card-creation-session.js";
 import { CardVerifySessionTable } from "./runtime/card-verify-session.js";
 import { buildLegality, type CampaignLegality } from "./runtime/card-verifier.js";
 import { readCardUnderReview } from "./runtime/read-card-under-review.js";
-import { defaultArchetypeFor, defaultSheetFor, sheetForArchetype } from "./runtime/card-creation.js";
+import {
+  defaultArchetypeFor,
+  defaultSheetFor,
+  sheetForArchetype,
+} from "./runtime/card-creation.js";
 import { campaignId, actorId, type CampaignId } from "./domain/ids.js";
 import {
   createCommandSource,
@@ -45,7 +49,11 @@ import {
   describeCommands,
 } from "./adapters/discord/command-interaction.js";
 import { createCommandRouter, type CommandEvent } from "./adapters/discord/command-router.js";
-import { createCommandSet, COMMAND_DESCRIPTIONS, COMMAND_OPTIONS } from "./adapters/discord/command-set.js";
+import {
+  createCommandSet,
+  COMMAND_DESCRIPTIONS,
+  COMMAND_OPTIONS,
+} from "./adapters/discord/command-set.js";
 import { createCampaignAuthority } from "./adapters/discord/campaign-authority.js";
 import { createSetRosterHandler } from "./adapters/discord/set-roster-handler.js";
 import { createStartGameHandler } from "./adapters/discord/start-game-handler.js";
@@ -60,10 +68,7 @@ import { PauseRegistry } from "./runtime/pause-registry.js";
 import { CheckSessionTable } from "./runtime/check-session.js";
 import { BcdiceDice } from "./adapters/dice/bcdice-dice.js";
 import { LibBcdiceEvaluator } from "./adapters/dice/bcdice-evaluator.js";
-import {
-  createCardVerifierLlm,
-  createAiReviser,
-} from "./adapters/agent-sdk/card-llm-seams.js";
+import { createCardVerifierLlm, createAiReviser } from "./adapters/agent-sdk/card-llm-seams.js";
 
 const auth = resolveAuth(process.env);
 console.log(`[auth] ${auth.kind}`);
@@ -284,7 +289,10 @@ const commandSet = createCommandSet({
   addAiSeat: createAddAiSeatHandler({
     resolveCampaign,
     resolveActor: (event) =>
-      actorId(event.options["name"] ?? `ai:${event.options["archetype"] ?? defaultArchetypeFor(systemFor(event))}`),
+      actorId(
+        event.options["name"] ??
+          `ai:${event.options["archetype"] ?? defaultArchetypeFor(systemFor(event))}`,
+      ),
     legality: readLegality,
     sheetFor: (event, archetype) => sheetForArchetype(systemFor(event), archetype),
     defaultArchetype: (event) => defaultArchetypeFor(systemFor(event)),
@@ -372,7 +380,9 @@ commandSource.onCommand((event) => {
     .then(async (routing) => {
       if (routing !== null) {
         channelCampaign.set(event.channelId, campaignId(routing.campaign));
-        console.log(`[cmd] "${event.name}" routing: campaign=${routing.campaign} role=${routing.role}`);
+        console.log(
+          `[cmd] "${event.name}" routing: campaign=${routing.campaign} role=${routing.role}`,
+        );
       } else {
         console.log(`[cmd] "${event.name}" routing: none for channel ${event.channelId}`);
       }
@@ -382,7 +392,9 @@ commandSource.onCommand((event) => {
           console.log(`[cmd] "${event.name}" dispatched OK`);
           break;
         case "denied":
-          console.warn(`[cmd] "${event.name}" DENIED (scope=${result.scope}, invoker=${event.invokerId})`);
+          console.warn(
+            `[cmd] "${event.name}" DENIED (scope=${result.scope}, invoker=${event.invokerId})`,
+          );
           await reply(
             result.scope === "owner"
               ? `「/${event.name}」只有 owner 能用。`
@@ -397,7 +409,9 @@ commandSource.onCommand((event) => {
     })
     .catch(async (e) => {
       console.error(`[command-error] ${event.name}`, e);
-      await reply(`「/${event.name}」处理出错：${e instanceof Error ? e.message : String(e)}`).catch(() => {});
+      await reply(
+        `「/${event.name}」处理出错：${e instanceof Error ? e.message : String(e)}`,
+      ).catch(() => {});
     });
 });
 

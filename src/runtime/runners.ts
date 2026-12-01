@@ -247,8 +247,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
     void runDmDriver({
       runQuery: () => dmQueryStream(referee, systemPrompt),
       // #55 — the session stops when globally inactive OR this channel is /paused.
-      isSessionActive: () =>
-        deps.isSessionActive() && !(deps.isPaused?.(ctx.channelId) ?? false),
+      isSessionActive: () => deps.isSessionActive() && !(deps.isPaused?.(ctx.channelId) ?? false),
       onError: (e) => onError(`aidm:${ctx.channelId}`, e),
       ...(observe && { onMessage: observe("aidm") }),
     }).catch((e) => onError(`aidm-driver:${ctx.channelId}`, e));

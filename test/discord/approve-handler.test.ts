@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { campaignId } from "../../src/domain/ids.js";
 import type { CampaignId } from "../../src/domain/ids.js";
 import type { SanctionedException } from "../../src/domain/card-lifecycle.js";
@@ -16,7 +16,10 @@ import type { ExceptionStore } from "../../src/ports/exception-store.js";
  * scope gate (Discord verifies the invoker id; players cannot forge it).
  */
 
-function makeExceptionStore(): { store: ExceptionStore; added: Array<{ campaign: string; ex: SanctionedException }> } {
+function makeExceptionStore(): {
+  store: ExceptionStore;
+  added: Array<{ campaign: string; ex: SanctionedException }>;
+} {
   const data = new Map<string, SanctionedException[]>();
   const added: Array<{ campaign: string; ex: SanctionedException }> = [];
   const store: ExceptionStore = {
@@ -58,7 +61,10 @@ describe("approve handler (/批准)", () => {
 
   test("non-owner /批准 is DENIED by the router scope gate (handler never runs)", async () => {
     const { store, added } = makeExceptionStore();
-    const approve = createApproveHandler({ exceptionStore: store, resolveCampaign: () => campaignId("camp-1") });
+    const approve = createApproveHandler({
+      exceptionStore: store,
+      resolveCampaign: () => campaignId("camp-1"),
+    });
 
     // Authority stub: invoker is NOT the owner.
     const router = createCommandRouter(
@@ -83,7 +89,10 @@ describe("approve handler (/批准)", () => {
 
   test("owner /批准 dispatched through the router writes the exception", async () => {
     const { store, added } = makeExceptionStore();
-    const approve = createApproveHandler({ exceptionStore: store, resolveCampaign: () => campaignId("camp-1") });
+    const approve = createApproveHandler({
+      exceptionStore: store,
+      resolveCampaign: () => campaignId("camp-1"),
+    });
     const router = createCommandRouter(
       createCommandSet({
         createCharacterCard: async () => {},

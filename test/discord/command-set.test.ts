@@ -1,10 +1,13 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vite-plus/test";
 import {
   COMMAND_DESCRIPTIONS,
   createCommandSet,
   type CommandSetHandlers,
 } from "../../src/adapters/discord/command-set.js";
-import { createCommandRouter, type CommandScope } from "../../src/adapters/discord/command-router.js";
+import {
+  createCommandRouter,
+  type CommandScope,
+} from "../../src/adapters/discord/command-router.js";
 import { describeCommands } from "../../src/adapters/discord/command-interaction.js";
 
 function noopHandlers(): CommandSetHandlers {

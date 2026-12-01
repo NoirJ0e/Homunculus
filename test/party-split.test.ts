@@ -1,5 +1,10 @@
-import { describe, expect, test } from "vitest";
-import { splitWorld, writeWorld, mergeWorld, WorldConflictError } from "../src/engine/world-branch.js";
+import { describe, expect, test } from "vite-plus/test";
+import {
+  splitWorld,
+  writeWorld,
+  mergeWorld,
+  WorldConflictError,
+} from "../src/engine/world-branch.js";
 import { actorId, sceneId } from "../src/domain/ids.js";
 import { createSoul } from "../src/domain/soul.js";
 import { remember } from "../src/engine/memory.js";
@@ -58,8 +63,14 @@ describe("#10 party split — strictly isolated parallel branches", () => {
     // The party splits: Alice's group into the cellar, Bob's onto the roof.
     const groupA = await fork({ branchId: "A", soulIds: [alice], store });
     const groupB = await fork({ branchId: "B", soulIds: [bob], store });
-    groupA.souls.set(alice, remember(groupA.souls.get(alice)!, { sceneId: cellar, summary: "地窖里的祭坛", tags: [] }));
-    groupB.souls.set(bob, remember(groupB.souls.get(bob)!, { sceneId: roof, summary: "屋顶的狙击手", tags: [] }));
+    groupA.souls.set(
+      alice,
+      remember(groupA.souls.get(alice)!, { sceneId: cellar, summary: "地窖里的祭坛", tags: [] }),
+    );
+    groupB.souls.set(
+      bob,
+      remember(groupB.souls.get(bob)!, { sceneId: roof, summary: "屋顶的狙击手", tags: [] }),
+    );
 
     // World state from both groups unions deterministically.
     const [wa, wb] = splitWorld({}, ["A", "B"]);

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { buildRuntimeConfig } from "../../src/runtime/config.js";
 
 const fullEnv = {

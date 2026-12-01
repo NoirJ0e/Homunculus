@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { parseBotMentions } from "../../src/adapters/discord/parse-bot-mention.js";
 
 /**

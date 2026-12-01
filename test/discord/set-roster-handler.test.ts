@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
 import { actorId, campaignId, type CampaignId } from "../../src/domain/ids.js";
 import type { RosterEntry } from "../../src/domain/card-lifecycle.js";
@@ -126,7 +126,9 @@ describe("setRoster handler", () => {
   test("the owner may change the roster again after claiming", async () => {
     const h = makeHandler();
     await h.handler(event({ invokerId: "owner-1", options: { player1: "user-alice" } }));
-    await h.handler(event({ invokerId: "owner-1", options: { player1: "user-alice", player2: "user-bob" } }));
+    await h.handler(
+      event({ invokerId: "owner-1", options: { player1: "user-alice", player2: "user-bob" } }),
+    );
 
     // owner-1 (auto-included) + user-alice + user-bob
     expect(h.roster.get(campaignId("mine-01"))).toHaveLength(3);

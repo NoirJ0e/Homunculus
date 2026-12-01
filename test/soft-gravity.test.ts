@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { selectRung, canQuantumShift, assertNavigationOnly } from "../src/engine/soft-gravity.js";
 
 describe("#11 soft gravity ladder", () => {

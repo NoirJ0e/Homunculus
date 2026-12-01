@@ -61,7 +61,5 @@ export function parseTopic(topic: string | null): ChannelRouting | null {
   if (role === undefined || !isChannelRole(role)) return null;
 
   const scene = fields.get("scene");
-  return scene === undefined || scene === ""
-    ? { campaign, role }
-    : { campaign, role, scene };
+  return scene === undefined || scene === "" ? { campaign, role } : { campaign, role, scene };
 }

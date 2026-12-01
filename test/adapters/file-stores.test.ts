@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -139,7 +139,12 @@ describe("#30 FileRosterStore (explicit party list + per-seat approval)", () => 
   test("set→get round-trips a roster across reload", () => {
     const camp = campaignId("camp:alpha");
     const roster = [
-      { actorId: actorId("actor:rin"), discordUserId: "u1", kind: "human" as const, approved: false },
+      {
+        actorId: actorId("actor:rin"),
+        discordUserId: "u1",
+        kind: "human" as const,
+        approved: false,
+      },
       { actorId: actorId("npc:guide"), kind: "ai" as const, approved: false },
     ];
     new FileRosterStore(dataDir).set(camp, roster);

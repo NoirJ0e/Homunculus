@@ -1,9 +1,5 @@
-import { describe, expect, test } from "vitest";
-import {
-  genesisCampaign,
-  ownerView,
-  type CampaignSeed,
-} from "../src/genesis/campaign-genesis.js";
+import { describe, expect, test } from "vite-plus/test";
+import { genesisCampaign, ownerView, type CampaignSeed } from "../src/genesis/campaign-genesis.js";
 
 const seed: CampaignSeed = {
   premise: "一个腐败的城市官员正在秘密扶植邪教",

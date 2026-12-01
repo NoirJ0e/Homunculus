@@ -3,8 +3,15 @@ import type { CommandEvent, CommandHandler } from "./command-router.js";
 import type { SoulStore } from "../../ports/soul-store.js";
 import type { CardWriter } from "../../ports/card-writer.js";
 import type { RosterStore } from "../../ports/roster-store.js";
-import type { CampaignLegality, CardVerifierLlm, VerifiableCard } from "../../runtime/card-verifier.js";
-import { CardVerifySession, type CardVerifySessionTable } from "../../runtime/card-verify-session.js";
+import type {
+  CampaignLegality,
+  CardVerifierLlm,
+  VerifiableCard,
+} from "../../runtime/card-verifier.js";
+import {
+  CardVerifySession,
+  type CardVerifySessionTable,
+} from "../../runtime/card-verify-session.js";
 
 /**
  * verify-card-handler.ts — the `/verify-card` handler (ADR-0012 Phase 6, #35),

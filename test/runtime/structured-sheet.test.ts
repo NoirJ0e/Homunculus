@@ -5,7 +5,7 @@
  * proficiencies — not a flat placeholder. These assert the structure is present
  * and system-correct (no cross-system fields leaking in).
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import {
   defaultArchetypeFor,
   defaultSheetFor,
@@ -105,7 +105,9 @@ describe("sheetForArchetype — archetype shapes the mechanical sheet", () => {
 
   test("the default archetype's sheet IS the system baseline (consistency)", () => {
     expect(sheetForArchetype("coc7", defaultArchetypeFor("coc7"))).toEqual(defaultSheetFor("coc7"));
-    expect(sheetForArchetype("dnd5e", defaultArchetypeFor("dnd5e"))).toEqual(defaultSheetFor("dnd5e"));
+    expect(sheetForArchetype("dnd5e", defaultArchetypeFor("dnd5e"))).toEqual(
+      defaultSheetFor("dnd5e"),
+    );
   });
 
   test("a non-default archetype stays system-correct (no cross-system fields)", () => {

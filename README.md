@@ -9,7 +9,7 @@ See `CONTEXT.md` for the domain model and `docs/adr/` for the decisions.
 ```sh
 cp .env.example .env      # fill in auth + Discord ids (see below)
 npm install
-npm start                 # node --env-file=.env --import tsx src/main.ts
+npm start                 # node --env-file=.env --import vite-plus/register src/main.ts
 npm test                  # vitest run (the headless suite)
 ```
 

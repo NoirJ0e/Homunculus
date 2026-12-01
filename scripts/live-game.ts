@@ -10,7 +10,7 @@
  * #57 injects the ask, the engine calls the check, the dice resolve). Every step is
  * written to a human step-trace AND echoed to stdout, proving each system fired.
  *
- *   node --env-file=.env --import tsx scripts/live-game.ts
+ *   node --env-file=.env --import vite-plus/register scripts/live-game.ts
  */
 import { Client, GatewayIntentBits, ChannelType } from "discord.js";
 import { appendFileSync, mkdirSync } from "node:fs";
@@ -51,28 +51,38 @@ const NPCS = [ZHOU, TIE, LIN] as const;
 const souls: Record<string, Soul> = {
   [ZHOU]: createSoul(ZHOU, {
     name: "周慎",
-    temperament: "谨慎多疑、心思缜密的私家侦探；说话简短克制，习惯先观察再开口。1923 上海克系调查团成员，与另两名调查员并肩查案，回应简短一两句",
+    temperament:
+      "谨慎多疑、心思缜密的私家侦探；说话简短克制，习惯先观察再开口。1923 上海克系调查团成员，与另两名调查员并肩查案，回应简短一两句",
     goals: ["查清那本古籍的来历与下落"],
   }),
   [TIE]: createSoul(TIE, {
     name: "铁拳·冈",
-    temperament: "鲁莽护短、直来直去的退伍拳手；遇事先冲在前面，看不惯弯弯绕。1923 上海克系调查团成员，与另两名调查员并肩查案，回应简短一两句",
+    temperament:
+      "鲁莽护短、直来直去的退伍拳手；遇事先冲在前面，看不惯弯弯绕。1923 上海克系调查团成员，与另两名调查员并肩查案，回应简短一两句",
     goals: ["保护同伴、揪出害人凶手"],
   }),
   [LIN]: createSoul(LIN, {
     name: "林萱",
-    temperament: "冷静细致、见惯生死的女医师；沉着，重证据与人命。1923 上海克系调查团成员，与另两名调查员并肩查案，回应简短一两句",
+    temperament:
+      "冷静细致、见惯生死的女医师；沉着，重证据与人命。1923 上海克系调查团成员，与另两名调查员并肩查案，回应简短一两句",
     goals: ["不让无辜者枉死"],
   }),
 };
-const NAME: Record<string, string> = { [ZHOU]: "周慎", [TIE]: "铁拳·冈", [LIN]: "林萱", [AIDM]: "地下城主" };
+const NAME: Record<string, string> = {
+  [ZHOU]: "周慎",
+  [TIE]: "铁拳·冈",
+  [LIN]: "林萱",
+  [AIDM]: "地下城主",
+};
 
 const sheets: Record<string, CharacterSheet> = {
-  [ZHOU]: { system: "coc7", skills: { 侦查: 70, 图书馆: 65, 聆听: 55, 心理学: 50, 急救: 30, 锁匠: 45 } },
+  [ZHOU]: {
+    system: "coc7",
+    skills: { 侦查: 70, 图书馆: 65, 聆听: 55, 心理学: 50, 急救: 30, 锁匠: 45 },
+  },
   [TIE]: { system: "coc7", skills: { 侦查: 35, 斗殴: 65, 聆听: 45, 急救: 40, 恐吓: 60 } },
   [LIN]: { system: "coc7", skills: { 医学: 60, 急救: 70, 侦查: 45, 心理学: 60, 聆听: 50 } },
 };
-
 
 // ── step trace ──────────────────────────────────────────────────────────────
 const stamp = process.env.RUN_STAMP ?? `${Date.now()}`;
@@ -95,7 +105,10 @@ async function main(): Promise<void> {
   const mainClient = new Client({ intents: [GatewayIntentBits.Guilds] });
   await mainClient.login(cfg.botToken);
   const guild = await mainClient.guilds.fetch(cfg.guildId);
-  const channel = await guild.channels.create({ name: `失书录-live-${stamp}`, type: ChannelType.GuildText });
+  const channel = await guild.channels.create({
+    name: `失书录-live-${stamp}`,
+    type: ChannelType.GuildText,
+  });
   const channelId = channel.id;
   const scene = S(channelId);
   step(`🟢 已创建频道 #${channel.name} (id=${channelId})`);
@@ -119,11 +132,46 @@ async function main(): Promise<void> {
     tone: "克系恐怖",
     levelBand: [1, 1],
     milestones: [
-      { id: "m1-茶馆", goal: "在白鹤阁勘验委托人带来的物证", enterCue: "茶馆密谈", scenes: [scene], triggers: [], branchPoints: [] },
-      { id: "m2-验尸", goal: "查验暴毙书童的尸体", enterCue: "停尸房", scenes: [scene], triggers: [], branchPoints: [] },
-      { id: "m3-书房", goal: "勘查曹宅被破的书房暗格", enterCue: "案发书房", scenes: [scene], triggers: [], branchPoints: [] },
-      { id: "m4-档案", goal: "在亚洲文会图书馆追查古籍来历", enterCue: "图书馆", scenes: [scene], triggers: [], branchPoints: [] },
-      { id: "m5-码头", goal: "在十六铺码头截住偷书的学徒", enterCue: "雾夜码头", scenes: [scene], triggers: [], branchPoints: [] },
+      {
+        id: "m1-茶馆",
+        goal: "在白鹤阁勘验委托人带来的物证",
+        enterCue: "茶馆密谈",
+        scenes: [scene],
+        triggers: [],
+        branchPoints: [],
+      },
+      {
+        id: "m2-验尸",
+        goal: "查验暴毙书童的尸体",
+        enterCue: "停尸房",
+        scenes: [scene],
+        triggers: [],
+        branchPoints: [],
+      },
+      {
+        id: "m3-书房",
+        goal: "勘查曹宅被破的书房暗格",
+        enterCue: "案发书房",
+        scenes: [scene],
+        triggers: [],
+        branchPoints: [],
+      },
+      {
+        id: "m4-档案",
+        goal: "在亚洲文会图书馆追查古籍来历",
+        enterCue: "图书馆",
+        scenes: [scene],
+        triggers: [],
+        branchPoints: [],
+      },
+      {
+        id: "m5-码头",
+        goal: "在十六铺码头截住偷书的学徒",
+        enterCue: "雾夜码头",
+        scenes: [scene],
+        triggers: [],
+        branchPoints: [],
+      },
     ],
     npcs: [],
     worldClocks: [],
@@ -137,7 +185,11 @@ async function main(): Promise<void> {
     scene,
     channelId,
     campaign: campaignId("xishulu"),
-    rosterStore: { get: () => NPCS.map((id) => ({ actorId: id, kind: "ai" as const, approved: true })), set() {}, markApproved() {} },
+    rosterStore: {
+      get: () => NPCS.map((id) => ({ actorId: id, kind: "ai" as const, approved: true })),
+      set() {},
+      markApproved() {},
+    },
     soulStore: { load: (id) => souls[id], save() {} },
     humanSeat: "none",
     webhook,
@@ -150,7 +202,9 @@ async function main(): Promise<void> {
     onError: (w, e) => step(`   ⚠ ${w}: ${String(e)}`),
   });
   const ref = table.referee;
-  step(`🟢 牌桌装配完成（生产 assembleTable 路径）：${table.teammates.map((t) => t.personaCore.name).join("、")}\n`);
+  step(
+    `🟢 牌桌装配完成（生产 assembleTable 路径）：${table.teammates.map((t) => t.personaCore.name).join("、")}\n`,
+  );
 
   // ── DM playbook helpers (every step logged → the proof trace) ──────────────
   const narrate = async (text: string): Promise<void> => {
@@ -167,10 +221,13 @@ async function main(): Promise<void> {
   };
   const nominate = async (actor: ActorId, cue: string) => {
     const r = await ref.nominate(scene, actor, cue);
-    const left = `剩余[${r.kind === "rejected" || r.kind === "held" ? r.remaining.map((a) => NAME[a]) : (r as { remaining: ActorId[] }).remaining.map((a) => NAME[a])}]`;
+    const left = `剩余[${r.remaining.map((a) => NAME[a]).join(",")}]`;
     if (r.kind === "acted") step(`▶ 点名 ${NAME[actor]} → 发言：${trunc(r.prose)}  · ${left}`);
     else if (r.kind === "passed") step(`▶ 点名 ${NAME[actor]} → 过 · ${left}`);
-    else if (r.kind === "checked") step(`▶ 点名 ${NAME[actor]} → 🎲掷「${r.skill}」：${r.detail} ⇒ ${r.success ? "✅成功" : "❌失败"} (total=${r.total}) · ${left}`);
+    else if (r.kind === "checked")
+      step(
+        `▶ 点名 ${NAME[actor]} → 🎲掷「${r.skill}」：${r.detail} ⇒ ${r.success ? "✅成功" : "❌失败"} (total=${r.total}) · ${left}`,
+      );
     else if (r.kind === "held") step(`▶ 点名 ${NAME[actor]} → 挂起(沉默) · ${left}`);
     else step(`▶ 点名 ${NAME[actor]} → 拒绝(${r.reason}) · ${left}`);
     return r;
@@ -203,7 +260,8 @@ async function main(): Promise<void> {
       leadCue: "周慎，公文夹里的物证摊在你眼前——你最先动手。",
       rollerCue: "周慎，仔细看那张书影照片和纸条，掷个侦查。",
       tailCue: "铁拳，你呢？对这桩委托有什么反应？",
-      onSuccess: "周慎的目光钉在照片边缘——铜制八角纹饰里嵌着一粒暗红的蜡，封蜡上压着一个陌生的私章。这书来路不正。",
+      onSuccess:
+        "周慎的目光钉在照片边缘——铜制八角纹饰里嵌着一粒暗红的蜡，封蜡上压着一个陌生的私章。这书来路不正。",
       onFail: "照片影影绰绰，周慎一时看不出更多；唯有那行血字在灯下泛着可疑的光。",
     },
     {
@@ -214,7 +272,8 @@ async function main(): Promise<void> {
       leadCue: "周慎，你绕着尸体看了一圈，但验尸不是你的本行——你会怎么做？（可以喊林萱帮忙）",
       rollerCue: "林萱，既然有人请你查验，掷个医学检定看看死因。",
       tailCue: "铁拳，停尸间里你站在一旁，作何反应？",
-      onSuccess: "林萱掀开死者眼睑——视网膜上浮着细密的灼痕，喉咙深处有一种非人的腐臭。这不是任何她见过的病理。",
+      onSuccess:
+        "林萱掀开死者眼睑——视网膜上浮着细密的灼痕，喉咙深处有一种非人的腐臭。这不是任何她见过的病理。",
       onFail: "林萱反复查验，却找不到任何外伤或毒迹；死因成谜，只剩那张惊惧的脸。",
     },
     {
@@ -222,11 +281,15 @@ async function main(): Promise<void> {
       roller: ZHOU,
       skill: "侦查",
       diff: "hard",
-      help: { from: TIE, ask: "铁拳粗手粗脚怕毁了线索，请你（周慎）来仔细勘查这处被撬的暗格，掷个侦查。" },
+      help: {
+        from: TIE,
+        ask: "铁拳粗手粗脚怕毁了线索，请你（周慎）来仔细勘查这处被撬的暗格，掷个侦查。",
+      },
       leadCue: "铁拳，你想上手翻，但又怕毁了痕迹——你会怎么做？（可以喊周慎来查）",
       rollerCue: "周慎，被人请来勘查暗格，这次难度不低，掷个侦查（困难）。",
       tailCue: "林萱，焦痕那处，你以医者的直觉留意到什么？",
-      onSuccess: "周慎在焦痕中拈起一缕未燃尽的丝线——是僧袍的料子，还沾着一点尼泊尔高地特有的红土。偷书人来过这里。",
+      onSuccess:
+        "周慎在焦痕中拈起一缕未燃尽的丝线——是僧袍的料子，还沾着一点尼泊尔高地特有的红土。偷书人来过这里。",
       onFail: "焦痕太过诡异，周慎一时理不出头绪；只觉得后颈发凉，像被什么东西注视着。",
     },
     {
@@ -236,7 +299,8 @@ async function main(): Promise<void> {
       leadCue: "周慎，故纸堆是你的主场——去翻档案。",
       rollerCue: "周慎，在浩繁的卷宗里追那本书的来历，掷个图书馆。",
       tailCue: "林萱，你在一旁帮着翻检，有没有什么发现或想法？",
-      onSuccess: "周慎从一册民国五年的购藏目录里抽出一页：那本书曾属一个被取缔的密教结社，最后的持有人，正是曹德远昔日的学徒。",
+      onSuccess:
+        "周慎从一册民国五年的购藏目录里抽出一页：那本书曾属一个被取缔的密教结社，最后的持有人，正是曹德远昔日的学徒。",
       onFail: "卷宗浩如烟海，周慎查到闭馆也没能锁定那本书的源头。",
     },
     {
@@ -247,8 +311,10 @@ async function main(): Promise<void> {
       leadCue: "林萱，你认出了那股腐臭，但你拦不住他——你会怎么做？（可以喊铁拳上）",
       rollerCue: "铁拳，有人喊你拦人——冲上去，掷个斗殴！",
       tailCue: "周慎，混乱之中你盯住了什么关键的东西？",
-      onSuccess: "铁拳一个箭步撞翻了那道身影，黑皮书脱手砸在湿漉漉的甲板上——学徒的兜帽滑落，露出一张和死去书童一样惊惧的脸。书，夺回来了。",
-      onFail: "铁拳扑了个空，那身影窜上火轮；但慌乱中黑皮书掉落江岸——书虽夺回，偷书人却消失在雾里。",
+      onSuccess:
+        "铁拳一个箭步撞翻了那道身影，黑皮书脱手砸在湿漉漉的甲板上——学徒的兜帽滑落，露出一张和死去书童一样惊惧的脸。书，夺回来了。",
+      onFail:
+        "铁拳扑了个空，那身影窜上火轮；但慌乱中黑皮书掉落江岸——书虽夺回，偷书人却消失在雾里。",
     },
   ];
 
@@ -280,7 +346,9 @@ async function main(): Promise<void> {
   try {
     const ch = await guild.channels.fetch(channelId);
     if (ch && "messages" in ch) {
-      const msgs = await (ch as { messages: { fetch: (o: { limit: number }) => Promise<Map<string, unknown>> } }).messages.fetch({ limit: 100 });
+      const msgs = await (
+        ch as { messages: { fetch: (o: { limit: number }) => Promise<Map<string, unknown>> } }
+      ).messages.fetch({ limit: 100 });
       step(`📨 频道实际消息条数：${msgs.size}`);
     }
   } catch (e) {

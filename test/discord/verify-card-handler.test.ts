@@ -1,10 +1,17 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
 import { actorId, campaignId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
 import type { CharacterSheet } from "../../src/ports/card-store.js";
-import { CardVerifySession, CardVerifySessionTable } from "../../src/runtime/card-verify-session.js";
-import type { CampaignLegality, CardVerifierLlm, VerifiableCard } from "../../src/runtime/card-verifier.js";
+import {
+  CardVerifySession,
+  CardVerifySessionTable,
+} from "../../src/runtime/card-verify-session.js";
+import type {
+  CampaignLegality,
+  CardVerifierLlm,
+  VerifiableCard,
+} from "../../src/runtime/card-verifier.js";
 import { createVerifyCardHandler } from "../../src/adapters/discord/verify-card-handler.js";
 
 /**
@@ -44,7 +51,8 @@ function makeHarness(): Harness {
   let pass = false;
 
   const llm: CardVerifierLlm = {
-    adjudicate: async () => (pass ? { passed: true, feedback: "通过！绑定中" } : { passed: false, feedback: "请修改" }),
+    adjudicate: async () =>
+      pass ? { passed: true, feedback: "通过！绑定中" } : { passed: false, feedback: "请修改" },
   };
   const card = (): VerifiableCard => ({
     soul: createSoul(actorId("actor-user-alice"), { name: "侦探", temperament: "冷静" }),
@@ -59,12 +67,32 @@ function makeHarness(): Harness {
     readCard: () => card(),
     readLegality: () => legality(),
     soulStore: { load: () => undefined, save: (s) => binds.souls.push(s.id) },
-    cardWriter: { write: () => { binds.sheets += 1; } },
-    rosterStore: { get: () => undefined, set: () => {}, markApproved: () => { binds.approved += 1; } },
-    postFeedback: async (threadId, text) => { posts.push({ threadId, text }); },
+    cardWriter: {
+      write: () => {
+        binds.sheets += 1;
+      },
+    },
+    rosterStore: {
+      get: () => undefined,
+      set: () => {},
+      markApproved: () => {
+        binds.approved += 1;
+      },
+    },
+    postFeedback: async (threadId, text) => {
+      posts.push({ threadId, text });
+    },
   });
 
-  return { table, posts, binds, handler, setVerdict: (p) => { pass = p; } };
+  return {
+    table,
+    posts,
+    binds,
+    handler,
+    setVerdict: (p) => {
+      pass = p;
+    },
+  };
 }
 
 describe("verify-card handler", () => {

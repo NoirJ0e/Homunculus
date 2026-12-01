@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import type { ChannelRouting } from "../../src/adapters/discord/channel-routing.js";
 import type { GatewayMessage } from "../../src/adapters/discord/message-events.js";
 import {
@@ -71,9 +71,7 @@ interface HarnessOptions {
 }
 
 function makeHarness(
-  resolveRouting: (
-    channelId: string,
-  ) => ChannelRouting | null | Promise<ChannelRouting | null>,
+  resolveRouting: (channelId: string) => ChannelRouting | null | Promise<ChannelRouting | null>,
   options: HarnessOptions = {},
 ): Harness {
   const source = new FakeEventSource();

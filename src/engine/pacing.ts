@@ -17,9 +17,7 @@ export type TurnOutcome = "acted" | "passed" | "silent";
  * The barrier releases iff every awaited actor has acted or explicitly passed.
  * A single silent human holds it — no timeout, no AI fallback (ADR-0003).
  */
-export function classifyBeat(
-  outcomes: ReadonlyMap<ActorId, TurnOutcome>,
-): "released" | "held" {
+export function classifyBeat(outcomes: ReadonlyMap<ActorId, TurnOutcome>): "released" | "held" {
   for (const outcome of outcomes.values()) {
     if (outcome === "silent") return "held";
   }

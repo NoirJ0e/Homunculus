@@ -15,7 +15,7 @@
  *        CLAUDE_CODE_OAUTH_TOKEN=...   # 或 ANTHROPIC_API_KEY=...
  *        DISCORD_BOT_TOKEN=...
  *        DISCORD_GUILD_ID=...          # 测试服务器的 guild id
- *   3. node --env-file=.env --import tsx scripts/spike-concierge-provision.ts
+ *   3. node --env-file=.env --import vite-plus/register scripts/spike-concierge-provision.ts
  *
  * Decision gate（结论记进 issue #23）：
  *   ✅ 建频道+webhook+写读 topic 全通 → 按 plan 继续 #28。
@@ -139,7 +139,9 @@ let routingOk = created.channels.length > 0;
 for (const channelId of created.channels) {
   const channel = await reader.channels.fetch(channelId);
   const liveTopic =
-    channel !== null && "topic" in channel ? ((channel as { topic: string | null }).topic ?? null) : null;
+    channel !== null && "topic" in channel
+      ? ((channel as { topic: string | null }).topic ?? null)
+      : null;
   const routing = parseTopic(liveTopic);
   console.log(
     `[readback] channel ${channelId}: live topic = ${JSON.stringify(liveTopic)} -> parsed = ${JSON.stringify(routing)}`,

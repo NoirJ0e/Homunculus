@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, campaignId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
 import type { CharacterSheet } from "../../src/ports/card-store.js";
@@ -6,7 +6,11 @@ import {
   CardVerifySession,
   CardVerifySessionTable,
 } from "../../src/runtime/card-verify-session.js";
-import type { CampaignLegality, CardVerifierLlm, VerifiableCard } from "../../src/runtime/card-verifier.js";
+import type {
+  CampaignLegality,
+  CardVerifierLlm,
+  VerifiableCard,
+} from "../../src/runtime/card-verifier.js";
 
 /**
  * #35 — the STATEFUL per-thread verify session (verify → feedback → revise →

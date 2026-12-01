@@ -1,11 +1,15 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, campaignId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
 import type { CharacterSheet } from "../../src/ports/card-store.js";
 import type { CampaignBible } from "../../src/domain/campaign.js";
 import type { SanctionedException } from "../../src/domain/card-lifecycle.js";
 import type { ExceptionStore } from "../../src/ports/exception-store.js";
-import { buildLegality, type CardVerifierLlm, type VerifiableCard } from "../../src/runtime/card-verifier.js";
+import {
+  buildLegality,
+  type CardVerifierLlm,
+  type VerifiableCard,
+} from "../../src/runtime/card-verifier.js";
 import { CardVerifySession } from "../../src/runtime/card-verify-session.js";
 
 /**
@@ -88,8 +92,18 @@ describe("verify ↔ approve loop (provenance-agnostic, prose-proof, blindbox)",
       // Legality is rebuilt each round from the LIVE exception store.
       readLegality: () => buildLegality(bible, exceptions.list(camp)),
       soulStore: { load: () => undefined, save: (s) => soulsSaved.push(s.id) },
-      cardWriter: { write: () => { sheetsWritten += 1; } },
-      rosterStore: { get: () => undefined, set: () => {}, markApproved: () => { approved += 1; } },
+      cardWriter: {
+        write: () => {
+          sheetsWritten += 1;
+        },
+      },
+      rosterStore: {
+        get: () => undefined,
+        set: () => {},
+        markApproved: () => {
+          approved += 1;
+        },
+      },
     });
 
     // Round 1: no exception yet → rejected despite the prose claim.

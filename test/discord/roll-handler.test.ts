@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import type { CommandEvent } from "../../src/adapters/discord/command-router.js";
 import type { BcdiceEvaluator, BcdiceEval } from "../../src/adapters/dice/bcdice-dice.js";
 import { createRollHandler } from "../../src/adapters/discord/roll-handler.js";

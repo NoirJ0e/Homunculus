@@ -8,8 +8,8 @@
  * a plain serializable object and can be restored into a fresh Referee to
  * continue from the same beat.
  */
-import { describe, expect, test } from "vitest";
-import { actorId, sceneId, campaignId } from "../src/domain/ids.js";
+import { describe, expect, test } from "vite-plus/test";
+import { actorId, sceneId } from "../src/domain/ids.js";
 import { Referee } from "../src/engine/referee.js";
 import { FakeSubstrate } from "../src/adapters/memory/fake-substrate.js";
 import type { HumanInboxPort } from "../src/ports/human-inbox.js";
@@ -33,9 +33,7 @@ const silentInbox: HumanInboxPort = {
 function scriptedInbox(
   responses: Record<string, Array<{ kind: "prose"; prose: string } | { kind: "pass" } | undefined>>,
 ): HumanInboxPort {
-  const queues = new Map(
-    Object.entries(responses).map(([id, turns]) => [id, [...turns]]),
-  );
+  const queues = new Map(Object.entries(responses).map(([id, turns]) => [id, [...turns]]));
   return {
     poll: async (actor) => {
       const queue = queues.get(actor);
@@ -160,9 +158,7 @@ describe("#41 pause/resume — pure engine snapshot seam", () => {
     referee.advanceClock("clock:doom"); // position 0 → 1
 
     const snap = referee.snapshot();
-    expect(snap.clocks).toContainEqual(
-      expect.objectContaining({ id: "clock:doom", position: 1 }),
-    );
+    expect(snap.clocks).toContainEqual(expect.objectContaining({ id: "clock:doom", position: 1 }));
   });
 
   test("pause barrier state is captured in the snapshot after a held await", async () => {
@@ -245,7 +241,10 @@ describe("#41 pause/resume — pure engine snapshot seam", () => {
 
     const snap = referee.snapshot();
     const substrate2 = new FakeSubstrate();
-    const referee2 = Referee.restore({ aidmId: aidm, substrate: substrate2, campaign: bible }, snap);
+    const referee2 = Referee.restore(
+      { aidmId: aidm, substrate: substrate2, campaign: bible },
+      snap,
+    );
 
     expect(referee2.cursorState()).toEqual(referee.cursorState());
   });
@@ -258,7 +257,10 @@ describe("#41 pause/resume — pure engine snapshot seam", () => {
 
     const snap = referee.snapshot();
     const substrate2 = new FakeSubstrate();
-    const referee2 = Referee.restore({ aidmId: aidm, substrate: substrate2, campaign: bible }, snap);
+    const referee2 = Referee.restore(
+      { aidmId: aidm, substrate: substrate2, campaign: bible },
+      snap,
+    );
 
     expect(referee2.clockDmView("clock:doom")).toEqual(referee.clockDmView("clock:doom"));
   });
@@ -285,7 +287,10 @@ describe("#41 pause/resume — pure engine snapshot seam", () => {
 
     // Restore from a JSON-round-tripped snapshot — should be equivalent.
     const substrate2 = new FakeSubstrate();
-    const referee2 = Referee.restore({ aidmId: aidm, substrate: substrate2, campaign: bible }, parsed);
+    const referee2 = Referee.restore(
+      { aidmId: aidm, substrate: substrate2, campaign: bible },
+      parsed,
+    );
 
     expect(referee2.fullLog()).toEqual(referee.fullLog());
     expect(referee2.membersOf(tavern)).toEqual(expect.arrayContaining([alice]));

@@ -21,7 +21,12 @@ export type TraceEvent =
   | { readonly kind: "turn-start"; readonly runId: string; readonly agent: string }
   /** The model's extended-thinking block — methodology, step choice, and the
    *  ONLY place a *decision not to call a tool* leaves a trace. */
-  | { readonly kind: "thinking"; readonly runId: string; readonly agent: string; readonly text: string }
+  | {
+      readonly kind: "thinking";
+      readonly runId: string;
+      readonly agent: string;
+      readonly text: string;
+    }
   /** Assistant prose (narration / reply). */
   | { readonly kind: "text"; readonly runId: string; readonly agent: string; readonly text: string }
   /** The agent invoked a tool — name + raw args. */
@@ -34,9 +39,19 @@ export type TraceEvent =
     }
   /** A tool returned — this is where e.g. `await_actors` exposes that the AIDM
    *  only got "released: N post(s)" and not the players' prose. */
-  | { readonly kind: "tool-result"; readonly runId: string; readonly agent: string; readonly result: string }
+  | {
+      readonly kind: "tool-result";
+      readonly runId: string;
+      readonly agent: string;
+      readonly result: string;
+    }
   | { readonly kind: "turn-end"; readonly runId: string; readonly agent: string }
-  | { readonly kind: "error"; readonly runId: string; readonly agent: string; readonly error: string };
+  | {
+      readonly kind: "error";
+      readonly runId: string;
+      readonly agent: string;
+      readonly error: string;
+    };
 
 /** Where trace events go. The file adapter appends JSONL (machine, for the eval
  *  harness) + a rendered markdown view (human, for eyeballing). */

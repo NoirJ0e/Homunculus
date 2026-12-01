@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { resolveAuth } from "../../src/runtime/auth.js";
 
 describe("#20 resolveAuth — subscription token first, fall back to API key (ADR-0010)", () => {
@@ -20,8 +20,6 @@ describe("#20 resolveAuth — subscription token first, fall back to API key (AD
   });
 
   test("ignores empty-string credentials (unset-by-blank)", () => {
-    expect(() =>
-      resolveAuth({ CLAUDE_CODE_OAUTH_TOKEN: "", ANTHROPIC_API_KEY: "" }),
-    ).toThrow();
+    expect(() => resolveAuth({ CLAUDE_CODE_OAUTH_TOKEN: "", ANTHROPIC_API_KEY: "" })).toThrow();
   });
 });

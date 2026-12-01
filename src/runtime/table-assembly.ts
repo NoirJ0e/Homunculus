@@ -98,10 +98,7 @@ export interface TableDeps {
   // ── NPC agents ───────────────────────────────────────────────────────────
   /** One NPC generation turn (DI seam). Defaults to the live Agent-SDK
    *  {@link npcGenerate}; tests/scripts may stub. */
-  readonly generate?: (
-    prompt: string,
-    onMessage?: (message: unknown) => void,
-  ) => Promise<string>;
+  readonly generate?: (prompt: string, onMessage?: (message: unknown) => void) => Promise<string>;
   /** #53 timeout/retry guard config. Absent → unguarded generate. */
   readonly npcTimeout?: TimeoutRetryOptions;
   /** Injected clock for the guard (tests). Defaults to the wall clock. */

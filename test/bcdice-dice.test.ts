@@ -7,7 +7,7 @@
  * without touching BCDice's Opal-internal RNG. A separate real-library contract
  * test (bcdice-dice.contract.test.ts) confirms the wiring against npm `bcdice`.
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import {
   BcdiceDice,
   type BcdiceEvaluator,
@@ -90,10 +90,7 @@ describe("BcdiceDice — CoC7", () => {
   });
 
   test("plain failure → 失败", async () => {
-    const dice = new BcdiceDice(
-      cardsOf(coc7({ 侦查: 60 })),
-      stubEval(evResult({ failure: true })),
-    );
+    const dice = new BcdiceDice(cardsOf(coc7({ 侦查: 60 })), stubEval(evResult({ failure: true })));
     const r = await dice.roll({ actorId: p1, skill: "侦查" });
     expect(r.success).toBe(false);
     expect(r.detail).toContain("失败");
@@ -101,18 +98,27 @@ describe("BcdiceDice — CoC7", () => {
 
   test("difficulty bands collapse the threshold (hard→⌊/2⌋, extreme→⌊/5⌋)", async () => {
     let cmd = "";
-    const hard = new BcdiceDice(cardsOf(coc7({ 侦查: 61 })), stubEval(evResult({}), (_s, c) => (cmd = c)));
+    const hard = new BcdiceDice(
+      cardsOf(coc7({ 侦查: 61 })),
+      stubEval(evResult({}), (_s, c) => (cmd = c)),
+    );
     await hard.roll({ actorId: p1, skill: "侦查", difficulty: "hard" });
     expect(cmd).toBe("CC<=30");
 
-    const extreme = new BcdiceDice(cardsOf(coc7({ 侦查: 61 })), stubEval(evResult({}), (_s, c) => (cmd = c)));
+    const extreme = new BcdiceDice(
+      cardsOf(coc7({ 侦查: 61 })),
+      stubEval(evResult({}), (_s, c) => (cmd = c)),
+    );
     await extreme.roll({ actorId: p1, skill: "侦查", difficulty: "extreme" });
     expect(cmd).toBe("CC<=12");
   });
 
   test("unknown skill defaults to threshold 0", async () => {
     let cmd = "";
-    const dice = new BcdiceDice(cardsOf(coc7({ 侦查: 60 })), stubEval(evResult({}), (_s, c) => (cmd = c)));
+    const dice = new BcdiceDice(
+      cardsOf(coc7({ 侦查: 60 })),
+      stubEval(evResult({}), (_s, c) => (cmd = c)),
+    );
     await dice.roll({ actorId: p1, skill: "潜行" });
     expect(cmd).toBe("CC<=0");
   });
@@ -142,7 +148,11 @@ describe("BcdiceDice — CoC7", () => {
 
   test("D&D5e system routes to D&D5e path (no longer throws — #42 shipped)", async () => {
     // Regression: D&D5e used to throw "not supported yet". Now it resolves.
-    const dnd: CharacterSheet = { system: "dnd5e", skills: {}, attributes: { 力量: 10, 敏捷: 10, 体质: 10, 智力: 10, 感知: 10, 魅力: 10 } };
+    const dnd: CharacterSheet = {
+      system: "dnd5e",
+      skills: {},
+      attributes: { 力量: 10, 敏捷: 10, 体质: 10, 智力: 10, 感知: 10, 魅力: 10 },
+    };
     const dice = new BcdiceDice(
       cardsOf(dnd),
       stubEval(dnd5eEv({ success: false, failure: true }, 8)),
@@ -211,7 +221,9 @@ describe("BcdiceDice — D&D5e ability check (AR)", () => {
   test("basic check: uses DungeonsAndDragons5 system, AR command, ability mod computed from attributes", async () => {
     // 感知 14 → mod +2; no proficiency; DC 15
     let seen: { s: string; c: string } | undefined;
-    const sheet = dnd5eSheet({ attributes: { 力量: 10, 敏捷: 10, 体质: 10, 智力: 10, 感知: 14, 魅力: 10 } });
+    const sheet = dnd5eSheet({
+      attributes: { 力量: 10, 敏捷: 10, 体质: 10, 智力: 10, 感知: 14, 魅力: 10 },
+    });
     const dice = new BcdiceDice(
       cardsOf(sheet),
       stubEval(dnd5eEv({ success: true }, 14), (s, c) => (seen = { s, c })),
@@ -229,7 +241,9 @@ describe("BcdiceDice — D&D5e ability check (AR)", () => {
 
   test("negative modifier: 力量 7 → mod -2, command AR-2>=10", async () => {
     let cmd = "";
-    const sheet = dnd5eSheet({ attributes: { 力量: 7, 敏捷: 10, 体质: 10, 智力: 10, 感知: 10, 魅力: 10 } });
+    const sheet = dnd5eSheet({
+      attributes: { 力量: 7, 敏捷: 10, 体质: 10, 智力: 10, 感知: 10, 魅力: 10 },
+    });
     const dice = new BcdiceDice(
       cardsOf(sheet),
       stubEval(dnd5eEv({ failure: true }, 9), (_s, c) => (cmd = c)),
@@ -310,7 +324,9 @@ describe("BcdiceDice — D&D5e ability check (AR)", () => {
 
   test("total = chosen d20 + mod (straight roll)", async () => {
     // 感知 16 → mod +3; d20 = 10 → total = 13
-    const sheet = dnd5eSheet({ attributes: { 力量: 10, 敏捷: 10, 体质: 10, 智力: 10, 感知: 16, 魅力: 10 } });
+    const sheet = dnd5eSheet({
+      attributes: { 力量: 10, 敏捷: 10, 体质: 10, 智力: 10, 感知: 16, 魅力: 10 },
+    });
     const dice = new BcdiceDice(cardsOf(sheet), stubEval(dnd5eEv({ success: true }, 10)));
     const r = await dice.roll({ actorId: p1, skill: "察觉" });
     expect(r.total).toBe(13);
@@ -320,14 +336,21 @@ describe("BcdiceDice — D&D5e ability check (AR)", () => {
 describe("BcdiceDice — D&D5e advantage / disadvantage", () => {
   test("advantage: chosen d20 = max of the two; A suffix in command", async () => {
     let cmd = "";
-    const sheet = dnd5eSheet({ attributes: { 力量: 10, 敏捷: 14, 体质: 10, 智力: 10, 感知: 10, 魅力: 10 } });
+    const sheet = dnd5eSheet({
+      attributes: { 力量: 10, 敏捷: 14, 体质: 10, 智力: 10, 感知: 10, 魅力: 10 },
+    });
     // 敏捷 14 → mod +2; 察觉 maps to 感知; 潜行 maps to 敏捷
     const dice = new BcdiceDice(
       cardsOf(sheet),
       stubEval(dnd5eEvAdvantage({ success: true }, 14, 7), (_s, c) => (cmd = c)),
     );
 
-    const r = await dice.roll({ actorId: p1, skill: "潜行", difficulty: "dc12", advantage: "advantage" });
+    const r = await dice.roll({
+      actorId: p1,
+      skill: "潜行",
+      difficulty: "dc12",
+      advantage: "advantage",
+    });
 
     expect(cmd).toContain("A"); // advantage suffix
     expect(cmd).toMatch(/AR[+\-]\d+>=\d+A$/);
@@ -336,13 +359,20 @@ describe("BcdiceDice — D&D5e advantage / disadvantage", () => {
 
   test("disadvantage: chosen d20 = min of the two; D suffix in command", async () => {
     let cmd = "";
-    const sheet = dnd5eSheet({ attributes: { 力量: 10, 敏捷: 10, 体质: 10, 智力: 10, 感知: 10, 魅力: 10 } });
+    const sheet = dnd5eSheet({
+      attributes: { 力量: 10, 敏捷: 10, 体质: 10, 智力: 10, 感知: 10, 魅力: 10 },
+    });
     const dice = new BcdiceDice(
       cardsOf(sheet),
       stubEval(dnd5eEvAdvantage({ failure: true }, 14, 7), (_s, c) => (cmd = c)),
     );
 
-    const r = await dice.roll({ actorId: p1, skill: "察觉", difficulty: "dc15", advantage: "disadvantage" });
+    const r = await dice.roll({
+      actorId: p1,
+      skill: "察觉",
+      difficulty: "dc15",
+      advantage: "disadvantage",
+    });
 
     expect(cmd).toContain("D");
     expect(cmd).toMatch(/AR[+\-]?\d*>=\d+D$/);
@@ -403,7 +433,13 @@ describe("BcdiceDice — D&D5e attack (AT)", () => {
       stubEval(dnd5eEvAdvantage({ success: true }, 18, 10), (_s, c) => (cmd = c)),
     );
 
-    await dice.roll({ actorId: p1, skill: "攻击", difficulty: "15", mode: "attack", advantage: "advantage" });
+    await dice.roll({
+      actorId: p1,
+      skill: "攻击",
+      difficulty: "15",
+      mode: "attack",
+      advantage: "advantage",
+    });
 
     expect(cmd).toMatch(/AT[+\-]?\d*>=\d+A$/);
   });

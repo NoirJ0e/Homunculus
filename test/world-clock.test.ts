@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import type { WorldClockSpec } from "../src/domain/campaign.js";
 import { initClock, tick, hasFired, dmView, playerSignal } from "../src/engine/world-clock.js";
 

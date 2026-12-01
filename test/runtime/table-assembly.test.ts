@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { assembleTable } from "../../src/runtime/table-assembly.js";
 import { DiscordSubstrate } from "../../src/adapters/discord/discord-substrate.js";
 import { MultiBotSubstrate } from "../../src/adapters/discord/multi-bot-substrate.js";
@@ -35,7 +35,10 @@ function stores(): { rosterStore: RosterStore; soulStore: SoulStore } {
       set() {},
       markApproved() {},
     },
-    soulStore: { load: (id) => (souls as Record<string, ReturnType<typeof createSoul>>)[id], save() {} },
+    soulStore: {
+      load: (id) => (souls as Record<string, ReturnType<typeof createSoul>>)[id],
+      save() {},
+    },
   };
 }
 

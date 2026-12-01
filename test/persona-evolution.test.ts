@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, sceneId } from "../src/domain/ids.js";
 import { createSoul } from "../src/domain/soul.js";
 import { remember } from "../src/engine/memory.js";
@@ -28,15 +28,25 @@ describe("#9 persona evolution — reflection with guardrails", () => {
   });
 
   test("core temperament has inertia: a single event can't flip it, several can", () => {
-    const onceProposal: PersonaChangeProposal = { kind: "temperament", to: "重情义", citedEvents: [0] };
+    const onceProposal: PersonaChangeProposal = {
+      kind: "temperament",
+      to: "重情义",
+      citedEvents: [0],
+    };
     expect(reflect(kaelWith(1), [onceProposal]).rejected[0]?.reason).toBe("insufficient-inertia");
 
-    const manyProposal: PersonaChangeProposal = { kind: "temperament", to: "重情义", citedEvents: [0, 1] };
+    const manyProposal: PersonaChangeProposal = {
+      kind: "temperament",
+      to: "重情义",
+      citedEvents: [0, 1],
+    };
     expect(reflect(kaelWith(2), [manyProposal]).accepted).toHaveLength(1);
   });
 
   test("a relationship update is accepted from a single cited event", () => {
-    const r = reflect(kaelWith(1), [{ kind: "relationship", subject: "soul:pc", to: "亏欠", citedEvents: [0] }]);
+    const r = reflect(kaelWith(1), [
+      { kind: "relationship", subject: "soul:pc", to: "亏欠", citedEvents: [0] },
+    ]);
     expect(r.accepted).toHaveLength(1);
   });
 

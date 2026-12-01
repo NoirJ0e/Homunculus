@@ -10,7 +10,7 @@
  */
 
 import type { ActorId } from "../domain/ids.js";
-import type { Soul, PersonaCore, PersonaSeed } from "../domain/soul.js";
+import type { Soul, PersonaSeed } from "../domain/soul.js";
 import { createSoul } from "../domain/soul.js";
 
 // ---------------------------------------------------------------------------
@@ -97,7 +97,14 @@ function deriveGoals(concept: string): readonly string[] {
   if (concept.includes("背叛") || concept.includes("过去")) {
     goals.push("直面过去的背叛，寻找和解或复仇");
   }
-  if (concept.includes("家族") || concept.includes("家人") || concept.includes("弟") || concept.includes("兄") || concept.includes("姐") || concept.includes("妹")) {
+  if (
+    concept.includes("家族") ||
+    concept.includes("家人") ||
+    concept.includes("弟") ||
+    concept.includes("兄") ||
+    concept.includes("姐") ||
+    concept.includes("妹")
+  ) {
     goals.push("保护家人，或找回失散的亲人");
   }
   if (concept.includes("秩序") || concept.includes("规则") || concept.includes("法律")) {

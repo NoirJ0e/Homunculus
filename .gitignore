@@ -81,3 +81,4 @@ dist/
 
 # spec-workflow MCP scaffolding (templates only, no content)
 .spec-workflow/
+.vitest/

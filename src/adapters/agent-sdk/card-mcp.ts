@@ -51,7 +51,10 @@ export function cardTools(
         if (!target) {
           return {
             content: [
-              { type: "text", text: "开卡 session 尚未绑定到本线程，草稿没处落——请玩家重新 `/create-character-card`。" },
+              {
+                type: "text",
+                text: "开卡 session 尚未绑定到本线程，草稿没处落——请玩家重新 `/create-character-card`。",
+              },
             ],
           };
         }

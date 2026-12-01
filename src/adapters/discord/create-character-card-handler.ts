@@ -1,6 +1,9 @@
 import type { ActorId, CampaignId } from "../../domain/ids.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
-import { CardCreationSession, type CardCreationSessionTable } from "../../runtime/card-creation-session.js";
+import {
+  CardCreationSession,
+  type CardCreationSessionTable,
+} from "../../runtime/card-creation-session.js";
 
 /**
  * create-character-card-handler.ts — the `/create-character-card` handler

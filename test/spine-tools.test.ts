@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { actorId, sceneId } from "../src/domain/ids.js";
 import type { CampaignBible } from "../src/domain/campaign.js";
 import { Referee } from "../src/engine/referee.js";
@@ -19,12 +19,28 @@ const bible: CampaignBible = {
   tone: "黑色侦探",
   levelBand: [1, 5],
   milestones: [
-    { id: "m1", goal: "进城遇袭", enterCue: "城门口的骚乱", scenes: [], triggers: [], branchPoints: [] },
-    { id: "m2", goal: "查到邪教线索", enterCue: "地窖的符号", scenes: [], triggers: [], branchPoints: [] },
+    {
+      id: "m1",
+      goal: "进城遇袭",
+      enterCue: "城门口的骚乱",
+      scenes: [],
+      triggers: [],
+      branchPoints: [],
+    },
+    {
+      id: "m2",
+      goal: "查到邪教线索",
+      enterCue: "地窖的符号",
+      scenes: [],
+      triggers: [],
+      branchPoints: [],
+    },
     { id: "m3", goal: "对峙市长", enterCue: "市政厅", scenes: [], triggers: [], branchPoints: [] },
   ],
   npcs: [],
-  worldClocks: [{ id: "cult", name: "邪教仪式", segments: ["平静", "集结", "献祭前夜", "仪式完成"] }],
+  worldClocks: [
+    { id: "cult", name: "邪教仪式", segments: ["平静", "集结", "献祭前夜", "仪式完成"] },
+  ],
   bespokeRules: {},
 };
 
@@ -105,7 +121,13 @@ describe("#19 spine / scene / world-clock DM tools", () => {
   test("all five tools are DM-only — they live in dmTools", () => {
     const referee = newReferee();
     const names = dmTools(referee).map((t) => t.name);
-    for (const n of ["advance_milestone", "discover_lead", "advance_clock", "add_member", "remove_member"]) {
+    for (const n of [
+      "advance_milestone",
+      "discover_lead",
+      "advance_clock",
+      "add_member",
+      "remove_member",
+    ]) {
       expect(names).toContain(n);
     }
   });

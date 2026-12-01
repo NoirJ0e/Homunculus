@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { buildCardAssistantPrompt } from "../src/adapters/agent-sdk/card-assistant-prompt.js";
 import { sceneId } from "../src/domain/ids.js";
 import type { CampaignBible } from "../src/domain/campaign.js";
@@ -12,7 +12,14 @@ const bible: CampaignBible = {
   tone: "轻快地下城探险",
   levelBand: [1, 3],
   milestones: [
-    { id: "m1", goal: "初入局", enterCue: "异常事件", scenes: [sceneId("s")], triggers: [], branchPoints: [] },
+    {
+      id: "m1",
+      goal: "初入局",
+      enterCue: "异常事件",
+      scenes: [sceneId("s")],
+      triggers: [],
+      branchPoints: [],
+    },
   ],
   npcs: [],
   worldClocks: [],
