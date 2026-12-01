@@ -48,3 +48,29 @@ test("lobby: lists campaigns; chatting with the concierge lands on the new campa
   await page.waitForTimeout(300);
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("card room: 开卡 → chat → live draft → 提交审卡 shows the verdict → 关闭 back to the table", async ({
+  page,
+}) => {
+  await page.goto("/c/demo/s/main");
+  await page.getByRole("button", { name: "开卡" }).click();
+  await expect(page).toHaveURL(/\/c\/demo\/s\/card-player$/);
+  const panel = page.getByRole("region", { name: "角色卡草稿" });
+  await expect(panel.getByRole("button", { name: "提交审卡" })).toBeDisabled();
+
+  await page.getByLabel("你的行动").fill("林默，一个落魄的记者");
+  await page.getByRole("button", { name: "发送" }).click();
+  await expect(panel).toContainText("林默，一");
+  await expect(panel).toContainText("记者");
+  await expect(panel).toContainText("侦查 60");
+
+  await panel.getByRole("button", { name: "提交审卡" }).click();
+  await expect(page.getByRole("list", { name: "消息" })).toContainText("✅ 审卡通过。");
+
+  // A refresh keeps the draft (replayed from the room's history).
+  await page.reload();
+  await expect(panel).toContainText("林默，一");
+
+  await panel.getByRole("button", { name: "关闭" }).click();
+  await expect(page).toHaveURL(/\/c\/demo\/s\/main$/);
+});

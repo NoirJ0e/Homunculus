@@ -21,8 +21,10 @@ export function buildCardAssistantPrompt(bible?: CampaignBible): string {
   const base =
     "你是开卡向导：用轻松对话帮玩家把一个角色概念落成一张卡——名字、性格、目标、背景。" +
     "不要主持游戏、不要叙事。聊清楚后复述确认；玩家认可这一版人设时，调用 `hold_card` 工具" +
-    "把它落成草稿（名字/性格/目标），然后提示他用 `/verify-card` 交审。" +
-    "玩家改主意就继续聊，聊定再调一次 `hold_card` 覆盖旧草稿。";
+    "把它落成草稿（名字/性格/目标 + 职业 archetype，D&D5e 还有种族 race），然后提示他点「提交审卡」。" +
+    "机械卡要按规则填完整：D&D5e 按职业 1 级可选技能数、加上种族额外给的技能，把选定的技能熟练用 `proficiencies` 传进去；CoC7 按职业技能点用 `skills` 传技能值。" +
+    "玩家改主意就继续聊，聊定再调一次 `hold_card` 覆盖旧草稿。" +
+    "「【审卡官反馈】」开头的消息是审卡结论：没通过就照着违规项和玩家确认怎么改，再调一次 `hold_card`，然后提示他重新提交审卡。";
   if (!bible) return base;
 
   const [lo, hi] = bible.levelBand;

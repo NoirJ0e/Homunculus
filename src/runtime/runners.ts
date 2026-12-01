@@ -75,7 +75,7 @@ export interface RunnerDeps {
    * teammates back from here — replacing ADR-0011's inlined `genesisFullAuto`
    * bypass (which dodged 审卡). Souls are saved here at bind time (`addAiSeat`).
    */
-  readonly soulStore: SoulStore;
+  readonly soulStoreFor: (campaign: CampaignId) => SoulStore;
   /**
    * The explicit party list (#30, ADR-0012). The AIDM runner reads it to find
    * which seats are approved AI teammates whose souls to load into the cast.
@@ -191,7 +191,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
       scene,
       campaign,
       rosterStore: deps.rosterStore,
-      soulStore: deps.soulStore,
+      soulStore: deps.soulStoreFor(campaign),
       makeSubstrate: (speakers) => deps.makeSubstrate(campaign, speakers),
       ...(deps.onAwaiting && {
         onAwaiting: (a: ActorId | undefined, check?: CheckCall) =>
@@ -304,10 +304,21 @@ export function makeCardCreationAssistant(deps: {
    *  (#46 live fix). Undefined → generic prompt. */
   readonly bibleFor?: (campaign: CampaignId) => CampaignBible | undefined;
   readonly onError?: (where: string, error: unknown) => void;
-}): (room: string, campaign?: CampaignId) => (text: string) => void {
+}): {
+  start: (room: string, campaign?: CampaignId) => (text: string) => void;
+  /** Stop a room's assistant (the card panel closed). No-op when none. */
+  close: (room: string) => void;
+} {
   const onError = deps.onError ?? (() => {});
-  return (room: string, campaign?: CampaignId) => {
+  const channels = new Map<string, StreamInputChannel>();
+  const close = (room: string) => {
+    channels.get(room)?.close();
+    channels.delete(room);
+  };
+  const start = (room: string, campaign?: CampaignId) => {
+    close(room); // re-opening a card room replaces its assistant
     const channel = new StreamInputChannel();
+    channels.set(room, channel);
     const bible = campaign !== undefined ? deps.bibleFor?.(campaign) : undefined;
     const stream = query({
       prompt: channel.iterable,
@@ -324,4 +335,5 @@ export function makeCardCreationAssistant(deps: {
     );
     return (text: string) => channel.push(text);
   };
+  return { start, close };
 }

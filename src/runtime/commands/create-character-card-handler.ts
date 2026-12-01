@@ -45,7 +45,7 @@ export interface CreateCharacterCardDeps {
 
 /** The onboarding message every open-card thread opens with (ADR-0012). */
 export const ONBOARDING_MESSAGE =
-  "在这聊你的角色——把概念、性格、背景说清楚，开卡向导会帮你落成一张卡。写好了用 `/verify-card` 交审。";
+  "在这聊你的角色——把概念、性格、背景说清楚，开卡向导会帮你落成一张卡。写好了点「提交审卡」。";
 
 export function createCreateCharacterCardHandler(deps: CreateCharacterCardDeps): CommandHandler {
   return async (event: CommandEvent): Promise<void> => {

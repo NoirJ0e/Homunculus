@@ -45,6 +45,8 @@ export class CardCreationSession {
   readonly actorId: ActorId;
   readonly campaignId: CampaignId;
   private readonly assistantDeliver: (text: string) => void;
+  /** Told the drafts after every change (the table wires it: the page's live draft). */
+  onChange: ((drafts: CardDrafts) => void) | undefined;
   private soulDraft: Soul | undefined;
   private sheetDraft: CharacterSheet | undefined;
 
@@ -63,11 +65,13 @@ export class CardCreationSession {
   /** Hold the narrative persona draft PENDING (bound at verify-pass, #35). */
   holdSoulDraft(soul: Soul): void {
     this.soulDraft = soul;
+    this.onChange?.(this.drafts);
   }
 
   /** Hold the mechanical-values draft PENDING (bound at verify-pass, #35). */
   holdSheetDraft(sheet: CharacterSheet): void {
     this.sheetDraft = sheet;
+    this.onChange?.(this.drafts);
   }
 
   /** The drafts held so far. `status` is always "pending" in this slice. */
@@ -87,8 +91,12 @@ export class CardCreationSession {
 export class CardCreationSessionTable {
   private readonly byThread = new Map<string, CardCreationSession>();
 
+  /** `onDrafts`: every bound session's draft changes, by room (pushed to the page). */
+  constructor(private readonly onDrafts?: (threadId: string, drafts: CardDrafts) => void) {}
+
   /** Register a session under its threadId. */
   bind(session: CardCreationSession): void {
+    session.onChange = (d) => this.onDrafts?.(session.threadId, d);
     this.byThread.set(session.threadId, session);
   }
 
@@ -97,7 +105,7 @@ export class CardCreationSessionTable {
     return this.byThread.get(threadId);
   }
 
-  /** Remove a session (teardown on thread-archive). */
+  /** Remove a session (the player closed the card panel). */
   delete(threadId: string): void {
     this.byThread.delete(threadId);
   }

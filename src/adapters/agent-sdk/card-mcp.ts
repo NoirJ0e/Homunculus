@@ -38,13 +38,28 @@ export function cardTools(
   return [
     tool(
       "hold_card",
-      "把聊定的人设落成 PENDING 草稿持在本开卡 session 上（人设 + 本团系统的机械基线卡），" +
-        "供 `/verify-card` 审。玩家确认一版人设后就调用；之后改主意再调一次即覆盖。" +
+      "把聊定的人设落成 PENDING 草稿持在本开卡 session 上（人设 + 按职业生成的本团系统机械卡），" +
+        "供审卡官审（玩家点「提交审卡」）。玩家确认一版人设后就调用；之后改主意再调一次即覆盖。" +
         "只落草稿，不入库——入库发生在审核通过时。",
       {
         name: z.string().describe("角色名"),
         temperament: z.string().describe("性格/气质，一两句"),
         goals: z.array(z.string()).optional().describe("角色目标（可选，逐条）"),
+        archetype: z
+          .string()
+          .optional()
+          .describe(
+            "职业：CoC7 填职业（如 记者/私家侦探/医生/教授/古董商），D&D5e 填职业（如 战士/法师/游侠/盗贼/牧师/骑士/德鲁伊/骗术师）",
+          ),
+        race: z.string().optional().describe("种族（仅 D&D5e，如 半精灵/矮人；CoC7 不填）"),
+        proficiencies: z
+          .array(z.string())
+          .optional()
+          .describe("仅 D&D5e：玩家选定的技能熟练（职业可选的 + 种族给的），与职业自带的合并"),
+        skills: z
+          .record(z.string(), z.number())
+          .optional()
+          .describe("仅 CoC7：技能值（如 { 侦查: 60 }），覆盖职业默认值"),
       },
       async (args) => {
         const target = resolveTarget();
@@ -66,12 +81,18 @@ export function cardTools(
             ...(args.goals !== undefined && { goals: args.goals }),
           },
           target.system,
+          {
+            ...(args.archetype !== undefined && { archetype: args.archetype }),
+            ...(args.race !== undefined && { race: args.race }),
+            ...(args.proficiencies !== undefined && { proficiencies: args.proficiencies }),
+            ...(args.skills !== undefined && { skills: args.skills }),
+          },
         );
         return {
           content: [
             {
               type: "text",
-              text: `草稿已落：${args.name}（附 ${target.system} 基线机械卡）。请提示玩家用 \`/verify-card\` 交审；再聊再调可覆盖。`,
+              text: `草稿已落：${args.name}（附 ${target.system} 基线机械卡）。请提示玩家点「提交审卡」；再聊再调可覆盖。`,
             },
           ],
         };

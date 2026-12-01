@@ -71,6 +71,7 @@ describe("approve handler (/批准)", () => {
       createCommandSet({
         createCharacterCard: async () => {},
         verifyCard: async () => {},
+        closeCard: async () => {},
         startGame: async () => {},
         approve,
         setRoster: async () => {},
@@ -97,6 +98,7 @@ describe("approve handler (/批准)", () => {
       createCommandSet({
         createCharacterCard: async () => {},
         verifyCard: async () => {},
+        closeCard: async () => {},
         startGame: async () => {},
         approve,
         setRoster: async () => {},

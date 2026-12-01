@@ -9,7 +9,8 @@
  * Real wiring (PushInbox → waiting events, WebSubstrate → SSE, server → inbox,
  * check/roll commands → roll turns); only the DM is fake: it opens, answers each
  * turn, and calls a 侦查 check after every action (a fixed "roll" of 42). The
- * lobby's fake concierge "opens" the demo campaign on the first thing you say.
+ * lobby's fake concierge "opens" the demo campaign on the first thing you say;
+ * 开卡 opens a card room whose fake assistant drafts a card from your first line.
  */
 import { fileURLToPath } from "node:url";
 import { actorId, campaignId, sceneId } from "../src/domain/ids.js";
@@ -25,6 +26,14 @@ const dm: Speaker = { actorId: actorId("aidm"), name: "地下城主", kind: "dm"
 
 const hub = new SceneHub();
 const substrate = new WebSubstrate(hub, camp, [dm, human]);
+const cardScene = sceneId("card-player");
+const cardRoom = roomOf(camp, cardScene);
+const cardHelper: Speaker = {
+  actorId: actorId("card-assistant"),
+  name: "开卡向导",
+  kind: "system",
+};
+const verifier: Speaker = { actorId: actorId("verifier"), name: "审卡官", kind: "system" };
 let pending: string | undefined; // the skill the fake DM called a check on
 const inbox = new PushInbox((a) =>
   hub.publish(roomOf(camp, scene), {
@@ -52,10 +61,41 @@ const server = await startWebServer(
         hub.publish(lobby, { kind: "goto", campaign: camp, scene });
         return;
       }
+      if (route.scene === cardScene) {
+        if (turn.kind !== "prose") return;
+        const name = turn.text.slice(0, 4);
+        hub.publish(cardRoom, {
+          kind: "draft",
+          drafts: {
+            status: "pending",
+            soul: {
+              id: human.actorId,
+              personaCore: { name, temperament: "沉默", goals: ["找到弟弟"] } as never,
+              episodic: [],
+            },
+            sheet: { system: "coc7", skills: { 侦查: 60 }, occupation: "记者" },
+          },
+        });
+        hub.publish(cardRoom, { kind: "post", speaker: cardHelper, prose: `草稿已落：${name}。` });
+        return;
+      }
       inbox.deliverTurn(turn.kind === "pass" ? turn : { kind: "prose", prose: turn.text });
     },
     listCampaigns: () => [{ id: camp, title: "雾中矿坑" }],
     onCommand: async (_route, cmd) => {
+      if (cmd.name === "create-character-card") {
+        hub.publish(roomOf(camp, scene), { kind: "goto", campaign: camp, scene: cardScene });
+        hub.publish(cardRoom, { kind: "post", speaker: cardHelper, prose: "在这聊你的角色。" });
+        return;
+      }
+      if (cmd.name === "verify-card") {
+        hub.publish(cardRoom, { kind: "post", speaker: verifier, prose: "✅ 审卡通过。" });
+        return;
+      }
+      if (cmd.name === "close-card") {
+        hub.publish(cardRoom, { kind: "goto", campaign: camp, scene });
+        return;
+      }
       if (cmd.name === "check") {
         if (pending === undefined) {
           system("你当前没有待掷的检定。");

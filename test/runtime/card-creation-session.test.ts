@@ -76,4 +76,17 @@ describe("CardCreationSessionTable — keyed by threadId", () => {
     table.delete("thread-1");
     expect(table.get("thread-1")).toBeUndefined();
   });
+
+  test("a bound session reports every draft change by room (the page's live draft panel)", () => {
+    const seen: Array<[string, unknown]> = [];
+    const table = new CardCreationSessionTable((room, d) => seen.push([room, d]));
+    const { session } = makeSession();
+    table.bind(session);
+    session.holdSoulDraft(sampleSoul);
+    session.holdSheetDraft(sampleSheet);
+    expect(seen).toEqual([
+      ["thread-1", { status: "pending", soul: sampleSoul }],
+      ["thread-1", { status: "pending", soul: sampleSoul, sheet: sampleSheet }],
+    ]);
+  });
 });

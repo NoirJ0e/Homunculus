@@ -12,6 +12,7 @@ function noopHandlers(): CommandSetHandlers {
   return {
     createCharacterCard: vi.fn(async () => {}),
     verifyCard: vi.fn(async () => {}),
+    closeCard: vi.fn(async () => {}),
     startGame: vi.fn(async () => {}),
     approve: vi.fn(async () => {}),
     setRoster: vi.fn(async () => {}),
@@ -29,6 +30,7 @@ describe("#31 createCommandSet — ADR-0012 initial command set + scopes", () =>
 
     expect(scopeByName.get("create-character-card")).toBe("player");
     expect(scopeByName.get("verify-card")).toBe("player");
+    expect(scopeByName.get("close-card")).toBe("any"); // #66 leaving your card panel
     expect(scopeByName.get("start-game")).toBe("owner");
     expect(scopeByName.get("approve")).toBe("owner");
     expect(scopeByName.get("set-roster")).toBe("any"); // bootstrap: first caller claims owner (handler self-guards)
@@ -36,7 +38,7 @@ describe("#31 createCommandSet — ADR-0012 initial command set + scopes", () =>
     expect(scopeByName.get("check")).toBe("player"); // #44 roll-trigger
     expect(scopeByName.get("roll")).toBe("player"); // #44 free roll
     expect(scopeByName.get("pause")).toBe("player"); // #55 any seated player may pause
-    expect(set).toHaveLength(9);
+    expect(set).toHaveLength(10);
   });
 
   test("wired through the router, an owner invoking set-roster reaches setRoster", async () => {

@@ -258,15 +258,39 @@ export function sheetForArchetype(system: DiceSystem, archetype: string): Charac
 /**
  * Hold a PENDING soul + sheet draft on the session from a settled persona
  * concept. The soul takes the session's actor id (so verify-bind, #35, can save
- * it under the right actor); the sheet is the structured baseline for the
- * campaign's rule SYSTEM (so a dnd5e card isn't born with a CoC7 sheet). Nothing
- * is persisted here — the drafts live on the session until verify-pass.
+ * it under the right actor); the sheet is the campaign SYSTEM's build for the
+ * chatted archetype (CoC7 occupation / D&D5e class — the system baseline when
+ * unknown or absent), and a D&D5e race replaces the table's placeholder (#66
+ * live: a 半精灵游侠 was drafted as 人类战士). A CoC7 sheet never takes a race.
+ * Nothing is persisted here — the drafts live on the session until verify-pass.
  */
 export function holdInitialDrafts(
   session: CardCreationSession,
   persona: PersonaSeed,
   system: DiceSystem,
+  build: {
+    readonly archetype?: string;
+    readonly race?: string;
+    /** D&D5e: chosen skill proficiencies, added to the class build's. */
+    readonly proficiencies?: readonly string[];
+    /** CoC7: skill values that override the occupation build's. */
+    readonly skills?: Readonly<Record<string, number>>;
+  } = {},
 ): void {
   session.holdSoulDraft(createSoul(session.actorId, persona));
-  session.holdSheetDraft(defaultSheetFor(system));
+  const sheet =
+    build.archetype !== undefined
+      ? sheetForArchetype(system, build.archetype)
+      : defaultSheetFor(system);
+  session.holdSheetDraft(
+    system === "dnd5e"
+      ? {
+          ...sheet,
+          ...(build.race !== undefined && { race: build.race }),
+          ...(build.proficiencies !== undefined && {
+            proficiencies: [...new Set([...(sheet.proficiencies ?? []), ...build.proficiencies])],
+          }),
+        }
+      : { ...sheet, skills: { ...sheet.skills, ...build.skills } },
+  );
 }

@@ -39,7 +39,7 @@ describe("card-mcp hold_card — 草稿真的落到 session（修断路）", () 
     expect(drafts.soul?.personaCore.goals).toEqual(["查清妹妹的死因"]);
     expect(drafts.sheet?.system).toBe("coc7");
     // The tool confirms so the assistant can prompt /verify-card.
-    expect(JSON.stringify(res.content)).toContain("verify-card");
+    expect(JSON.stringify(res.content)).toContain("提交审卡");
   });
 
   test("dnd5e 团落 dnd5e 基线 sheet（不是 CoC7 卡）", async () => {

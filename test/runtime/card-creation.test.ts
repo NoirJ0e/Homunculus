@@ -43,4 +43,42 @@ describe("holdInitialDrafts", () => {
     holdInitialDrafts(session, { name: "Borr", temperament: "鲁莽" }, "dnd5e");
     expect(session.drafts.sheet).toEqual(STANDARD_DND5E_SHEET);
   });
+
+  test("#66 the chatted archetype + race shape the sheet (a 半精灵游侠 is not drafted as 人类战士)", () => {
+    const session = makeSession();
+    holdInitialDrafts(session, { name: "艾琳", temperament: "沉默" }, "dnd5e", {
+      archetype: "游侠",
+      race: "半精灵",
+    });
+    expect(session.drafts.sheet).toMatchObject({ characterClass: "游侠", race: "半精灵" });
+    expect(session.drafts.sheet?.proficiencies).toContain("求生");
+  });
+
+  test("CoC7 takes the occupation's build and never a race", () => {
+    const session = makeSession();
+    holdInitialDrafts(session, { name: "林默", temperament: "落魄" }, "coc7", {
+      archetype: "记者",
+      race: "精灵",
+    });
+    expect(session.drafts.sheet?.occupation).toBe("记者");
+    expect(session.drafts.sheet?.race).toBeUndefined();
+  });
+
+  test("chosen D&D5e proficiencies join the class build's; CoC7 skill values override", () => {
+    const dnd = makeSession();
+    holdInitialDrafts(dnd, { name: "艾琳", temperament: "沉默" }, "dnd5e", {
+      archetype: "游侠",
+      proficiencies: ["潜行", "察觉", "洞察"],
+    });
+    const profs = dnd.drafts.sheet?.proficiencies ?? [];
+    expect(profs).toEqual(expect.arrayContaining(["求生", "察觉", "潜行", "洞察"]));
+    expect(profs.filter((p) => p === "察觉")).toHaveLength(1);
+
+    const coc = makeSession();
+    holdInitialDrafts(coc, { name: "林默", temperament: "落魄" }, "coc7", {
+      archetype: "记者",
+      skills: { 侦查: 75 },
+    });
+    expect(coc.drafts.sheet?.skills["侦查"]).toBe(75);
+  });
 });

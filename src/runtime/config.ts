@@ -13,8 +13,6 @@ export interface RuntimeConfig {
   readonly humanId: string;
   /** The local human's display name at the table. */
   readonly humanName: string;
-  /** Campaign the soul store is scoped to (v1 single-scope debt, see main.ts). */
-  readonly lobbyCampaign: string;
   /** Default archetype for v1 one-click teammate genesis. */
   readonly defaultArchetype: string;
   /** #53 一次 NPC 生成尝试的超时上限 (ms) — wraps AgentNpc.generate. */
@@ -40,7 +38,6 @@ export function buildRuntimeConfig(env: NodeJS.ProcessEnv): RuntimeConfig {
     port: intEnv(env, "WEB_PORT", 8787),
     humanId: env.HUMAN_ID || "player",
     humanName: env.HUMAN_NAME || "玩家",
-    lobbyCampaign: env.HOMUNCULUS_LOBBY_CAMPAIGN ?? "lobby",
     defaultArchetype: env.HOMUNCULUS_DEFAULT_ARCHETYPE ?? "战士",
     npcGenTimeoutMs: intEnv(env, "NPC_GEN_TIMEOUT_MS", 30_000),
     npcGenMaxAttempts: intEnv(env, "NPC_GEN_MAX_ATTEMPTS", 3),

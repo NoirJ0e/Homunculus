@@ -69,6 +69,7 @@ function makeRouter() {
   const set = createCommandSet({
     createCharacterCard: async () => {},
     verifyCard: async () => {},
+    closeCard: async () => {},
     approve: async () => {},
     setRoster: createSetRosterHandler({
       rosterStore,

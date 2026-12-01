@@ -71,7 +71,7 @@ describe("createCharacterCard handler", () => {
     expect(h.onboardingPosts).toHaveLength(1);
     expect(h.onboardingPosts[0]?.threadId).toBe(threadId);
     // Onboarding tells the player where to chat + how to advance (/verify-card).
-    expect(h.onboardingPosts[0]?.text).toContain("/verify-card");
+    expect(h.onboardingPosts[0]?.text).toContain("提交审卡");
   });
 
   test("the bound session streams thread text to the started assistant", async () => {

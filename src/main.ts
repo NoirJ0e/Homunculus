@@ -54,6 +54,7 @@ import { createSetRosterHandler } from "./runtime/commands/set-roster-handler.js
 import { createStartGameHandler } from "./runtime/commands/start-game-handler.js";
 import { createCreateCharacterCardHandler } from "./runtime/commands/create-character-card-handler.js";
 import { createVerifyCardHandler } from "./runtime/commands/verify-card-handler.js";
+import { createCloseCardHandler } from "./runtime/commands/close-card-handler.js";
 import { createApproveHandler } from "./runtime/commands/approve-handler.js";
 import { createAddAiSeatHandler } from "./runtime/commands/add-ai-seat-handler.js";
 import { createCheckHandler } from "./runtime/commands/check-handler.js";
@@ -107,7 +108,9 @@ const campaignStore = new FileCampaignStore(dataDir);
 const rosterStore = new FileRosterStore(dataDir);
 // v1 single-scope debt: souls live under one campaign scope (the lobby), as in
 // the Discord era — per-campaign soul scoping comes with the memory epic (#59).
-const soulStore = new FileSoulStore(dataDir, campaignId(cfg.lobbyCampaign));
+// Souls are per campaign (ADR-0012): one player's 艾琳 here must not overwrite
+// their character in another campaign (a single global store did, #66 live).
+const soulStoreFor = (campaign: CampaignId) => new FileSoulStore(dataDir, campaign);
 const cardWriter = new FileCardWriter(dataDir);
 const exceptionStore = new FileExceptionStore(dataDir);
 const metaStore = new FileCampaignMetaStore(dataDir);
@@ -145,7 +148,7 @@ const runners = makeRunners({
     metaStore.set(campaign, { ownerId: cfg.humanId, title: premise });
     hub.publish(lobbyRoom, { kind: "goto", campaign, scene: "main" });
   },
-  soulStore,
+  soulStoreFor,
   rosterStore,
   defaultArchetype: cfg.defaultArchetype,
   isSessionActive: () => active,
@@ -165,14 +168,16 @@ const runners = makeRunners({
 
 // #34 — open-card sessions are command-bound (card room → session); the
 // dispatcher checks this table first and short-circuits a bound room's text.
-const cardSessions = new CardCreationSessionTable();
+const cardSessions = new CardCreationSessionTable((room, drafts) =>
+  hub.publish(room, { kind: "draft", drafts }),
+);
 // #35 — the STATEFUL per-room 审卡反馈环 table.
 const verifySessions = new CardVerifySessionTable();
 // ONE provenance-agnostic verifier shared by the human and AI-seat loops.
 const verifierLlm = createCardVerifierLlm();
 const aiReviser = createAiReviser();
 
-const startCardAssistant = makeCardCreationAssistant({
+const cardAssistant = makeCardCreationAssistant({
   say,
   resolveDraftTarget: (room) => {
     const session = cardSessions.get(room);
@@ -222,10 +227,15 @@ const commandSet = createCommandSet({
   // #34 — open the player's card room, start the assistant, bind room→session.
   createCharacterCard: createCreateCharacterCardHandler({
     sessionTable: cardSessions,
-    createThread: (room) => Promise.resolve(roomOf(campaignOf(room), `card-${cfg.humanId}`)),
+    // The player's card room; the page that asked goes there.
+    createThread: (room) => {
+      const card = `card-${cfg.humanId}`;
+      hub.publish(room, { kind: "goto", campaign: campaignOf(room), scene: card });
+      return Promise.resolve(roomOf(campaignOf(room), card));
+    },
     resolveActor: (invokerId) => actorId(invokerId),
     resolveCampaign,
-    startAssistant: startCardAssistant,
+    startAssistant: cardAssistant.start,
     postOnboarding: sayAsync(CARD_ASSISTANT),
   }),
   // #35 — the stateful 审卡反馈环; BIND on pass.
@@ -242,10 +252,24 @@ const commandSet = createCommandSet({
         fallbackSheet: defaultSheetFor(systemFor(event)),
       }),
     readLegality,
-    soulStore,
+    soulStoreFor,
     cardWriter,
     rosterStore,
-    postFeedback: sayAsync(VERIFIER),
+    // Shown to the player AND handed to the room's card assistant, so a failed
+    // verdict can be fixed in the same chat (re-hold, re-submit).
+    postFeedback: (room, text) => {
+      say(room, VERIFIER, text);
+      cardSessions.get(room)?.deliver(`【审卡官反馈】${text}`);
+      return Promise.resolve();
+    },
+  }),
+  closeCard: createCloseCardHandler({
+    sessionTable: cardSessions,
+    closeAssistant: cardAssistant.close,
+    leave: (room) => {
+      hub.publish(room, { kind: "goto", campaign: campaignOf(room), scene: "main" });
+      return Promise.resolve();
+    },
   }),
   approve: createApproveHandler({ exceptionStore, resolveCampaign }),
   // #37 — the AI seat runs genesis → SAME verifier → capped auto-revise → bind.
@@ -261,7 +285,7 @@ const commandSet = createCommandSet({
     defaultArchetype: (event) => defaultArchetypeFor(systemFor(event)),
     verifierLlm: () => verifierLlm,
     reviser: aiReviser,
-    soulStore,
+    soulStoreFor,
     cardWriter,
     rosterStore,
     reply,
@@ -314,6 +338,8 @@ const server = await startWebServer(
         name: cmd.name,
         invokerId: cfg.humanId,
         channelId: replyRoom,
+        // A card room plays the Discord-era card THREAD (verify-card only runs there).
+        ...(route.scene.startsWith("card-") && { threadId: replyRoom }),
         options: cmd.options,
       };
       console.log(`[cmd] ${cmd.name} room=${replyRoom} opts=${JSON.stringify(cmd.options)}`);

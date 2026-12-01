@@ -42,7 +42,8 @@ export interface VerifyCardDeps {
   readonly readCard: (event: CommandEvent) => VerifiableCard;
   /** Read the campaign's authoritative legality NOW (bible knobs + exceptions). */
   readonly readLegality: (event: CommandEvent) => CampaignLegality;
-  readonly soulStore: SoulStore;
+  /** The campaign's soul store (souls are per campaign, ADR-0012). */
+  readonly soulStoreFor: (campaign: CampaignId) => SoulStore;
   readonly cardWriter: CardWriter;
   readonly rosterStore: RosterStore;
   /** Post the verdict feedback back into the thread. */
@@ -57,16 +58,17 @@ export function createVerifyCardHandler(deps: VerifyCardDeps): CommandHandler {
       return;
     }
 
+    const campaign = deps.resolveCampaign(event);
     let session = deps.sessionTable.get(threadId);
     if (session === undefined) {
       session = new CardVerifySession({
         threadId,
         actorId: deps.resolveActor(event.invokerId),
-        campaignId: deps.resolveCampaign(event),
+        campaignId: campaign,
         llm: deps.startVerifierLlm(threadId),
         readCard: () => deps.readCard(event),
         readLegality: () => deps.readLegality(event),
-        soulStore: deps.soulStore,
+        soulStore: deps.soulStoreFor(campaign),
         cardWriter: deps.cardWriter,
         rosterStore: deps.rosterStore,
       });

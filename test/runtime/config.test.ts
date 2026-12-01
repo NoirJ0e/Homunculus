@@ -9,7 +9,6 @@ describe("buildRuntimeConfig — process knobs with working defaults (ADR-0014)"
     expect(cfg.port).toBe(8787);
     expect(cfg.humanId).toBe("player");
     expect(cfg.humanName).toBe("玩家");
-    expect(cfg.lobbyCampaign).toBe("lobby");
     expect(cfg.defaultArchetype.length).toBeGreaterThan(0);
   });
 
@@ -24,13 +23,11 @@ describe("buildRuntimeConfig — process knobs with working defaults (ADR-0014)"
     expect(cfg.humanName).toBe("阿乔");
   });
 
-  test("lets the lobby campaign + default archetype be overridden by env", () => {
+  test("lets the default archetype be overridden by env", () => {
     const cfg = buildRuntimeConfig({
       ...fullEnv,
-      HOMUNCULUS_LOBBY_CAMPAIGN: "front-desk",
       HOMUNCULUS_DEFAULT_ARCHETYPE: "法师",
     });
-    expect(cfg.lobbyCampaign).toBe("front-desk");
     expect(cfg.defaultArchetype).toBe("法师");
   });
 

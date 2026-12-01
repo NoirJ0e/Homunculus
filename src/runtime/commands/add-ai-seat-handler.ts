@@ -48,7 +48,8 @@ export interface AddAiSeatDeps {
   readonly verifierLlm: (event: CommandEvent) => CardVerifierLlm;
   /** Automated reviser seam (LLM in prod, stub in tests). */
   readonly reviser: AiReviser;
-  readonly soulStore: SoulStore;
+  /** The campaign's soul store (souls are per campaign, ADR-0012). */
+  readonly soulStoreFor: (campaign: CampaignId) => SoulStore;
   readonly cardWriter: CardWriter;
   readonly rosterStore: RosterStore;
   /** Reply to the invoking owner (live: interaction reply; tests: recorder). */
@@ -71,7 +72,7 @@ export function createAddAiSeatHandler(deps: AddAiSeatDeps): CommandHandler {
       legality: deps.legality(event),
       verifierLlm: deps.verifierLlm(event),
       reviser: deps.reviser,
-      soulStore: deps.soulStore,
+      soulStore: deps.soulStoreFor(campaign),
       cardWriter: deps.cardWriter,
       rosterStore: deps.rosterStore,
       notifyOwner: deps.reply,

@@ -97,7 +97,7 @@ function makeHarness(verdicts: Array<{ passed: boolean; feedback: string }>): Ha
     defaultArchetype: () => "调查员",
     verifierLlm: () => llm,
     reviser,
-    soulStore,
+    soulStoreFor: () => soulStore,
     cardWriter,
     rosterStore,
     reply: async (t) => {

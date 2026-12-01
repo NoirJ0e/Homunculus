@@ -4,6 +4,7 @@
  */
 import type { ActorId } from "../../domain/ids.js";
 import type { Speaker } from "../../domain/post.js";
+import type { CardDrafts } from "../../runtime/card-creation-session.js";
 
 export type { Speaker } from "../../domain/post.js";
 
@@ -25,6 +26,8 @@ export type SceneEvent =
       readonly actors: readonly ActorId[];
       readonly check?: { readonly skill: string; readonly mode?: "check" | "attack" };
     }
+  /** The card room's current PENDING drafts (persona + sheet) — the panel shows the latest. */
+  | { readonly kind: "draft"; readonly drafts: CardDrafts }
   /** Navigate the page to a scene (the concierge just opened a campaign). Live
    *  only — never replayed, so refreshing the lobby does not jump again. */
   | { readonly kind: "goto"; readonly campaign: string; readonly scene: string };

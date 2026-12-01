@@ -20,6 +20,7 @@ import type { CommandHandler, CommandRegistration } from "./command-router.js";
 export interface CommandSetHandlers {
   readonly createCharacterCard: CommandHandler;
   readonly verifyCard: CommandHandler;
+  readonly closeCard: CommandHandler;
   readonly startGame: CommandHandler;
   readonly approve: CommandHandler;
   readonly setRoster: CommandHandler;
@@ -42,6 +43,8 @@ export function createCommandSet(handlers: CommandSetHandlers): CommandRegistrat
   return [
     { name: "create-character-card", scope: "player", handler: handlers.createCharacterCard },
     { name: "verify-card", scope: "player", handler: handlers.verifyCard },
+    // #66 — leaving your own card panel needs no seat.
+    { name: "close-card", scope: "any", handler: handlers.closeCard },
     { name: "start-game", scope: "owner", handler: handlers.startGame },
     { name: "approve", scope: "owner", handler: handlers.approve },
     // "any" (not "owner") so it can BOOTSTRAP ownership: owner-scoped commands

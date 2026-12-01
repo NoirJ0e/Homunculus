@@ -8,6 +8,7 @@ import type {
 
 type PostEvent = Extract<SceneEvent, { kind: "post" }>;
 type Waiting = Omit<Extract<SceneEvent, { kind: "waiting" }>, "kind">;
+type Drafts = Extract<SceneEvent, { kind: "draft" }>["drafts"];
 const scenePath = (campaign: string, scene: string) =>
   `/c/${encodeURIComponent(campaign)}/s/${encodeURIComponent(scene)}`;
 type Entry = PostEvent & { readonly id: number };
@@ -19,7 +20,10 @@ const SPEAKER_STYLE: Record<Speaker["kind"], string> = {
   system: "text-stone-400",
 };
 
-/** A room's page. `lobby` = the concierge chat: no table controls, plus the campaign list. */
+/**
+ * A room's page. `lobby` = the concierge chat (+ campaign list); a `card-…` scene
+ * is the player's card room (assistant chat + live draft + 审卡); else the table.
+ */
 export function Scene({
   campaign,
   scene,
@@ -29,9 +33,12 @@ export function Scene({
   scene: string;
   lobby?: boolean;
 }) {
+  const card = scene.startsWith("card-");
+  const chat = lobby || card; // a conversation, not the table: no table controls
   const base = `/api/c/${encodeURIComponent(campaign)}/s/${encodeURIComponent(scene)}`;
   const [posts, setPosts] = useState<Entry[]>([]);
   const [waiting, setWaiting] = useState<Waiting>({ actors: [] });
+  const [drafts, setDrafts] = useState<Drafts>();
   const [online, setOnline] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string>();
@@ -48,6 +55,7 @@ export function Scene({
       const ev = JSON.parse(m.data) as SceneEvent;
       if (ev.kind === "post") setPosts((p) => [...p, { ...ev, id: Number(m.lastEventId) }]);
       else if (ev.kind === "goto") location.assign(scenePath(ev.campaign, ev.scene));
+      else if (ev.kind === "draft") setDrafts(ev.drafts);
       else setWaiting(ev);
     };
     return () => es.close();
@@ -104,7 +112,17 @@ export function Scene({
           </h1>
         )}
         <div className="flex items-baseline gap-3">
-          {!lobby && <FreeRoll onRoll={(expr) => command("roll", { expr })} />}
+          {!chat && (
+            <>
+              <button
+                onClick={() => command("create-character-card")}
+                className="rounded border border-stone-700 px-2 py-1 text-sm hover:bg-stone-800"
+              >
+                开卡
+              </button>
+              <FreeRoll onRoll={(expr) => command("roll", { expr })} />
+            </>
+          )}
           <span className={`text-xs ${online ? "text-emerald-400" : "text-rose-400"}`}>
             {online ? "已连接" : "连接中…"}
           </span>
@@ -112,6 +130,13 @@ export function Scene({
       </header>
 
       {lobby && <CampaignList />}
+      {card && (
+        <DraftPanel
+          drafts={drafts}
+          onVerify={() => command("verify-card")}
+          onClose={() => command("close-card")}
+        />
+      )}
 
       <ol aria-label="消息" className="flex-1 space-y-3 overflow-y-auto py-4">
         {posts.map((p) => (
@@ -170,13 +195,19 @@ export function Scene({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={4000}
-          placeholder={lobby ? "想跑一个什么样的团？和门房聊聊…" : "描述你的行动…"}
+          placeholder={
+            lobby
+              ? "想跑一个什么样的团？和门房聊聊…"
+              : card
+                ? "聊聊你的角色：概念、性格、背景…"
+                : "描述你的行动…"
+          }
           className="flex-1 rounded bg-stone-900 px-3 py-2 outline-none focus:ring-1 focus:ring-amber-400"
         />
         <button className="rounded bg-amber-500 px-4 py-2 font-medium text-stone-950 hover:bg-amber-400">
-          {lobby ? "发送" : "行动"}
+          {chat ? "发送" : "行动"}
         </button>
-        {!lobby && (
+        {!chat && (
           <>
             <button
               type="button"
@@ -254,5 +285,69 @@ function CampaignList() {
         </ul>
       )}
     </nav>
+  );
+}
+
+/** The card room's live PENDING draft + the 审卡 / leave controls. */
+function DraftPanel({
+  drafts,
+  onVerify,
+  onClose,
+}: {
+  drafts: Drafts | undefined;
+  onVerify: () => void;
+  onClose: () => void;
+}) {
+  const persona = drafts?.soul?.personaCore;
+  const sheet = drafts?.sheet;
+  const stats = { ...sheet?.attributes, ...sheet?.skills };
+  const facts = [
+    sheet?.occupation,
+    sheet?.race,
+    sheet?.characterClass,
+    sheet?.level !== undefined ? `${sheet.level} 级` : undefined,
+  ].filter(Boolean);
+  return (
+    <section aria-label="角色卡草稿" className="border-b border-stone-800 py-3 text-sm">
+      {persona ? (
+        <div className="space-y-1">
+          <p>
+            <strong className="text-base text-sky-300">{persona.name}</strong>
+            <span className="ml-2 text-stone-400">{persona.temperament}</span>
+            {facts.length > 0 && <span className="ml-2 text-stone-500">{facts.join(" · ")}</span>}
+          </p>
+          {persona.goals.length > 0 && (
+            <p className="text-stone-400">目标：{persona.goals.join("；")}</p>
+          )}
+          {sheet?.proficiencies && sheet.proficiencies.length > 0 && (
+            <p className="text-stone-400">熟练：{sheet.proficiencies.join("、")}</p>
+          )}
+          {Object.keys(stats).length > 0 && (
+            <p className="text-stone-500">
+              {Object.entries(stats)
+                .map(([k, v]) => `${k} ${v}`)
+                .join(" · ")}
+            </p>
+          )}
+        </div>
+      ) : (
+        <p className="text-stone-500">还没有草稿——和开卡向导聊定人设后，它会出现在这里。</p>
+      )}
+      <div className="mt-2 flex gap-2">
+        <button
+          onClick={onVerify}
+          disabled={!persona}
+          className="rounded bg-sky-500 px-3 py-1 font-medium text-stone-950 hover:bg-sky-400 disabled:opacity-40"
+        >
+          提交审卡
+        </button>
+        <button
+          onClick={onClose}
+          className="rounded border border-stone-700 px-3 py-1 hover:bg-stone-800"
+        >
+          关闭
+        </button>
+      </div>
+    </section>
   );
 }

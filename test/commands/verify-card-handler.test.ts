@@ -66,7 +66,10 @@ function makeHarness(): Harness {
     startVerifierLlm: () => llm,
     readCard: () => card(),
     readLegality: () => legality(),
-    soulStore: { load: () => undefined, save: (s) => binds.souls.push(s.id) },
+    soulStoreFor: (campaign) => ({
+      load: () => undefined,
+      save: (s) => void binds.souls.push(`${campaign}:${s.id}`),
+    }),
     cardWriter: {
       write: () => {
         binds.sheets += 1;
@@ -115,6 +118,6 @@ describe("verify-card handler", () => {
     expect(h.table.get("thread-alice")).toBe(session); // not a fresh session
     expect(h.posts).toHaveLength(2);
     expect(h.posts[1]?.text).toContain("通过");
-    expect(h.binds).toEqual({ souls: ["actor-user-alice"], sheets: 1, approved: 1 });
+    expect(h.binds).toEqual({ souls: ["camp-1:actor-user-alice"], sheets: 1, approved: 1 });
   });
 });
