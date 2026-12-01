@@ -1,9 +1,10 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { sceneId as brandScene, campaignId, type ActorId, type CampaignId } from "../domain/ids.js";
 import type { Speaker } from "../domain/post.js";
+import type { CheckCall } from "../domain/agent.js";
 import type { SubstratePort } from "../ports/substrate.js";
 import type { TimeoutRetryOptions } from "../adapters/agent-sdk/timeout-npc.js";
-import { dmQueryStream } from "../adapters/agent-sdk/sdk-runner.js";
+import { ISOLATED, dmQueryStream } from "../adapters/agent-sdk/sdk-runner.js";
 import { buildConciergePrompt } from "../adapters/agent-sdk/concierge-prompt.js";
 import { createCardMcpServer, type CardDraftTarget } from "../adapters/agent-sdk/card-mcp.js";
 import { buildCardAssistantPrompt } from "../adapters/agent-sdk/card-assistant-prompt.js";
@@ -56,8 +57,8 @@ export interface RunnerDeps {
   readonly say: Say;
   /** A table's substrate for its campaign, given who can speak (ADR-0014). */
   readonly makeSubstrate: (campaign: CampaignId, speakers: readonly Speaker[]) => SubstratePort;
-  /** The table's "waiting on X / no longer" signal, per room. */
-  readonly onAwaiting?: (room: string, actor: ActorId | undefined) => void;
+  /** The table's "waiting on X / no longer" signal, per room, with X's pending check. */
+  readonly onAwaiting?: (room: string, actor: ActorId | undefined, check?: CheckCall) => void;
   /** The local human's seat (single-user v1): id + display name. */
   readonly humanSeat?: { readonly id?: ActorId; readonly username?: string };
   /**
@@ -191,7 +192,8 @@ export function makeRunners(deps: RunnerDeps): Runners {
       soulStore: deps.soulStore,
       makeSubstrate: (speakers) => deps.makeSubstrate(campaign, speakers),
       ...(deps.onAwaiting && {
-        onAwaiting: (a: ActorId | undefined) => deps.onAwaiting?.(ctx.room, a),
+        onAwaiting: (a: ActorId | undefined, check?: CheckCall) =>
+          deps.onAwaiting?.(ctx.room, a, check),
       }),
       ...(deps.humanSeat !== undefined && { humanSeat: deps.humanSeat }),
       ...(dice !== undefined && { dice }),
@@ -233,7 +235,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
     options: Parameters<typeof query>[0]["options"],
   ): QueryHandle => {
     const channel = new StreamInputChannel();
-    const stream = query({ prompt: channel.iterable, ...(options && { options }) });
+    const stream = query({ prompt: channel.iterable, options: { ...ISOLATED, ...options } });
     void postAssistantText(stream, (text) => deps.say(ctx.room, speaker, text)).catch((e) =>
       onError(`${speaker.name}:${ctx.room}`, e),
     );
@@ -308,6 +310,7 @@ export function makeCardCreationAssistant(deps: {
     const stream = query({
       prompt: channel.iterable,
       options: {
+        ...ISOLATED,
         systemPrompt: buildCardAssistantPrompt(bible),
         mcpServers: { card: createCardMcpServer(() => deps.resolveDraftTarget(room)) },
         allowedTools: ["mcp__card__hold_card"],

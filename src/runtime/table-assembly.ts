@@ -9,6 +9,7 @@ import type { TraceSink } from "../ports/trace-sink.js";
 import type { RosterStore } from "../ports/roster-store.js";
 import type { SoulStore } from "../ports/soul-store.js";
 import type { Speaker } from "../domain/post.js";
+import type { CheckCall } from "../domain/agent.js";
 import type { SubstratePort } from "../ports/substrate.js";
 import { AgentNpc } from "../adapters/agent-sdk/agent-npc.js";
 import { npcGenerate } from "../adapters/agent-sdk/sdk-runner.js";
@@ -72,8 +73,9 @@ export interface TableDeps {
   // ── substrate ────────────────────────────────────────────────────────────
   /** Where the table's posts surface, given who can speak (DM + cast). */
   readonly makeSubstrate: (speakers: readonly Speaker[]) => SubstratePort;
-  /** The human inbox's "now waiting on X / no longer" signal (ADR-0014). */
-  readonly onAwaiting?: (actor: ActorId | undefined) => void;
+  /** The human inbox's "now waiting on X / no longer" signal (ADR-0014), with
+   *  the check X has pending (if any) — the page shows it as a roll card. */
+  readonly onAwaiting?: (actor: ActorId | undefined, check?: CheckCall) => void;
 
   // ── mechanics + spine ────────────────────────────────────────────────────
   /** The campaign's mechanical judge (#44). Absent → rolls stay passes. */
@@ -185,7 +187,11 @@ export function assembleTable(deps: TableDeps): AssembledTable {
   const speakers: Speaker[] = [{ actorId: aidm, name: "地下城主", kind: "dm" }, ...cast.personas];
   const substrate = deps.makeSubstrate(speakers);
 
-  const inbox = new PushInbox(deps.onAwaiting);
+  const onAwaiting = deps.onAwaiting;
+  const inbox = new PushInbox(
+    onAwaiting &&
+      ((a) => onAwaiting(a, a === undefined ? undefined : hold.ref?.pendingCheckFor(a))),
+  );
 
   // #57 协商通道内核: a teammate's prose that names another present actor queues
   // a directed instruction for them. Built from the cast's REAL names — another

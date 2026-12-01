@@ -18,8 +18,13 @@ export type SceneEvent =
       readonly pass?: boolean;
       readonly mentions?: readonly ActorId[];
     }
-  /** Which actors the table is blocked on right now (empty = nobody). */
-  | { readonly kind: "waiting"; readonly actors: readonly ActorId[] };
+  /** Which actors the table is blocked on right now (empty = nobody), and the
+   *  check they must roll, if any (never its difficulty — players don't see DCs). */
+  | {
+      readonly kind: "waiting";
+      readonly actors: readonly ActorId[];
+      readonly check?: { readonly skill: string; readonly mode?: "check" | "attack" };
+    };
 
 export type Inbound =
   | { readonly kind: "prose"; readonly text: string }

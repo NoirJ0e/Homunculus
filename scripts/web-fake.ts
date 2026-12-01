@@ -6,8 +6,9 @@
  *   vp build && node --import vite-plus/register scripts/web-fake.ts
  *   open http://127.0.0.1:8787/c/demo/s/main
  *
- * Real wiring (PushInbox → waiting events, WebSubstrate → SSE, server → inbox);
- * only the DM is fake: it opens, then answers each turn.
+ * Real wiring (PushInbox → waiting events, WebSubstrate → SSE, server → inbox,
+ * check/roll commands → roll turns); only the DM is fake: it opens, answers each
+ * turn, and calls a 侦查 check after every action (a fixed "roll" of 42).
  */
 import { fileURLToPath } from "node:url";
 import { actorId, campaignId, sceneId } from "../src/domain/ids.js";
@@ -22,9 +23,20 @@ const dm: Speaker = { actorId: actorId("aidm"), name: "地下城主", kind: "dm"
 
 const hub = new SceneHub();
 const substrate = new WebSubstrate(hub, camp, [dm, human]);
+let pending: string | undefined; // the skill the fake DM called a check on
 const inbox = new PushInbox((a) =>
-  hub.publish(roomOf(camp, scene), { kind: "waiting", actors: a === undefined ? [] : [a] }),
+  hub.publish(roomOf(camp, scene), {
+    kind: "waiting",
+    actors: a === undefined ? [] : [a],
+    ...(a !== undefined && pending !== undefined && { check: { skill: pending } }),
+  }),
 );
+const system = (prose: string) =>
+  hub.publish(roomOf(camp, scene), {
+    kind: "post",
+    speaker: { actorId: actorId("system:骰子"), name: "骰子", kind: "system" },
+    prose,
+  });
 
 const server = await startWebServer(
   {
@@ -32,6 +44,19 @@ const server = await startWebServer(
     humanFor: () => human,
     onInbound: (_route, turn) =>
       inbox.deliverTurn(turn.kind === "pass" ? turn : { kind: "prose", prose: turn.text }),
+    onCommand: async (_route, cmd) => {
+      if (cmd.name === "check") {
+        if (pending === undefined) {
+          system("你当前没有待掷的检定。");
+          return;
+        }
+        const adv = cmd.options["advantage"];
+        inbox.deliverTurn({
+          kind: "roll",
+          ...((adv === "advantage" || adv === "disadvantage") && { advantage: adv }),
+        });
+      } else if (cmd.name === "roll") system(`${cmd.options["expr"] ?? "?"} → 7（假骰）`);
+    },
     staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),
   },
   Number(process.env.WEB_PORT ?? 8787),
@@ -43,6 +68,18 @@ const say = (prose: string) => substrate.emit({ sceneId: scene, actorId: dm.acto
 await say("（假 DM）雾从矿坑口漫出来，你们的火把只照得见三步远。你打算怎么做？");
 for (;;) {
   const turn = await inbox.poll(human.actorId, scene);
-  if (turn?.kind === "prose") await say(`（假 DM）你说「${turn.prose}」。黑暗里有什么动了一下。`);
-  else if (turn?.kind === "pass") await say("（假 DM）你选择了观望。雾更浓了。");
+  if (turn?.kind === "prose") {
+    await say(`（假 DM）你说「${turn.prose}」。黑暗里有什么动了一下——掷一次侦查。`);
+    pending = "侦查";
+  } else if (turn?.kind === "roll" && pending !== undefined) {
+    const how =
+      turn.advantage === "advantage" ? "，优势" : turn.advantage === "disadvantage" ? "，劣势" : "";
+    await substrate.emit({
+      sceneId: scene,
+      actorId: human.actorId,
+      prose: `${pending} 42/60 → 成功（假骰${how}）`,
+    });
+    pending = undefined;
+    await say("（假 DM）你看清了：是一只受惊的野猫。");
+  } else if (turn?.kind === "pass") await say("（假 DM）你选择了观望。雾更浓了。");
 }

@@ -127,8 +127,13 @@ const makeTraceSink =
 const runners = makeRunners({
   say,
   makeSubstrate: (campaign, speakers) => new WebSubstrate(hub, campaign, speakers),
-  onAwaiting: (room, a: ActorId | undefined) => {
-    hub.publish(room, { kind: "waiting", actors: a === undefined ? [] : [a] });
+  onAwaiting: (room, a: ActorId | undefined, check) => {
+    hub.publish(room, {
+      kind: "waiting",
+      actors: a === undefined ? [] : [a],
+      // Skill + mode only: the difficulty stays the DM's (players don't see DCs).
+      ...(check && { check: { skill: check.skill, ...(check.mode && { mode: check.mode }) } }),
+    });
   },
   humanSeat: { id: human.actorId, username: human.name },
   campaignStore,

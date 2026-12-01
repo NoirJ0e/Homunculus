@@ -110,6 +110,24 @@ describe("assembleTable — 牌桌装配 deep module", () => {
     expect(waits).toEqual([HUMAN, undefined]);
   });
 
+  test("等待信号附带该席位的待掷检定（页面据此出检定卡片）；没有待掷则不带", async () => {
+    const waits: Array<[string | undefined, unknown]> = [];
+    const table = base({ onAwaiting: (a, check) => void waits.push([a, check]) });
+    const first = table.inbox.poll(HUMAN, SCENE);
+    table.inbox.deliverTurn({ kind: "pass" });
+    await first;
+    await table.referee.callCheck(HUMAN, "感知", "13");
+    const second = table.inbox.poll(HUMAN, SCENE);
+    table.inbox.deliverTurn({ kind: "roll" });
+    await second;
+    expect(waits).toEqual([
+      [HUMAN, undefined],
+      [undefined, undefined],
+      [HUMAN, { actor: HUMAN, skill: "感知", difficulty: "13" }],
+      [undefined, undefined],
+    ]);
+  });
+
   test("#46 检定环身份：真人席 id 从 roster 派生（如 Discord user id），显式 seat.id 可覆盖", async () => {
     const uid = actorId("701803840193691649"); // set-roster 登记的真实形态
     const table = base({

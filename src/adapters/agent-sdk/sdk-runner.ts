@@ -1,4 +1,4 @@
-import { query } from "@anthropic-ai/claude-agent-sdk";
+import { query, type Options } from "@anthropic-ai/claude-agent-sdk";
 import type { Referee } from "../../engine/referee.js";
 import { createDmMcpServer } from "./engine-mcp.js";
 
@@ -8,6 +8,18 @@ import { createDmMcpServer } from "./engine-mcp.js";
  * / ANTHROPIC_API_KEY in env). The testable cores are the drivers/prompts that
  * consume these via DI seams. Validated by the Phase-0 spike + the Phase-5 run.
  */
+
+/**
+ * Every query() runs isolated from the host machine: no filesystem settings (the
+ * SDK otherwise loads ~/.claude — CLAUDE.md, hooks, memory, skills — which leaked
+ * into an NPC's lines in the #64 live run) and no built-in tools (bypassPermissions
+ * would let any agent run Bash; allowedTools does NOT restrict under bypass). Only
+ * the MCP servers a call passes are reachable.
+ */
+export const ISOLATED: Pick<Options, "settingSources" | "tools"> = {
+  settingSources: [],
+  tools: [],
+};
 
 /** Collect the assistant text from a finished one-shot query stream. `onMessage`
  *  (optional) taps each raw message for the trace before text extraction. */
@@ -42,7 +54,12 @@ export async function npcGenerate(
   return collectText(
     query({
       prompt,
-      options: { permissionMode: "bypassPermissions", maxTurns: 1, thinking: { type: "enabled" } },
+      options: {
+        ...ISOLATED,
+        permissionMode: "bypassPermissions",
+        maxTurns: 1,
+        thinking: { type: "enabled" },
+      },
     }),
     onMessage,
   );
@@ -63,6 +80,7 @@ export function dmQueryStream(referee: Referee, systemPrompt: string): AsyncIter
       "然后再 nominate 那个角色——由它自己掷骰（真人走 /check），你不要替它掷。" +
       "循着剧情脊柱推进：抵达一个里程碑就 advance_milestone，撒线索时 discover_lead；玩家拖延/原地打转时 advance_clock 让世界时钟走，并用越来越明显的软引力（线索→NPC→世界自走）隐形把大方向拽回。",
     options: {
+      ...ISOLATED,
       systemPrompt,
       mcpServers: { engine: createDmMcpServer(referee) },
       allowedTools: [

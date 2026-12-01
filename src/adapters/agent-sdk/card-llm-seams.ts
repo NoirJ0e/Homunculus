@@ -1,4 +1,5 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
+import { ISOLATED } from "./sdk-runner.js";
 import type {
   CampaignLegality,
   CardVerifierLlm,
@@ -50,7 +51,10 @@ async function collectText(stream: AsyncIterable<unknown>): Promise<string> {
 
 /** One self-contained query turn → its prose (no tools; bypasses permissions). */
 function oneShot(prompt: string): AsyncIterable<unknown> {
-  return query({ prompt, options: { permissionMode: "bypassPermissions", maxTurns: 1 } });
+  return query({
+    prompt,
+    options: { ...ISOLATED, permissionMode: "bypassPermissions", maxTurns: 1 },
+  });
 }
 
 /**
