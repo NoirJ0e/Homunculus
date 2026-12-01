@@ -23,7 +23,7 @@ import type { CommandEvent, CommandHandler } from "./command-router.js";
 export interface CheckHandlerDeps {
   /** The channel's live AIDM session (check-capability handle), or undefined. */
   readonly sessionFor: (channelId: string) => CheckSessionHandle | undefined;
-  /** Map a Discord invoker id to the actor id the engine keys checks by. */
+  /** Map the invoker id to the actor id the engine keys checks by. */
   readonly resolveActor: (invokerId: string) => ActorId;
   /** Reply to the invoker (live: ephemeral interaction reply; tests: stub). */
   readonly reply: (text: string) => Promise<void>;

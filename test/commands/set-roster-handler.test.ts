@@ -58,7 +58,7 @@ function makeHandler() {
     rosterStore: roster,
     metaStore: meta,
     resolveCampaign: () => campaignId("mine-01"),
-    resolveActor: (discordUserId) => actorId(`actor-${discordUserId}`),
+    resolveActor: (playerId) => actorId(`actor-${playerId}`),
     reply: async (text) => {
       replies.push(text);
     },
@@ -75,7 +75,6 @@ describe("setRoster handler", () => {
     expect(entries).toBeDefined();
     // The invoker (owner) is auto-added first, then the @'d players (deduped).
     expect(entries).toHaveLength(3);
-    expect(entries?.map((e) => e.discordUserId)).toEqual(["owner-1", "user-alice", "user-bob"]);
     expect(entries?.map((e) => e.actorId)).toEqual([
       actorId("actor-owner-1"),
       actorId("actor-user-alice"),
@@ -90,7 +89,7 @@ describe("setRoster handler", () => {
     await h.handler(event({ invokerId: "solo", options: {} }));
 
     const entries = h.roster.get(campaignId("mine-01"));
-    expect(entries?.map((e) => e.discordUserId)).toEqual(["solo"]);
+    expect(entries?.map((e) => e.actorId)).toEqual([actorId("actor-solo")]);
   });
 
   test("persists the invoking owner so isOwner has a stored owner to check", async () => {
@@ -141,7 +140,7 @@ describe("setRoster handler", () => {
     h.roster.set(camp, [
       {
         actorId: actorId("actor-owner-1"),
-        discordUserId: "owner-1",
+
         kind: "human",
         approved: true,
       },
@@ -152,13 +151,13 @@ describe("setRoster handler", () => {
     expect(h.roster.get(camp)).toEqual([
       {
         actorId: actorId("actor-owner-1"),
-        discordUserId: "owner-1",
+
         kind: "human",
         approved: true,
       },
       {
         actorId: actorId("actor-user-alice"),
-        discordUserId: "user-alice",
+
         kind: "human",
         approved: false,
       },

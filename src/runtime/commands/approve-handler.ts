@@ -6,7 +6,7 @@ import type { ExceptionStore } from "../../ports/exception-store.js";
 /**
  * approve-handler.ts — the owner-only `/批准` (approve) handler (ADR-0012
  * Phase 6, #35), wired into #31's router as the owner-scoped `approve`
- * registration. The router's scope gate (Discord-verified invoker id; players
+ * registration. The router's scope gate (server-supplied invoker id; players
  * cannot forge it) is what makes this owner-only — the handler itself just
  * records the exception, trusting the gate ran first.
  *
@@ -16,8 +16,7 @@ import type { ExceptionStore } from "../../ports/exception-store.js";
  * here. The verifier never trusts "我跟 DM 商量过" prose — authority only flows
  * through this owner-only command.
  *
- * Command options (from #31's `CommandEvent.options`; ASCII names — Discord
- * rejects non-ASCII option names):
+ * Command options (`CommandEvent.options`):
  *   - `item` : the item being sanctioned (required).
  *   - `note` : optional owner note recorded with the approval.
  */

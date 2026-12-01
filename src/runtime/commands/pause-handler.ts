@@ -9,7 +9,7 @@ import type { CommandEvent, CommandHandler } from "./command-router.js";
  *
  * Player scope is enforced by the router (only a rostered player reaches here).
  * Headless: the pause seam + reply are injected, so the handler is unit-tested
- * without the registry or Discord.
+ * without the registry or the page.
  */
 export interface PauseHandlerDeps {
   /** Mark this channel's session held (backed by PauseRegistry.pause). */

@@ -9,7 +9,7 @@ import { createCloseCardHandler } from "../../src/runtime/commands/close-card-ha
 
 /**
  * #66 — closing the card panel tears the open-card session down (the Web
- * replacement for "Discord thread archived"). Real table + real dispatcher: while
+ * replacement for the old "thread archived" signal). Real table + real dispatcher: while
  * open, the card room's text reaches ONLY that session; after close it doesn't.
  */
 describe("close-card — the card panel's explicit session teardown", () => {

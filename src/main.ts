@@ -147,8 +147,6 @@ const reportError = (tag: string, where: string, error: unknown): void => {
 // ── stores (file-backed: survive restart) ──────────────────────────────────
 const campaignStore = new FileCampaignStore(dataDir);
 const rosterStore = new FileRosterStore(dataDir);
-// v1 single-scope debt: souls live under one campaign scope (the lobby), as in
-// the Discord era — per-campaign soul scoping comes with the memory epic (#59).
 // Souls are per campaign (ADR-0012): one player's 艾琳 here must not overwrite
 // their character in another campaign (a single global store did, #66 live).
 const soulStoreFor = (campaign: CampaignId) => new FileSoulStore(dataDir, campaign);

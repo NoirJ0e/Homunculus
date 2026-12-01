@@ -2,7 +2,7 @@
  * #41 轻量 pause/resume — pure engine seam tests.
  *
  * Covers: "serialize → reload → state equivalent" via the pure
- * `referee.snapshot()` / `referee.restore(snapshot)` seam (no real Discord,
+ * `referee.snapshot()` / `referee.restore(snapshot)` seam (no real substrate,
  * no fs). The key invariant: after a barrier hold the engine's playable state
  * (scene membership, full log, pending checks, cursor, clocks) is captured in
  * a plain serializable object and can be restored into a fresh Referee to

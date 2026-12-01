@@ -22,7 +22,6 @@ const rosterWith = (entries: readonly RosterEntry[] | undefined): RosterStore =>
 
 const entry = (name: string, approved: boolean): RosterEntry => ({
   actorId: actorId(name),
-  discordUserId: `discord-${name}`,
   kind: "human",
   approved,
 });

@@ -13,7 +13,7 @@ import type { ExceptionStore } from "../../src/ports/exception-store.js";
  * via ExceptionStore.add(campaign, exception); the verifier later READS this as
  * the sole exception authority, so a previously-rejected item passes ONLY after
  * the owner approved it. Owner-only is enforced STRUCTURALLY by #31's router
- * scope gate (Discord verifies the invoker id; players cannot forge it).
+ * scope gate (the server stamps the invoker id; players cannot forge it).
  */
 
 function makeExceptionStore(): {

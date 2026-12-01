@@ -26,13 +26,13 @@ import {
  * posts the verdict feedback back into the thread. On a `passed` verdict the
  * session BINDS the card (soul saved, sheet written, roster marked approved).
  *
- * Every discord.js / LLM collaborator is an injected seam → fully unit-tested.
+ * Every room / LLM collaborator is an injected seam → fully unit-tested.
  */
 
 export interface VerifyCardDeps {
   /** Where `threadId → verify session` lives (per-player isolation + state). */
   readonly sessionTable: CardVerifySessionTable;
-  /** Map the invoking Discord user to the actor id being verified. */
+  /** Map the invoking player to the actor id being verified. */
   readonly resolveActor: (invokerId: string) => ActorId;
   /** Resolve the campaign the command targets (channel → campaign). */
   readonly resolveCampaign: (event: CommandEvent) => CampaignId;

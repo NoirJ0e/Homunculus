@@ -141,7 +141,7 @@ describe("#30 FileRosterStore (explicit party list + per-seat approval)", () => 
     const roster = [
       {
         actorId: actorId("actor:rin"),
-        discordUserId: "u1",
+
         kind: "human" as const,
         approved: false,
       },
@@ -155,7 +155,7 @@ describe("#30 FileRosterStore (explicit party list + per-seat approval)", () => 
     const camp = campaignId("camp:alpha");
     const rin = actorId("actor:rin");
     const store = new FileRosterStore(dataDir);
-    store.set(camp, [{ actorId: rin, discordUserId: "u1", kind: "human", approved: false }]);
+    store.set(camp, [{ actorId: rin, kind: "human", approved: false }]);
 
     store.markApproved(camp, rin);
 

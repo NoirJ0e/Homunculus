@@ -24,9 +24,8 @@ const rosterWith = (entries: readonly RosterEntry[]): RosterStore => ({
   markApproved: () => {},
 });
 
-const entry = (discordUserId: string): RosterEntry => ({
-  actorId: actorId(discordUserId),
-  discordUserId,
+const entry = (playerId: string): RosterEntry => ({
+  actorId: actorId(playerId),
   kind: "human",
   approved: false,
 });

@@ -31,7 +31,7 @@ export interface StartGameDeps {
 
 /** A roster entry's display label for the "still missing" report. */
 function label(entry: RosterEntry): string {
-  return entry.discordUserId ?? entry.actorId;
+  return entry.actorId;
 }
 
 export function createStartGameHandler(deps: StartGameDeps): CommandHandler {

@@ -19,7 +19,7 @@ import {
  *      thread's free text to this session (not topic routing);
  *   4. post the onboarding message ("chat here, then /verify-card").
  *
- * Every collaborator that touches discord.js / the LLM is an injected seam, so
+ * Every collaborator that touches the room / the LLM is an injected seam, so
  * the handler is fully unit-tested with recording stubs.
  */
 
@@ -28,7 +28,7 @@ export interface CreateCharacterCardDeps {
   readonly sessionTable: CardCreationSessionTable;
   /** Launch the player's private thread under the command's channel → threadId. */
   readonly createThread: (channelId: string, name: string) => Promise<string>;
-  /** Map the invoking Discord user to the actor id this card will bind to. */
+  /** Map the invoking player to the actor id this card will bind to. */
   readonly resolveActor: (invokerId: string) => ActorId;
   /** Resolve the campaign the command targets (channel → campaign). */
   readonly resolveCampaign: (event: CommandEvent) => CampaignId;

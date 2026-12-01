@@ -116,7 +116,7 @@ describe("#33 open-gate end-to-end (router + real authority)", () => {
   test("non-owner /start-game is denied and spawns nothing", async () => {
     const h = makeRouter();
     h.rosterStore.set(campaignId("mine-01"), [
-      { actorId: actorId("a"), discordUserId: "user-a", kind: "human", approved: true },
+      { actorId: actorId("a"), kind: "human", approved: true },
     ]);
 
     const result = await h.router.dispatch(event({ name: "start-game", invokerId: "imposter" }));

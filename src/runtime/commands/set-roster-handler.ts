@@ -24,24 +24,23 @@ export interface SetRosterDeps {
   readonly metaStore: CampaignMetaStore;
   /** Resolve the campaign the command targets (channel → campaign). */
   readonly resolveCampaign: (event: CommandEvent) => CampaignId;
-  /** Map an @'d Discord user snowflake to the actor id its seat will bind to. */
-  readonly resolveActor: (discordUserId: string) => ActorId;
+  /** Map a player id to the actor id its seat will bind to. */
+  readonly resolveActor: (playerId: string) => ActorId;
   /** Reply to the invoker (live: interaction reply; tests: recording stub). */
   readonly reply: (text: string) => Promise<void>;
 }
 
 /**
- * Collect player snowflakes from the `player1`..`player5` USER options (the
- * Discord-era @-member picker; the Web page passes ids the same way). An option's
- * value is already a bare snowflake; we still strip a `<@id>` wrapper defensively
- * and de-duplicate. Order is player1→player5; absent options are skipped.
+ * Collect player ids from the `player1`..`player5` options, de-duplicated, in
+ * order; absent options are skipped. (The single-player page sends none — the
+ * invoker seats themself.)
  */
 function parsePlayers(options: Record<string, string>): string[] {
   const ids: string[] = [];
   for (let i = 1; i <= 5; i++) {
     const raw = options[`player${i}`];
     if (raw === undefined) continue;
-    const id = raw.replace(/^<@!?/, "").replace(/>$/, "").trim();
+    const id = raw.trim();
     if (id.length > 0 && !ids.includes(id)) ids.push(id);
   }
   return ids;
@@ -70,10 +69,10 @@ export function createSetRosterHandler(deps: SetRosterDeps): CommandHandler {
     // Re-declaring the humans keeps what is already settled: a re-listed
     // player's 过审 status and every AI seat (#67 — it used to wipe both).
     const existing = deps.rosterStore.get(campaign) ?? [];
-    const humans: RosterEntry[] = ids.map((discordUserId) => {
-      const actorId = deps.resolveActor(discordUserId);
+    const humans: RosterEntry[] = ids.map((playerId) => {
+      const actorId = deps.resolveActor(playerId);
       const prior = existing.find((e) => e.actorId === actorId && e.kind === "human");
-      return { actorId, discordUserId, kind: "human", approved: prior?.approved ?? false };
+      return { actorId, kind: "human", approved: prior?.approved ?? false };
     });
     const entries = [...humans, ...existing.filter((e) => e.kind === "ai")];
 

@@ -17,11 +17,10 @@ export interface SanctionedException {
 /**
  * One seat on the explicit party list (ADR-0012). `kind` reuses the engine's
  * human/AI distinction; `approved` is the per-seat verify state the open-gate
- * (`/开场`) guard checks. `discordUserId` binds a human seat to its player.
+ * (开场) guard checks. A human seat's `actorId` IS its player's id.
  */
 export interface RosterEntry {
   readonly actorId: ActorId;
-  readonly discordUserId?: string;
   readonly kind: ActorKind;
   readonly approved: boolean;
 }

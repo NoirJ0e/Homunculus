@@ -1,33 +1,30 @@
 /**
- * command-router.ts — the slash-command dispatch seam (ADR-0012 Phase 3, #31).
+ * command-router.ts — the control-action dispatch seam (ADR-0012, Web controls
+ * per ADR-0014).
  *
- * Slash commands are the HUMAN→bot control surface: a real user invokes e.g.
- * `/create-character-card`, Discord emits `interactionCreate`. Webhooks cannot
- * invoke them and the bot cannot invoke them — so AI agents never touch this
- * path (their output flows through the separate webhook-post channel). The bot
- * RESPONDS via the interaction reply.
+ * Control actions are the HUMAN→table control surface: the player clicks e.g.
+ * 开卡 / 开场 on the page, which POSTs `…/command`. AI agents never touch this
+ * path (their output flows through the substrate as posts).
  *
  * This module is the pure, headless-testable core: a {@link CommandEvent} type,
  * a name→handler {@link createCommandRouter router}, and a permission gate that
  * takes the campaign authority context via INJECTED predicates ({@link
- * CommandAuthority}). It does NOT depend on #30's concrete stores nor on
- * discord.js — those land in `command-interaction.ts` (live wiring) and the
- * #30/#33 store wiring. Tests hand-drive stub predicates and stub handlers.
+ * CommandAuthority}). Concrete stores are wired in main.ts. Tests hand-drive
+ * stub predicates and stub handlers.
  */
 
 /**
- * A command invocation, normalised away from discord.js. The live adapter maps
- * a discord.js ChatInputCommandInteraction into this shape (see
- * `command-interaction.ts`); tests construct it directly.
+ * A command invocation as the server hands it over (main.ts builds it from the
+ * route + body); tests construct it directly.
  */
 export interface CommandEvent {
   /** ASCII-safe command name, e.g. "create-character-card". */
   readonly name: string;
-  /** Discord user snowflake of the human who invoked the command. */
+  /** The invoking player's seat id (the local player in v1). */
   readonly invokerId: string;
-  /** Discord channel snowflake the command was invoked in. */
+  /** The room the command acts on ("<campaign>/<scene>"; the table's main room). */
   readonly channelId: string;
-  /** Discord thread snowflake, when invoked inside a thread. */
+  /** The card room, when invoked from one (verify-card only runs there). */
   readonly threadId?: string;
   /** Named string options supplied with the command. */
   readonly options: Record<string, string>;

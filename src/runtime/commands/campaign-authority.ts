@@ -12,7 +12,7 @@ import type { CommandAuthority, CommandEvent } from "./command-router.js";
  *     No stored owner ⇒ false (owner-scoped commands are denied until an owner
  *     is recorded by `/set-roster`).
  *   - `inRoster` — the invoker matches a roster entry's actorId (the seat id;
- *     for Discord-era rosters it equals the user id). No declared roster ⇒ false.
+ *     = the player id). No declared roster ⇒ false.
  *
  * The campaign is resolved per-event (room → campaign) via an injected
  * resolver, keeping this free of routing concerns. Pure + headless.

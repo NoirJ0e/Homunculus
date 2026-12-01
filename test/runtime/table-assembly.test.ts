@@ -128,12 +128,12 @@ describe("assembleTable — 牌桌装配 deep module", () => {
     ]);
   });
 
-  test("#46 检定环身份：真人席 id 从 roster 派生（如 Discord user id），显式 seat.id 可覆盖", async () => {
+  test("#46 检定环身份：真人席 id 从 roster 派生，显式 seat.id 可覆盖", async () => {
     const uid = actorId("701803840193691649"); // set-roster 登记的真实形态
     const table = base({
       rosterStore: {
         get: () => [
-          { actorId: uid, kind: "human", approved: true, discordUserId: "701803840193691649" },
+          { actorId: uid, kind: "human", approved: true },
           { actorId: ZHOU, kind: "ai", approved: true },
         ],
         set() {},
