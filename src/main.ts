@@ -132,6 +132,18 @@ let active = true;
 // restart gate consults it so a paused table winds down cleanly.
 const pauseRegistry = new PauseRegistry();
 
+/**
+ * A runner failed: log it AND tell the room, so the page shows a readable notice
+ * instead of silently stalling (#69). Runner `where` tags are "<who>:<room>".
+ */
+const reportError = (tag: string, where: string, error: unknown): void => {
+  console.error(`[${tag}] ${where}`, error);
+  const room = where.slice(where.indexOf(":") + 1);
+  if (!room.includes("/")) return;
+  const why = error instanceof Error ? error.message : String(error);
+  hub.publish(room, { kind: "error", message: `${where.split(":")[0]} 出错：${why}` });
+};
+
 // ── stores (file-backed: survive restart) ──────────────────────────────────
 const campaignStore = new FileCampaignStore(dataDir);
 const rosterStore = new FileRosterStore(dataDir);
@@ -185,7 +197,7 @@ const runners = makeRunners({
   defaultArchetype: cfg.defaultArchetype,
   isSessionActive: () => active,
   isPaused: (room) => pauseRegistry.isHeld(room),
-  onError: (where, error) => console.error(`[runner-error] ${where}`, error),
+  onError: (where, error) => reportError("runner-error", where, error),
   makeDice,
   makeCards,
   checkSessions,
@@ -217,7 +229,7 @@ const cardAssistant = makeCardCreationAssistant({
     return { session, system: campaignStore.get(session.campaignId)?.system ?? "coc7" };
   },
   bibleFor: (campaign) => campaignStore.get(campaign),
-  onError: (where, error) => console.error(`[card-assistant-error] ${where}`, error),
+  onError: (where, error) => reportError("card-assistant-error", where, error),
 });
 
 const dispatcher = new Dispatcher({
@@ -357,6 +369,12 @@ const server = await startWebServer(
         route.campaign === LOBBY.campaign
           ? roomOf(route.campaign, route.scene)
           : tableRoomOf(route);
+      // A paused table takes no more turns tonight: the DM's in-flight query is
+      // blocked on this very turn, so delivering it would quietly resume play.
+      if (pauseRegistry.isHeld(room)) {
+        say(roomOf(route.campaign, route.scene), SYSTEM, "⏸ 本场已暂停，这句没有交给牌桌。");
+        return;
+      }
       const routing: Routing =
         room === lobbyRoom
           ? { campaign: route.campaign, role: "concierge", scene: route.scene }
@@ -405,6 +423,7 @@ const server = await startWebServer(
         isOwner: meta?.ownerId === cfg.humanId,
         seated: (rosterStore.get(campaign) ?? []).some((e) => e.actorId === human.actorId),
         started: dispatcher.isActive(roomOf(campaign, "main")),
+        paused: pauseRegistry.isHeld(roomOf(campaign, "main")),
         scenes: scenesFor(campaign),
         roster: (rosterStore.get(campaign) ?? []).map((e) => ({
           actorId: e.actorId,

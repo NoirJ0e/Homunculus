@@ -101,4 +101,14 @@ test("card room: 开卡 → chat → live draft → 提交审卡 shows the verdi
   await expect(roster).toContainText("已过审");
   await page.getByRole("button", { name: "开场" }).click();
   await expect(page.getByText("已开场")).toBeVisible();
+
+  // A runner failure is shown, not swallowed.
+  await page.getByLabel("你的行动").fill("我把炸药扔进去");
+  await page.getByRole("button", { name: "行动" }).click();
+  await expect(page.getByRole("alert")).toContainText("假 DM 故意炸了");
+
+  // Pause for tonight.
+  await page.getByRole("button", { name: "暂停" }).click();
+  await expect(page.getByText("已暂停", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "暂停" })).toBeHidden();
 });

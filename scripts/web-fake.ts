@@ -40,6 +40,7 @@ const roster: Array<{ actorId: string; name: string; kind: "human" | "ai"; appro
   { actorId: "ai:老赵", name: "老赵", kind: "ai", approved: true },
 ];
 let started = false;
+let paused = false;
 let pending: string | undefined; // the skill the fake DM called a check on
 const inbox = new PushInbox((a) =>
   hub.publish(roomOf(camp, scene), {
@@ -96,6 +97,7 @@ const server = await startWebServer(
             isOwner: true,
             seated: true,
             started,
+            paused,
             scenes: ["main", "cellar"],
             roster,
             exceptions: [],
@@ -110,6 +112,11 @@ const server = await startWebServer(
       if (cmd.name === "verify-card") {
         hub.publish(cardRoom, { kind: "post", speaker: verifier, prose: "✅ 审卡通过。" });
         roster[0]!.approved = true;
+        return;
+      }
+      if (cmd.name === "pause") {
+        paused = true;
+        system("⏸ 本场已暂停——今晚到此为止，随时回来继续。");
         return;
       }
       if (cmd.name === "start-game") {
@@ -150,7 +157,10 @@ await substrate.emit({
 await say("（假 DM）雾从矿坑口漫出来，你们的火把只照得见三步远。你打算怎么做？");
 for (;;) {
   const turn = await inbox.poll(human.actorId, scene);
-  if (turn?.kind === "prose" && turn.prose.includes("老赵")) {
+  if (turn?.kind === "prose" && turn.prose.includes("炸")) {
+    // A runner failure, surfaced the way main.ts reports one.
+    hub.publish(roomOf(camp, scene), { kind: "error", message: "aidm 出错：假 DM 故意炸了" });
+  } else if (turn?.kind === "prose" && turn.prose.includes("老赵")) {
     // A mention: the named teammate answers first (the #57 mention semantics).
     await substrate.emit({ sceneId: scene, actorId: zhao.actorId, prose: "老赵：我在，看见了。" });
   } else if (turn?.kind === "prose") {

@@ -13,7 +13,8 @@ type Waiting = Omit<Extract<SceneEvent, { kind: "waiting" }>, "kind">;
 type Drafts = Extract<SceneEvent, { kind: "draft" }>["drafts"];
 const scenePath = (campaign: string, scene: string) =>
   `/c/${encodeURIComponent(campaign)}/s/${encodeURIComponent(scene)}`;
-type Entry = PostEvent & { readonly id: number };
+type Entry = PostEvent & { readonly id: number; readonly error?: boolean };
+const ERROR_SPEAKER = { actorId: "system:error", name: "出错", kind: "system" } as const;
 
 const SPEAKER_STYLE: Record<Speaker["kind"], string> = {
   dm: "text-amber-300",
@@ -70,7 +71,10 @@ export function Scene({
         if (ev.speaker.kind === "dm") refreshTable();
       } else if (ev.kind === "goto") location.assign(scenePath(ev.campaign, ev.scene));
       else if (ev.kind === "draft") setDrafts(ev.drafts);
-      else setWaiting(ev);
+      else if (ev.kind === "error") {
+        const entry = { kind: "post", speaker: ERROR_SPEAKER, prose: ev.message, error: true };
+        setPosts((p) => [...p, { ...entry, id: Number(m.lastEventId) } as Entry]);
+      } else setWaiting(ev);
     };
     return () => es.close();
   }, [base]);
@@ -163,7 +167,13 @@ export function Scene({
 
       <ol aria-label="消息" className="flex-1 space-y-3 overflow-y-auto py-4">
         {posts.map((p) => (
-          <li key={p.id} className={p.ooc ? "text-sm text-stone-500 italic" : ""}>
+          <li
+            key={p.id}
+            role={p.error ? "alert" : undefined}
+            className={
+              p.error ? "text-sm text-rose-400" : p.ooc ? "text-sm text-stone-500 italic" : ""
+            }
+          >
             <span className={`mr-2 font-medium ${SPEAKER_STYLE[p.speaker.kind]}`}>
               {p.speaker.name}
             </span>
@@ -446,11 +456,21 @@ function TablePanel({
             </a>
           ),
         )}
+        {state.started && !state.paused && (
+          <button
+            className={`ml-auto ${button}`}
+            disabled={!!busy}
+            onClick={() => void act("暂停中", "pause")}
+          >
+            暂停
+          </button>
+        )}
       </nav>
       <details open={!state.started} className="border-b border-stone-800 py-2 text-sm">
         <summary className="cursor-pointer text-stone-400">
           战役 · {state.title}
-          {state.started && <span className="ml-2 text-emerald-400">已开场</span>}
+          {state.started && !state.paused && <span className="ml-2 text-emerald-400">已开场</span>}
+          {state.paused && <span className="ml-2 text-sky-300">已暂停</span>}
           {busy && <span className="ml-2 text-amber-300">{busy}…</span>}
         </summary>
         <ul aria-label="名单" className="mt-2 flex flex-wrap gap-2">

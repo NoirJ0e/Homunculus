@@ -28,6 +28,8 @@ export type SceneEvent =
     }
   /** The card room's current PENDING drafts (persona + sheet) — the panel shows the latest. */
   | { readonly kind: "draft"; readonly drafts: CardDrafts }
+  /** Something behind the table failed (a runner threw) — shown, never silent. */
+  | { readonly kind: "error"; readonly message: string }
   /** Navigate the page to a scene (the concierge just opened a campaign). Live
    *  only — never replayed, so refreshing the lobby does not jump again. */
   | { readonly kind: "goto"; readonly campaign: string; readonly scene: string };
@@ -48,6 +50,8 @@ export interface CampaignState {
   readonly scenes: readonly string[];
   /** The AIDM is running in this campaign's main scene. */
   readonly started: boolean;
+  /** The table was paused for tonight (the AIDM winds down; #69). */
+  readonly paused: boolean;
   readonly roster: readonly {
     readonly actorId: string;
     readonly name: string;

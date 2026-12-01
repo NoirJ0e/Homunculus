@@ -396,3 +396,87 @@ describe("Web substrate — scenes are separate streams (#68, ADR-0005)", () => 
     expect(inA.map((e) => e.data["prose"])).toEqual(["主线的话"]);
   });
 });
+
+describe("Web substrate — reconnect, pause, errors (#69)", () => {
+  test("a dropped client reconnecting with Last-Event-ID gets the gap in order, then live events — no duplicates", async () => {
+    const { hub, url } = await boot();
+    hub.publish(room, { kind: "post", speaker: dm, prose: "一" });
+    const [first] = await readEvents(eventsUrl(url), 1); // then the client drops
+    hub.publish(room, { kind: "post", speaker: dm, prose: "二" }); // missed
+    hub.publish(room, { kind: "post", speaker: dm, prose: "三" }); // missed
+    const resumed = readEvents(eventsUrl(url), 3, first!.id);
+    await new Promise((r) => setTimeout(r, 50));
+    hub.publish(room, { kind: "post", speaker: dm, prose: "四" }); // live after reconnect
+    const got = await resumed;
+    expect(got.map((e) => e.data["prose"])).toEqual(["二", "三", "四"]);
+    expect(got.map((e) => e.id)).toEqual([2, 3, 4]);
+  });
+
+  test("pause over HTTP: the AIDM driver's restart gate sees it and winds down", async () => {
+    const { createPauseHandler } = await import("../../src/runtime/commands/pause-handler.js");
+    const { PauseRegistry } = await import("../../src/runtime/pause-registry.js");
+    const { runDmDriver } = await import("../../src/runtime/dm-driver.js");
+    const hub = new SceneHub();
+    const registry = new PauseRegistry();
+    const pause = createPauseHandler({
+      pause: (r) => registry.pause(r),
+      reply: async (text) => void hub.publish(room, { kind: "post", speaker: dm, prose: text }),
+    });
+    server = await startWebServer({
+      hub,
+      humanFor: () => me,
+      onInbound: () => {},
+      onCommand: async (route) =>
+        pause({
+          name: "pause",
+          invokerId: "u1",
+          channelId: roomOf(route.campaign, route.scene),
+          options: {},
+        }),
+    });
+    let queries = 0;
+    const driver = runDmDriver({
+      // eslint-disable-next-line require-yield
+      runQuery: async function* () {
+        queries++;
+        await new Promise((r) => setTimeout(r, 5)); // one DM query ends; the gate decides
+      },
+      isSessionActive: () => !registry.isHeld(room),
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(queries).toBeGreaterThan(1); // still restarting while unpaused
+
+    await fetch(`${server.url}/api/c/c1/s/main/command`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "pause" }),
+    });
+    await driver; // resolves: the driver stopped restarting
+    const after = queries;
+    await new Promise((r) => setTimeout(r, 30));
+    expect(queries).toBe(after);
+    const [notice] = await readEvents(eventsUrl(server.url), 1);
+    expect(notice!.data["prose"]).toContain("已暂停");
+  });
+
+  test("a runner that throws surfaces as an error event to the page, not silence", async () => {
+    const { runDmDriver } = await import("../../src/runtime/dm-driver.js");
+    const { hub, url } = await boot();
+    let calls = 0;
+    await runDmDriver({
+      // eslint-disable-next-line require-yield
+      runQuery: async function* () {
+        calls++;
+        throw new Error("模型连接断了");
+      },
+      isSessionActive: () => calls < 1,
+      onError: (e) =>
+        void hub.publish(room, {
+          kind: "error",
+          message: `aidm 出错：${e instanceof Error ? e.message : String(e)}`,
+        }),
+    });
+    const [err] = await readEvents(eventsUrl(url), 1);
+    expect(err!.data).toEqual({ kind: "error", message: "aidm 出错：模型连接断了" });
+  });
+});
