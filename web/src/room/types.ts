@@ -1,0 +1,13 @@
+import type { SceneEvent } from "../../../src/adapters/web/protocol.ts";
+
+export type PostEvent = Extract<SceneEvent, { kind: "post" }>;
+export type Waiting = Omit<Extract<SceneEvent, { kind: "waiting" }>, "kind">;
+export type Drafts = Extract<SceneEvent, { kind: "draft" }>["drafts"];
+export type Check = NonNullable<Waiting["check"]>;
+/** A logged post; `error` marks a backend failure surfaced in the log. */
+export type Entry = PostEvent & { readonly id: number; readonly error?: boolean };
+/** Run a control command; resolves whether the backend accepted it. */
+export type RunCommand = (name: string, options?: Record<string, string>) => Promise<boolean>;
+
+export const scenePath = (campaign: string, scene: string) =>
+  `/c/${encodeURIComponent(campaign)}/s/${encodeURIComponent(scene)}`;
