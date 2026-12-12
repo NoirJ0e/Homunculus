@@ -20,6 +20,7 @@ export async function startWatch(campaign: string, scene: string) {
       staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),
     },
     Number(process.env.WEB_PORT ?? 8787),
+    process.env.HOST?.trim() || "127.0.0.1", // #73: watch from a phone over Tailscale
   );
   const room = roomOf(campaign, scene);
   return {
