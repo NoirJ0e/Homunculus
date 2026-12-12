@@ -32,6 +32,20 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await expect(log).toContainText("受惊的野猫");
   await expect(card).toBeHidden();
 
+  // 场外 is a toggle: on → the hint shows and the one submit button sends the
+  // line OOC (shown, never handed to the DM); off → back to in-character turns.
+  const ooc = page.getByRole("button", { name: "场外" });
+  await ooc.click();
+  await expect(ooc).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("场外模式：不会交给 DM")).toBeVisible();
+  await page.getByLabel("你的行动").fill("我去倒杯水");
+  await page.getByRole("button", { name: "发送" }).click();
+  await expect(log).toContainText("[场外]我去倒杯水");
+  await expect(log).not.toContainText("你说「我去倒杯水」");
+  await ooc.click();
+  await expect(ooc).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "行动" })).toBeVisible();
+
   // A free roll, not tied to any check.
   await inTools(page, isMobile, async () => {
     await page.getByLabel("掷骰表达式").fill("2d6");

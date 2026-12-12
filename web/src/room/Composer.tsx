@@ -7,24 +7,30 @@ const PLACEHOLDER = {
   lobby: "想跑一个什么样的团？和门房聊聊…",
   card: "聊聊你的角色：概念、性格、背景…",
   table: "描述你的行动…",
+  ooc: "场外发言…",
 } as const;
 
 /**
- * The input row. At the table: 行动 (in-character), 场外 (OOC — shown, never
- * reaches the engine) and 过 (an explicit pass, distinct from silence,
- * ADR-0003), plus @ completion of AI teammates. Elsewhere it is a plain chat.
+ * The input row. Whatever goes on screen is sent by the one submit button (or
+ * Enter). At the table that is 行动 (an in-character turn), unless the 场外
+ * toggle is on: then the line is OOC — shown, never handed to the DM, not a
+ * turn — and the row turns info-blue with a hint saying so. The toggle stays on
+ * until switched off. 过 is an explicit pass (distinct from silence, ADR-0003).
+ * Plus @ completion of AI teammates. Elsewhere it is a plain chat.
  */
 export function Composer({
   mode,
   mentionNames,
   onSend,
 }: {
-  mode: keyof typeof PLACEHOLDER;
+  mode: "lobby" | "card" | "table";
   mentionNames: readonly string[];
   onSend: (body: Inbound) => Promise<boolean>;
 }) {
   const table = mode === "table";
   const [draft, setDraft] = useState("");
+  const [ooc, setOoc] = useState(false);
+  const offTable = table && ooc;
   const field = useRef<HTMLInputElement>(null);
 
   async function send(body: Inbound) {
@@ -37,7 +43,7 @@ export function Composer({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (draft.trim()) void send({ kind: "prose", text: draft });
+    if (draft.trim()) void send({ kind: offTable ? "ooc" : "prose", text: draft });
   };
 
   return (
@@ -55,6 +61,11 @@ export function Composer({
           }}
         />
       )}
+      {offTable && (
+        <p id="ooc-hint" className="pt-2 text-sm text-info">
+          场外模式：不会交给 DM，也不算你的回合。再点「场外」回到角色发言。
+        </p>
+      )}
       <form
         onSubmit={submit}
         className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-t border-line-subtle pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:flex"
@@ -65,18 +76,35 @@ export function Composer({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={4000}
-          placeholder={PLACEHOLDER[mode]}
-          className="min-w-0 flex-1 rounded bg-sunken px-3 py-2 outline-none focus:ring-1 focus:ring-ring"
+          placeholder={PLACEHOLDER[offTable ? "ooc" : mode]}
+          aria-describedby={offTable ? "ooc-hint" : undefined}
+          className={`min-w-0 flex-1 rounded bg-sunken px-3 py-2 outline-none ${
+            offTable ? "ring-1 ring-info" : "focus:ring-1 focus:ring-ring"
+          }`}
         />
-        <button className="rounded bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-hover">
-          {table ? "行动" : "发送"}
+        <button
+          className={`rounded px-4 py-2 font-medium ${
+            offTable
+              ? "bg-info text-on-info hover:bg-info/85"
+              : "bg-accent text-on-accent hover:bg-accent-hover"
+          }`}
+        >
+          {table && !ooc ? "行动" : "发送"}
         </button>
         {table && (
           <div className="col-span-2 flex gap-2 md:contents">
             <button
               type="button"
-              onClick={() => draft.trim() && void send({ kind: "ooc", text: draft })}
-              className="rounded border border-line px-3 py-2 text-muted hover:bg-hover"
+              aria-pressed={ooc}
+              onClick={() => {
+                setOoc((on) => !on);
+                field.current?.focus();
+              }}
+              className={`rounded border px-3 py-2 ${
+                ooc
+                  ? "border-info bg-info text-on-info hover:bg-info/85"
+                  : "border-line text-muted hover:bg-hover"
+              }`}
             >
               场外
             </button>
