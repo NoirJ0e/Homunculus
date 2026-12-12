@@ -14,7 +14,7 @@ export function Mentions({
   const hits = names.filter((n) => n.startsWith(typed));
   if (hits.length === 0) return null;
   return (
-    <ul aria-label="提及" className="flex gap-2 pt-2 text-sm">
+    <ul aria-label="提及" className="flex flex-wrap gap-2 pt-2 text-sm">
       {hits.map((n) => (
         <li key={n}>
           <button

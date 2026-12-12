@@ -2,15 +2,21 @@ import { CampaignList } from "./room/CampaignList.tsx";
 import { CheckCard } from "./room/CheckCard.tsx";
 import { Composer } from "./room/Composer.tsx";
 import { DraftPanel } from "./room/DraftPanel.tsx";
+import { Drawer } from "./room/Drawer.tsx";
+import { FreeRoll } from "./room/FreeRoll.tsx";
 import { Header } from "./room/Header.tsx";
 import { MessageLog } from "./room/MessageLog.tsx";
 import { TablePanel } from "./room/TablePanel.tsx";
 import { useRoom } from "./room/useRoom.ts";
+import { ThemeToggle } from "./ThemeToggle.tsx";
+import { useIsDesktop } from "./useIsDesktop.ts";
 
 /**
  * A room's page. `lobby` = the concierge chat (+ campaign list); a `card-…` scene
  * is the player's card room (assistant chat + live draft + 审卡); else the table.
- * Data flow lives in `useRoom`; this only assembles the regions.
+ * Data flow lives in `useRoom`; this only assembles the regions. Below `md` the
+ * table's tools (party, owner controls, scenes, free roll, 开卡, theme) move into
+ * the 菜单 drawer so the record and the input keep the phone screen (#76/#77).
  */
 export function Scene({
   campaign,
@@ -28,28 +34,54 @@ export function Scene({
 
   const waitingOnMe = room.waiting.actors.length > 0;
   const check = waitingOnMe ? room.waiting.check : undefined;
+  const desktop = useIsDesktop();
+
+  const tableButtons = !chat && (
+    <div className="flex items-center gap-2">
+      <button
+        onClick={() => command("create-character-card")}
+        className="rounded border border-line px-2 py-1 text-sm hover:bg-hover"
+      >
+        开卡
+      </button>
+      <FreeRoll onRoll={(expr) => command("roll", { expr })} />
+    </div>
+  );
+  const tablePanel = !chat && (
+    <TablePanel
+      state={room.table}
+      campaign={campaign}
+      scene={scene}
+      refresh={room.refreshTable}
+      run={room.run}
+    />
+  );
 
   return (
-    <div className="mx-auto flex h-screen max-w-3xl flex-col px-4">
+    <div className="mx-auto flex h-dvh max-w-3xl flex-col px-4">
       <Header
         lobby={lobby}
-        table={!chat}
         campaign={campaign}
         scene={scene}
         online={room.online}
-        onCommand={command}
+        actions={
+          desktop ? (
+            <>
+              {tableButtons}
+              <ThemeToggle />
+            </>
+          ) : (
+            <Drawer>
+              {tablePanel}
+              {tableButtons}
+              <ThemeToggle />
+            </Drawer>
+          )
+        }
       />
 
       {lobby && <CampaignList />}
-      {!chat && (
-        <TablePanel
-          state={room.table}
-          campaign={campaign}
-          scene={scene}
-          refresh={room.refreshTable}
-          run={room.run}
-        />
-      )}
+      {desktop && tablePanel}
       {card && (
         <DraftPanel
           drafts={room.drafts}

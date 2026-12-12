@@ -12,6 +12,7 @@
  *   danger / success / warning         errors · ok (已过审, 已连接) · pending (待审卡, busy)
  *   dm / ai / human / system           who is speaking
  *   ring                               focus
+ *   scrim                              backdrop behind the phone drawer
  *
  * Light is the base; dark overrides it. The boot script in index.html always
  * resolves `data-theme` to light|dark before first paint (following the system
@@ -43,6 +44,7 @@
   --human: #0369a1;
   --system: #78716c;
   --ring: #f59e0b;
+  --scrim: rgb(12 10 9 / 0.45);
 }
 
 :root[data-theme="dark"] {
@@ -70,6 +72,7 @@
   --human: #7dd3fc;
   --system: #a8a29e;
   --ring: #fbbf24;
+  --scrim: rgb(0 0 0 / 0.6);
 }
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -98,6 +101,7 @@
   --color-human: var(--human);
   --color-system: var(--system);
   --color-ring: var(--ring);
+  --color-scrim: var(--scrim);
 }
 
 @layer base {
@@ -114,5 +118,29 @@
   }
   ::placeholder {
     color: var(--subtle);
+  }
+}
+
+/*
+ * Touch (#76): comfortable targets, and inputs at >=16px so iOS doesn't zoom on
+ * focus. Unlayered on purpose — it must beat the utility classes (text-sm, py-1).
+ */
+@media (pointer: coarse) {
+  button,
+  select,
+  input,
+  summary {
+    min-height: 2.75rem;
+  }
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+  nav a,
+  nav [aria-current="page"] {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
   }
 }

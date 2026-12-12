@@ -16,12 +16,12 @@ export function CampaignList() {
       {list.length === 0 ? (
         <p className="text-subtle">还没有战役。和门房聊聊，开第一场团。</p>
       ) : (
-        <ul className="flex flex-wrap gap-2">
+        <ul className="grid gap-2 md:flex md:flex-wrap">
           {list.map((c) => (
             <li key={c.id}>
               <a
                 href={scenePath(c.id, "main")}
-                className="block rounded border border-line px-3 py-1 hover:bg-hover"
+                className="flex rounded border border-line px-3 py-2 hover:bg-hover md:py-1"
               >
                 {c.title}
               </a>

@@ -1,52 +1,40 @@
-import { ThemeToggle } from "../ThemeToggle.tsx";
-import { FreeRoll } from "./FreeRoll.tsx";
+import type { ReactNode } from "react";
 
-/** Title (+ way back to the lobby), table shortcuts, theme, connection state. */
+/**
+ * Title (+ way back to the lobby), connection state, and the room's actions —
+ * inline on desktop, behind the 菜单 drawer on a phone (the caller decides).
+ */
 export function Header({
   lobby,
-  table,
   campaign,
   scene,
   online,
-  onCommand,
+  actions,
 }: {
   lobby: boolean;
-  /** The table room (not lobby / card room): shows 开卡 and the free roll. */
-  table: boolean;
   campaign: string;
   scene: string;
   online: boolean;
-  onCommand: (name: string, options?: Record<string, string>) => void;
+  actions: ReactNode;
 }) {
   return (
-    <header className="flex items-baseline justify-between border-b border-line-subtle py-3">
-      {lobby ? (
-        <h1 className="font-semibold tracking-wide">Homunculus · 大厅</h1>
-      ) : (
-        <h1 className="font-semibold tracking-wide">
-          <a href="/" className="mr-2 text-subtle hover:text-fg">
-            大厅
-          </a>
-          {campaign} <span className="text-subtle">/ {scene}</span>
-        </h1>
-      )}
-      <div className="flex items-baseline gap-3">
-        {table && (
+    <header className="flex items-center gap-3 border-b border-line-subtle pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+      <h1 className="min-w-0 flex-1 truncate font-semibold tracking-wide">
+        {lobby ? (
+          "Homunculus · 大厅"
+        ) : (
           <>
-            <button
-              onClick={() => onCommand("create-character-card")}
-              className="rounded border border-line px-2 py-1 text-sm hover:bg-hover"
-            >
-              开卡
-            </button>
-            <FreeRoll onRoll={(expr) => onCommand("roll", { expr })} />
+            <a href="/" className="mr-2 text-subtle hover:text-fg">
+              大厅
+            </a>
+            {campaign} <span className="text-subtle">/ {scene}</span>
           </>
         )}
-        <ThemeToggle />
-        <span className={`text-xs ${online ? "text-success" : "text-danger"}`}>
-          {online ? "已连接" : "连接中…"}
-        </span>
-      </div>
+      </h1>
+      <span className={`shrink-0 text-xs ${online ? "text-success" : "text-danger"}`}>
+        {online ? "已连接" : "连接中…"}
+      </span>
+      <div className="flex shrink-0 items-center gap-3">{actions}</div>
     </header>
   );
 }

@@ -55,7 +55,10 @@ export function Composer({
           }}
         />
       )}
-      <form onSubmit={submit} className="flex gap-2 border-t border-line-subtle py-3">
+      <form
+        onSubmit={submit}
+        className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-t border-line-subtle pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:flex"
+      >
         <input
           ref={field}
           aria-label="你的行动"
@@ -63,13 +66,13 @@ export function Composer({
           onChange={(e) => setDraft(e.target.value)}
           maxLength={4000}
           placeholder={PLACEHOLDER[mode]}
-          className="flex-1 rounded bg-sunken px-3 py-2 outline-none focus:ring-1 focus:ring-ring"
+          className="min-w-0 flex-1 rounded bg-sunken px-3 py-2 outline-none focus:ring-1 focus:ring-ring"
         />
         <button className="rounded bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-hover">
           {table ? "行动" : "发送"}
         </button>
         {table && (
-          <>
+          <div className="col-span-2 flex gap-2 md:contents">
             <button
               type="button"
               onClick={() => draft.trim() && void send({ kind: "ooc", text: draft })}
@@ -84,7 +87,7 @@ export function Composer({
             >
               过
             </button>
-          </>
+          </div>
         )}
       </form>
     </>

@@ -11,9 +11,9 @@ export function CheckCard({
   return (
     <section
       aria-label="检定"
-      className="mb-2 flex items-center gap-3 rounded border border-accent/40 bg-accent/10 px-4 py-3"
+      className="mb-2 grid grid-cols-3 gap-2 rounded border border-accent/40 bg-accent/10 px-4 py-3 md:flex md:items-center md:gap-3"
     >
-      <span className="flex-1">
+      <span className="col-span-3 md:flex-1">
         {check.mode === "attack" ? "攻击" : "检定"}：
         <strong className="text-accent-text">{check.skill}</strong>
       </span>

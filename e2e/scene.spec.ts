@@ -1,14 +1,20 @@
 import { expect, test } from "@playwright/test";
+import { inTools } from "./tools.ts";
 
-test("scene page: DM narration streams in, a typed turn reaches the table", async ({ page }) => {
+test("scene page: DM narration streams in, a typed turn reaches the table", async ({
+  page,
+  isMobile,
+}) => {
   await page.goto("/c/demo/s/main");
   const log = page.getByRole("list", { name: "消息" });
 
   await expect(log).toContainText("雾从矿坑口漫出来");
   await expect(page.getByRole("status")).toHaveText("轮到你了");
   // The open gate: a seat still needs its card, so 开场 is not offered yet.
-  await expect(page.getByRole("list", { name: "名单" })).toContainText("待审卡");
-  await expect(page.getByRole("button", { name: "开场" })).toBeDisabled();
+  await inTools(page, isMobile, async () => {
+    await expect(page.getByRole("list", { name: "名单" })).toContainText("待审卡");
+    await expect(page.getByRole("button", { name: "开场" })).toBeDisabled();
+  });
 
   await page.getByLabel("你的行动").fill("我举起火把往里走");
   await page.getByRole("button", { name: "行动" }).click();
@@ -27,8 +33,10 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await expect(card).toBeHidden();
 
   // A free roll, not tied to any check.
-  await page.getByLabel("掷骰表达式").fill("2d6");
-  await page.getByRole("button", { name: "掷", exact: true }).click();
+  await inTools(page, isMobile, async () => {
+    await page.getByLabel("掷骰表达式").fill("2d6");
+    await page.getByRole("button", { name: "掷", exact: true }).click();
+  });
   await expect(log).toContainText("2d6 → 7（假骰）");
 
   // @ completes from the roster's AI teammates; the named one answers.
@@ -41,14 +49,16 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await expect(log).toContainText("老赵：我在，看见了。");
 
   // Scenes: each is its own URL + stream; switching shows only that scene's record.
-  await page
-    .getByRole("navigation", { name: "场景" })
-    .getByRole("link", { name: "cellar" })
-    .click();
+  await inTools(page, isMobile, () =>
+    page.getByRole("navigation", { name: "场景" }).getByRole("link", { name: "cellar" }).click(),
+  );
   await expect(page).toHaveURL(/\/c\/demo\/s\/cellar$/);
   await expect(log).toContainText("地窖里只有滴水声");
   await expect(log).not.toContainText("雾从矿坑口");
-  await page.getByRole("navigation", { name: "场景" }).getByRole("link", { name: "main" }).click();
+  await inTools(page, isMobile, () =>
+    page.getByRole("navigation", { name: "场景" }).getByRole("link", { name: "main" }).click(),
+  );
+  await expect(page).toHaveURL(/\/c\/demo\/s\/main$/);
 
   // Refresh replays the history.
   await page.reload();
@@ -73,9 +83,10 @@ test("lobby: lists campaigns; chatting with the concierge lands on the new campa
 
 test("card room: 开卡 → chat → live draft → 提交审卡 shows the verdict → 关闭 back to the table", async ({
   page,
+  isMobile,
 }) => {
   await page.goto("/c/demo/s/main");
-  await page.getByRole("button", { name: "开卡" }).click();
+  await inTools(page, isMobile, () => page.getByRole("button", { name: "开卡" }).click());
   await expect(page).toHaveURL(/\/c\/demo\/s\/card-player$/);
   const panel = page.getByRole("region", { name: "角色卡草稿" });
   await expect(panel.getByRole("button", { name: "提交审卡" })).toBeDisabled();
@@ -85,6 +96,12 @@ test("card room: 开卡 → chat → live draft → 提交审卡 shows the verdi
   await expect(panel).toContainText("林默，一");
   await expect(panel).toContainText("记者");
   await expect(panel).toContainText("侦查 60");
+  if (isMobile) {
+    // On a phone the draft folds under its name; the controls stay out.
+    await expect(panel.getByText("侦查 60", { exact: false })).toBeHidden();
+    await panel.getByText("展开草稿").click();
+    await expect(panel.getByText("侦查 60", { exact: false })).toBeVisible();
+  }
 
   await panel.getByRole("button", { name: "提交审卡" }).click();
   await expect(page.getByRole("list", { name: "消息" })).toContainText("✅ 审卡通过。");
@@ -97,10 +114,11 @@ test("card room: 开卡 → chat → live draft → 提交审卡 shows the verdi
   await expect(page).toHaveURL(/\/c\/demo\/s\/main$/);
 
   // Back at the table: every seat passed → the owner can open the game.
-  const roster = page.getByRole("list", { name: "名单" });
-  await expect(roster).toContainText("已过审");
-  await page.getByRole("button", { name: "开场" }).click();
-  await expect(page.getByText("已开场")).toBeVisible();
+  await inTools(page, isMobile, async () => {
+    await expect(page.getByRole("list", { name: "名单" })).toContainText("已过审");
+    await page.getByRole("button", { name: "开场" }).click();
+    await expect(page.getByText("已开场")).toBeVisible();
+  });
 
   // A runner failure is shown, not swallowed.
   await page.getByLabel("你的行动").fill("我把炸药扔进去");
@@ -108,7 +126,9 @@ test("card room: 开卡 → chat → live draft → 提交审卡 shows the verdi
   await expect(page.getByRole("alert")).toContainText("假 DM 故意炸了");
 
   // Pause for tonight.
-  await page.getByRole("button", { name: "暂停" }).click();
-  await expect(page.getByText("已暂停", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "暂停" })).toBeHidden();
+  await inTools(page, isMobile, async () => {
+    await page.getByRole("button", { name: "暂停" }).click();
+    await expect(page.getByText("已暂停", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "暂停" })).toBeHidden();
+  });
 });
