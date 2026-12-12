@@ -143,6 +143,7 @@ const server = await startWebServer(
     staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),
   },
   Number(process.env.WEB_PORT ?? 8787),
+  process.env.HOST?.trim() || "127.0.0.1",
 );
 console.log(`[web-fake] ${server.url}/c/demo/s/main`);
 

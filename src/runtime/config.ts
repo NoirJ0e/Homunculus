@@ -6,8 +6,11 @@
  * (plus Agent-SDK auth, read separately by `resolveAuth`) runs.
  */
 export interface RuntimeConfig {
-  /** Loopback port the Web substrate serves the SPA + API on. */
+  /** Port the Web substrate serves the SPA + API on. */
   readonly port: number;
+  /** Address the server binds. Loopback by default; set HOST to a Tailscale IP
+   *  (or 0.0.0.0) to reach the table from a phone (#73). There is NO auth. */
+  readonly host: string;
   /** The local human's actor id (single-user v1). Set it to the roster id an
    *  existing campaign seated you under (e.g. a Discord-era user id). */
   readonly humanId: string;
@@ -36,6 +39,7 @@ function intEnv(env: NodeJS.ProcessEnv, key: string, fallback: number): number {
 export function buildRuntimeConfig(env: NodeJS.ProcessEnv): RuntimeConfig {
   return {
     port: intEnv(env, "WEB_PORT", 8787),
+    host: env.HOST?.trim() || "127.0.0.1",
     humanId: env.HUMAN_ID || "player",
     humanName: env.HUMAN_NAME || "玩家",
     defaultArchetype: env.HOMUNCULUS_DEFAULT_ARCHETYPE ?? "战士",
@@ -43,4 +47,9 @@ export function buildRuntimeConfig(env: NodeJS.ProcessEnv): RuntimeConfig {
     npcGenMaxAttempts: intEnv(env, "NPC_GEN_MAX_ATTEMPTS", 3),
     npcGenTotalBudgetMs: intEnv(env, "NPC_GEN_TOTAL_BUDGET_MS", 90_000),
   };
+}
+
+/** Whether a bind address only accepts connections from this machine. */
+export function isLoopbackHost(host: string): boolean {
+  return host === "localhost" || host === "::1" || host.startsWith("127.");
 }

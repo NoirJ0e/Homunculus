@@ -18,7 +18,8 @@
  */
 import { fileURLToPath } from "node:url";
 import { resolveAuth } from "./runtime/auth.js";
-import { buildRuntimeConfig } from "./runtime/config.js";
+import { buildRuntimeConfig, isLoopbackHost } from "./runtime/config.js";
+import { networkInterfaces } from "node:os";
 import {
   makeRunners,
   makeCardCreationAssistant,
@@ -440,8 +441,24 @@ const server = await startWebServer(
     staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),
   },
   cfg.port,
+  cfg.host,
 );
 console.log(`[ready] ${server.url}  (player: ${human.name} / ${human.actorId})`);
+if (!isLoopbackHost(cfg.host)) {
+  // #73 — reachable from other machines, and there is no auth: say so loudly.
+  console.warn(
+    `[warn] HOST=${cfg.host}: the table is reachable from other machines and has NO auth. ` +
+      `Expose it only on a private network such as Tailscale (bind your 100.x address; ` +
+      `0.0.0.0 also opens it to your LAN).`,
+  );
+  if (cfg.host === "0.0.0.0" || cfg.host === "::") {
+    const addrs = Object.values(networkInterfaces())
+      .flat()
+      .filter((a) => a !== undefined && a.family === "IPv4" && !a.internal)
+      .map((a) => `http://${a!.address}:${new URL(server.url).port}`);
+    if (addrs.length > 0) console.log(`[ready] reachable at: ${addrs.join("  ")}`);
+  }
+}
 
 process.on("SIGINT", () => {
   active = false;

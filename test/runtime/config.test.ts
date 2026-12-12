@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { buildRuntimeConfig } from "../../src/runtime/config.js";
+import { buildRuntimeConfig, isLoopbackHost } from "../../src/runtime/config.js";
 
 const fullEnv = {};
 
@@ -7,6 +7,7 @@ describe("buildRuntimeConfig — process knobs with working defaults (ADR-0014)"
   test("needs no Discord vars: an empty env yields a runnable config", () => {
     const cfg = buildRuntimeConfig({});
     expect(cfg.port).toBe(8787);
+    expect(cfg.host).toBe("127.0.0.1");
     expect(cfg.humanId).toBe("player");
     expect(cfg.humanName).toBe("玩家");
     expect(cfg.defaultArchetype.length).toBeGreaterThan(0);
@@ -21,6 +22,18 @@ describe("buildRuntimeConfig — process knobs with working defaults (ADR-0014)"
     expect(cfg.port).toBe(9000);
     expect(cfg.humanId).toBe("701803840193691649");
     expect(cfg.humanName).toBe("阿乔");
+  });
+
+  test("#73 HOST overrides the bind address (blank → loopback)", () => {
+    expect(buildRuntimeConfig({ HOST: "100.64.0.7" }).host).toBe("100.64.0.7");
+    expect(buildRuntimeConfig({ HOST: "  " }).host).toBe("127.0.0.1");
+  });
+
+  test("#73 isLoopbackHost tells local-only binds from exposed ones", () => {
+    for (const h of ["127.0.0.1", "127.1.2.3", "localhost", "::1"])
+      expect(isLoopbackHost(h)).toBe(true);
+    for (const h of ["0.0.0.0", "::", "100.64.0.7", "192.168.1.5"])
+      expect(isLoopbackHost(h)).toBe(false);
   });
 
   test("lets the default archetype be overridden by env", () => {

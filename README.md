@@ -29,12 +29,17 @@ npm run e2e               # Playwright smoke against the fake DM (needs vp build
 |---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` | one of these two | Claude subscription token (preferred). |
 | `ANTHROPIC_API_KEY` | one of these two | Pay-per-token fallback. |
-| `WEB_PORT` | optional | Loopback port (default `8787`). |
+| `WEB_PORT` | optional | Port (default `8787`). |
+| `HOST` | optional | Bind address (default `127.0.0.1`). See *Playing from your phone*. |
 | `HUMAN_ID` / `HUMAN_NAME` | optional | Your seat id and name (default `player` / `玩家`). To resume a Discord-era campaign, set `HUMAN_ID` to the user id its roster holds. |
 | `DATA_DIR` | optional | File-store root (default `./data`, gitignored). |
 | `HOMUNCULUS_DEFAULT_ARCHETYPE` | optional | Default AI-seat / genesis archetype (default `战士`). |
 
-The server binds loopback only and has no auth — it is a single-player local app.
+The server binds loopback by default and has no auth — it is a single-player app.
+
+### Playing from your phone (Tailscale)
+
+Set `HOST` to the machine's Tailscale IP (`tailscale ip -4`, a `100.x` address) and restart; open `http://<that-ip>:8787` on a phone in the same tailnet. `HOST=0.0.0.0` works too but also exposes the table to your LAN. Anyone who can reach the port controls the table (and spends your Claude subscription), so never bind an address reachable from the internet; the server prints a warning whenever it is not on loopback. For `vp dev`, the same `HOST` makes Vite listen there as well.
 
 ## The Web substrate (ADR-0014)
 
