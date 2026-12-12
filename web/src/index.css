@@ -1,1 +1,118 @@
 @import "tailwindcss";
+
+/*
+ * Semantic colour tokens (#74). Components use ONLY these (bg-canvas, text-muted,
+ * border-line, bg-accent, text-dm …) — never a raw palette class; CI greps for it.
+ *
+ *   canvas / raised / sunken / hover   page bg · panels · inputs · hover & selected
+ *   fg / muted / subtle                body text · secondary · hints & placeholders
+ *   line / line-subtle                 control borders · section dividers
+ *   accent (+ -hover, on-accent)       primary action; accent-text = accent as text
+ *   info (+ on-info)                   secondary action (提交审卡) / paused state
+ *   danger / success / warning         errors · ok (已过审, 已连接) · pending (待审卡, busy)
+ *   dm / ai / human / system           who is speaking
+ *   ring                               focus
+ *
+ * Light is the base; dark overrides it. The boot script in index.html always
+ * resolves `data-theme` to light|dark before first paint (following the system
+ * unless the player picked one), so no prefers-color-scheme block is needed —
+ * without JS there is no page to theme anyway.
+ */
+:root {
+  color-scheme: light;
+  --canvas: #fafaf9;
+  --raised: #f5f5f4;
+  --sunken: #efedeb;
+  --hover: #e7e5e4;
+  --fg: #1c1917;
+  --muted: #57534e;
+  --subtle: #6b645f;
+  --line: #d6d3d1;
+  --line-subtle: #e7e5e4;
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+  --on-accent: #0c0a09;
+  --accent-text: #b45309;
+  --info: #0369a1;
+  --on-info: #ffffff;
+  --danger: #e11d48;
+  --success: #047857;
+  --warning: #b45309;
+  --dm: #b45309;
+  --ai: #047857;
+  --human: #0369a1;
+  --system: #78716c;
+  --ring: #f59e0b;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0c0a09;
+  --raised: #1c1917;
+  --sunken: #1c1917;
+  --hover: #292524;
+  --fg: #e7e5e4;
+  --muted: #a8a29e;
+  --subtle: #78716c;
+  --line: #44403c;
+  --line-subtle: #292524;
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+  --on-accent: #0c0a09;
+  --accent-text: #fde68a;
+  --info: #38bdf8;
+  --on-info: #0c0a09;
+  --danger: #fb7185;
+  --success: #34d399;
+  --warning: #fcd34d;
+  --dm: #fcd34d;
+  --ai: #6ee7b7;
+  --human: #7dd3fc;
+  --system: #a8a29e;
+  --ring: #fbbf24;
+}
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-hover: var(--hover);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-subtle: var(--line-subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-accent-text: var(--accent-text);
+  --color-info: var(--info);
+  --color-on-info: var(--on-info);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-dm: var(--dm);
+  --color-ai: var(--ai);
+  --color-human: var(--human);
+  --color-system: var(--system);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  body {
+    background-color: var(--canvas);
+    color: var(--fg);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  input:focus-visible {
+    outline-offset: 0;
+  }
+  ::placeholder {
+    color: var(--subtle);
+  }
+}

@@ -7,7 +7,7 @@ const SCENE_ROUTE = /^\/c\/([^/]+)\/s\/([^/]+)\/?$/;
 export default function App() {
   const m = SCENE_ROUTE.exec(location.pathname);
   return (
-    <main className="min-h-screen bg-stone-950 text-stone-200">
+    <main className="min-h-screen bg-canvas text-fg">
       {m ? (
         <Scene campaign={decodeURIComponent(m[1]!)} scene={decodeURIComponent(m[2]!)} />
       ) : (

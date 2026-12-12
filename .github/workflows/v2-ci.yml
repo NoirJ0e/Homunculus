@@ -45,6 +45,16 @@ jobs:
           fi
           echo "engine is pure."
 
+      - name: Colour token guard
+        # #74 — the page colours only through semantic tokens (web/src/index.css);
+        # a raw palette class would skip light/dark theming.
+        run: |
+          if grep -rEn "\b(bg|text|border|ring|outline|fill|stroke|from|to|via|divide|placeholder|accent|caret|decoration|shadow)-(white|black|(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3})\b" web/src; then
+            echo "::error::raw palette class in web/src — use a semantic token (see web/src/index.css)."
+            exit 1
+          fi
+          echo "web uses tokens only."
+
       - name: Test
         run: vp test run
 

@@ -7,6 +7,7 @@ import type {
   SceneEvent,
   Speaker,
 } from "../../src/adapters/web/protocol.ts";
+import { ThemeToggle } from "./ThemeToggle.tsx";
 
 type PostEvent = Extract<SceneEvent, { kind: "post" }>;
 type Waiting = Omit<Extract<SceneEvent, { kind: "waiting" }>, "kind">;
@@ -17,10 +18,10 @@ type Entry = PostEvent & { readonly id: number; readonly error?: boolean };
 const ERROR_SPEAKER = { actorId: "system:error", name: "出错", kind: "system" } as const;
 
 const SPEAKER_STYLE: Record<Speaker["kind"], string> = {
-  dm: "text-amber-300",
-  human: "text-sky-300",
-  ai: "text-emerald-300",
-  system: "text-stone-400",
+  dm: "text-dm",
+  human: "text-human",
+  ai: "text-ai",
+  system: "text-system",
 };
 
 /**
@@ -118,15 +119,15 @@ export function Scene({
 
   return (
     <div className="mx-auto flex h-screen max-w-3xl flex-col px-4">
-      <header className="flex items-baseline justify-between border-b border-stone-800 py-3">
+      <header className="flex items-baseline justify-between border-b border-line-subtle py-3">
         {lobby ? (
           <h1 className="font-semibold tracking-wide">Homunculus · 大厅</h1>
         ) : (
           <h1 className="font-semibold tracking-wide">
-            <a href="/" className="mr-2 text-stone-500 hover:text-stone-300">
+            <a href="/" className="mr-2 text-subtle hover:text-fg">
               大厅
             </a>
-            {campaign} <span className="text-stone-500">/ {scene}</span>
+            {campaign} <span className="text-subtle">/ {scene}</span>
           </h1>
         )}
         <div className="flex items-baseline gap-3">
@@ -134,14 +135,15 @@ export function Scene({
             <>
               <button
                 onClick={() => command("create-character-card")}
-                className="rounded border border-stone-700 px-2 py-1 text-sm hover:bg-stone-800"
+                className="rounded border border-line px-2 py-1 text-sm hover:bg-hover"
               >
                 开卡
               </button>
               <FreeRoll onRoll={(expr) => command("roll", { expr })} />
             </>
           )}
-          <span className={`text-xs ${online ? "text-emerald-400" : "text-rose-400"}`}>
+          <ThemeToggle />
+          <span className={`text-xs ${online ? "text-success" : "text-danger"}`}>
             {online ? "已连接" : "连接中…"}
           </span>
         </div>
@@ -170,9 +172,7 @@ export function Scene({
           <li
             key={p.id}
             role={p.error ? "alert" : undefined}
-            className={
-              p.error ? "text-sm text-rose-400" : p.ooc ? "text-sm text-stone-500 italic" : ""
-            }
+            className={p.error ? "text-sm text-danger" : p.ooc ? "text-sm text-subtle italic" : ""}
           >
             <span className={`mr-2 font-medium ${SPEAKER_STYLE[p.speaker.kind]}`}>
               {p.speaker.name}
@@ -184,40 +184,40 @@ export function Scene({
         <div ref={bottom} />
       </ol>
 
-      <p role="status" className="h-6 text-sm text-amber-200">
+      <p role="status" className="h-6 text-sm text-accent-text">
         {waitingOnMe ? "轮到你了" : ""}
       </p>
       {check && (
         <section
           aria-label="检定"
-          className="mb-2 flex items-center gap-3 rounded border border-amber-500/40 bg-amber-500/10 px-4 py-3"
+          className="mb-2 flex items-center gap-3 rounded border border-accent/40 bg-accent/10 px-4 py-3"
         >
           <span className="flex-1">
             {check.mode === "attack" ? "攻击" : "检定"}：
-            <strong className="text-amber-200">{check.skill}</strong>
+            <strong className="text-accent-text">{check.skill}</strong>
           </span>
           <button
             onClick={() => command("check")}
-            className="rounded bg-amber-500 px-4 py-2 font-medium text-stone-950 hover:bg-amber-400"
+            className="rounded bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-hover"
           >
             掷骰
           </button>
           <button
             onClick={() => command("check", { advantage: "advantage" })}
-            className="rounded border border-amber-500/60 px-3 py-2 hover:bg-amber-500/20"
+            className="rounded border border-accent/60 px-3 py-2 hover:bg-accent/20"
           >
             优势
           </button>
           <button
             onClick={() => command("check", { advantage: "disadvantage" })}
-            className="rounded border border-amber-500/60 px-3 py-2 hover:bg-amber-500/20"
+            className="rounded border border-accent/60 px-3 py-2 hover:bg-accent/20"
           >
             劣势
           </button>
         </section>
       )}
       {error && (
-        <p role="alert" className="text-sm text-rose-400">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -235,7 +235,7 @@ export function Scene({
           }}
         />
       )}
-      <form onSubmit={submit} className="flex gap-2 border-t border-stone-800 py-3">
+      <form onSubmit={submit} className="flex gap-2 border-t border-line-subtle py-3">
         <input
           ref={field}
           aria-label="你的行动"
@@ -249,9 +249,9 @@ export function Scene({
                 ? "聊聊你的角色：概念、性格、背景…"
                 : "描述你的行动…"
           }
-          className="flex-1 rounded bg-stone-900 px-3 py-2 outline-none focus:ring-1 focus:ring-amber-400"
+          className="flex-1 rounded bg-sunken px-3 py-2 outline-none focus:ring-1 focus:ring-ring"
         />
-        <button className="rounded bg-amber-500 px-4 py-2 font-medium text-stone-950 hover:bg-amber-400">
+        <button className="rounded bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-hover">
           {chat ? "发送" : "行动"}
         </button>
         {!chat && (
@@ -259,14 +259,14 @@ export function Scene({
             <button
               type="button"
               onClick={() => draft.trim() && void send({ kind: "ooc", text: draft })}
-              className="rounded border border-stone-700 px-3 py-2 text-stone-300 hover:bg-stone-800"
+              className="rounded border border-line px-3 py-2 text-muted hover:bg-hover"
             >
               场外
             </button>
             <button
               type="button"
               onClick={() => void send({ kind: "pass" })}
-              className="rounded border border-stone-700 px-3 py-2 text-stone-300 hover:bg-stone-800"
+              className="rounded border border-line px-3 py-2 text-muted hover:bg-hover"
             >
               过
             </button>
@@ -295,11 +295,9 @@ function FreeRoll({ onRoll }: { onRoll: (expr: string) => void }) {
         onChange={(e) => setExpr(e.target.value)}
         maxLength={100}
         placeholder="2d6"
-        className="w-20 rounded bg-stone-900 px-2 py-1 text-sm outline-none focus:ring-1 focus:ring-amber-400"
+        className="w-20 rounded bg-sunken px-2 py-1 text-sm outline-none focus:ring-1 focus:ring-ring"
       />
-      <button className="rounded border border-stone-700 px-2 py-1 text-sm hover:bg-stone-800">
-        掷
-      </button>
+      <button className="rounded border border-line px-2 py-1 text-sm hover:bg-hover">掷</button>
     </form>
   );
 }
@@ -314,16 +312,16 @@ function CampaignList() {
   }, []);
   if (list === undefined) return null;
   return (
-    <nav aria-label="战役" className="border-b border-stone-800 py-3 text-sm">
+    <nav aria-label="战役" className="border-b border-line-subtle py-3 text-sm">
       {list.length === 0 ? (
-        <p className="text-stone-500">还没有战役。和门房聊聊，开第一场团。</p>
+        <p className="text-subtle">还没有战役。和门房聊聊，开第一场团。</p>
       ) : (
         <ul className="flex flex-wrap gap-2">
           {list.map((c) => (
             <li key={c.id}>
               <a
                 href={scenePath(c.id, "main")}
-                className="block rounded border border-stone-700 px-3 py-1 hover:bg-stone-800"
+                className="block rounded border border-line px-3 py-1 hover:bg-hover"
               >
                 {c.title}
               </a>
@@ -355,22 +353,22 @@ function DraftPanel({
     sheet?.level !== undefined ? `${sheet.level} 级` : undefined,
   ].filter(Boolean);
   return (
-    <section aria-label="角色卡草稿" className="border-b border-stone-800 py-3 text-sm">
+    <section aria-label="角色卡草稿" className="border-b border-line-subtle py-3 text-sm">
       {persona ? (
         <div className="space-y-1">
           <p>
-            <strong className="text-base text-sky-300">{persona.name}</strong>
-            <span className="ml-2 text-stone-400">{persona.temperament}</span>
-            {facts.length > 0 && <span className="ml-2 text-stone-500">{facts.join(" · ")}</span>}
+            <strong className="text-base text-human">{persona.name}</strong>
+            <span className="ml-2 text-muted">{persona.temperament}</span>
+            {facts.length > 0 && <span className="ml-2 text-subtle">{facts.join(" · ")}</span>}
           </p>
           {persona.goals.length > 0 && (
-            <p className="text-stone-400">目标：{persona.goals.join("；")}</p>
+            <p className="text-muted">目标：{persona.goals.join("；")}</p>
           )}
           {sheet?.proficiencies && sheet.proficiencies.length > 0 && (
-            <p className="text-stone-400">熟练：{sheet.proficiencies.join("、")}</p>
+            <p className="text-muted">熟练：{sheet.proficiencies.join("、")}</p>
           )}
           {Object.keys(stats).length > 0 && (
-            <p className="text-stone-500">
+            <p className="text-subtle">
               {Object.entries(stats)
                 .map(([k, v]) => `${k} ${v}`)
                 .join(" · ")}
@@ -378,20 +376,17 @@ function DraftPanel({
           )}
         </div>
       ) : (
-        <p className="text-stone-500">还没有草稿——和开卡向导聊定人设后，它会出现在这里。</p>
+        <p className="text-subtle">还没有草稿——和开卡向导聊定人设后，它会出现在这里。</p>
       )}
       <div className="mt-2 flex gap-2">
         <button
           onClick={onVerify}
           disabled={!persona}
-          className="rounded bg-sky-500 px-3 py-1 font-medium text-stone-950 hover:bg-sky-400 disabled:opacity-40"
+          className="rounded bg-info px-3 py-1 font-medium text-on-info hover:bg-info/85 disabled:opacity-40"
         >
           提交审卡
         </button>
-        <button
-          onClick={onClose}
-          className="rounded border border-stone-700 px-3 py-1 hover:bg-stone-800"
-        >
+        <button onClick={onClose} className="rounded border border-line px-3 py-1 hover:bg-hover">
           关闭
         </button>
       </div>
@@ -431,26 +426,25 @@ function TablePanel({
   if (state === undefined) return null;
   const roster = state.roster;
   const ready = roster.length > 0 && roster.every((e) => e.approved);
-  const input =
-    "w-32 rounded bg-stone-900 px-2 py-1 outline-none focus:ring-1 focus:ring-amber-400";
-  const button = "rounded border border-stone-700 px-2 py-1 hover:bg-stone-800 disabled:opacity-40";
+  const input = "w-32 rounded bg-sunken px-2 py-1 outline-none focus:ring-1 focus:ring-ring";
+  const button = "rounded border border-line px-2 py-1 hover:bg-hover disabled:opacity-40";
 
   return (
     <>
       <nav
         aria-label="场景"
-        className="flex flex-wrap gap-2 border-b border-stone-800 py-2 text-sm"
+        className="flex flex-wrap gap-2 border-b border-line-subtle py-2 text-sm"
       >
         {state.scenes.map((s) =>
           s === scene ? (
-            <span key={s} aria-current="page" className="rounded bg-stone-800 px-2 py-1">
+            <span key={s} aria-current="page" className="rounded bg-hover px-2 py-1">
               {s}
             </span>
           ) : (
             <a
               key={s}
               href={scenePath(campaign, s)}
-              className="rounded border border-stone-800 px-2 py-1 hover:bg-stone-800"
+              className="rounded border border-line-subtle px-2 py-1 hover:bg-hover"
             >
               {s}
             </a>
@@ -466,24 +460,24 @@ function TablePanel({
           </button>
         )}
       </nav>
-      <details open={!state.started} className="border-b border-stone-800 py-2 text-sm">
-        <summary className="cursor-pointer text-stone-400">
+      <details open={!state.started} className="border-b border-line-subtle py-2 text-sm">
+        <summary className="cursor-pointer text-muted">
           战役 · {state.title}
-          {state.started && !state.paused && <span className="ml-2 text-emerald-400">已开场</span>}
-          {state.paused && <span className="ml-2 text-sky-300">已暂停</span>}
-          {busy && <span className="ml-2 text-amber-300">{busy}…</span>}
+          {state.started && !state.paused && <span className="ml-2 text-success">已开场</span>}
+          {state.paused && <span className="ml-2 text-info">已暂停</span>}
+          {busy && <span className="ml-2 text-warning">{busy}…</span>}
         </summary>
         <ul aria-label="名单" className="mt-2 flex flex-wrap gap-2">
           {roster.map((e) => (
-            <li key={e.actorId} className="rounded border border-stone-800 px-2 py-1">
+            <li key={e.actorId} className="rounded border border-line-subtle px-2 py-1">
               {e.name}
-              <span className="ml-1 text-stone-500">{e.kind === "ai" ? "AI" : "玩家"}</span>
-              <span className={`ml-1 ${e.approved ? "text-emerald-400" : "text-amber-300"}`}>
+              <span className="ml-1 text-subtle">{e.kind === "ai" ? "AI" : "玩家"}</span>
+              <span className={`ml-1 ${e.approved ? "text-success" : "text-warning"}`}>
                 {e.approved ? "已过审" : "待审卡"}
               </span>
             </li>
           ))}
-          {roster.length === 0 && <li className="text-stone-500">名单是空的。</li>}
+          {roster.length === 0 && <li className="text-subtle">名单是空的。</li>}
         </ul>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {!state.seated && (
@@ -543,7 +537,7 @@ function TablePanel({
                 disabled={!ready || !!busy}
                 title={ready ? "" : "所有席位过审后才能开场"}
                 onClick={() => void act("开场中", "start-game")}
-                className="rounded bg-amber-500 px-3 py-1 font-medium text-stone-950 hover:bg-amber-400 disabled:opacity-40"
+                className="rounded bg-accent px-3 py-1 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-40"
               >
                 开场
               </button>
@@ -551,7 +545,7 @@ function TablePanel({
           )}
         </div>
         {state.exceptions.length > 0 && (
-          <p className="mt-2 text-stone-500">
+          <p className="mt-2 text-subtle">
             已批准的例外：{state.exceptions.map((x) => x.item).join("、")}
           </p>
         )}
@@ -582,7 +576,7 @@ function Mentions({
           <button
             type="button"
             onClick={() => onPick(n)}
-            className="rounded border border-emerald-700 px-2 py-1 text-emerald-300 hover:bg-emerald-900/40"
+            className="rounded border border-ai/60 px-2 py-1 text-ai hover:bg-ai/10"
           >
             @{n}
           </button>
