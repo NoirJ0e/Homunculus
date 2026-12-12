@@ -251,6 +251,15 @@ describe("Web substrate — SPA hosting", () => {
     expect((await fetch(`${url}/..%2f..%2f..%2fetc%2fhosts.txt`)).status).toBe(403);
     expect((await fetch(`${url}/api/nope`)).status).toBe(404);
   });
+
+  test("#79 the web app manifest is served with its media type", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "spa-"));
+    writeFileSync(join(dir, "manifest.webmanifest"), "{}");
+    const { url } = await boot(dir);
+    const res = await fetch(`${url}/manifest.webmanifest`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/manifest+json");
+  });
 });
 
 describe("Web substrate — lobby (#65)", () => {

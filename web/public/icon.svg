@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Homunculus: a d20 silhouette in the DM's amber on the dark canvas.
+       Glyph kept inside the central 80% so it survives maskable cropping. -->
+  <rect width="512" height="512" fill="#0c0a09"/>
+  <g fill="none" stroke="#f59e0b" stroke-width="18" stroke-linejoin="round">
+    <polygon points="256,96 395,176 395,336 256,416 117,336 117,176"/>
+    <polygon points="256,176 336,316 176,316"/>
+    <path d="M256,96 256,176 M395,176 336,316 M117,176 176,316 M176,316 256,416 336,316 M117,336 176,316 M395,336 336,316 M117,176 256,176 395,176"/>
+  </g>
+</svg>
