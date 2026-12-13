@@ -1,5 +1,6 @@
 import type { DicePort, RollRequest, RollResult } from "../../ports/dice.js";
 import type { CardStore, CharacterSheet } from "../../ports/card-store.js";
+import { findSkill, recordValue } from "../../domain/skills.js";
 
 /**
  * BcdiceDice — the BCDice-backed {@link DicePort} (ADR-0013), production
@@ -109,7 +110,7 @@ export class BcdiceDice implements DicePort {
   // ── CoC7 path ─────────────────────────────────────────────────────────────
 
   private async rollCoc7(req: RollRequest, sheet: CharacterSheet): Promise<RollResult> {
-    const skill = sheet.skills[req.skill] ?? 0;
+    const skill = coc7Value(req.skill, sheet);
     const threshold = coc7Threshold(skill, req.difficulty);
     const systemId = SYSTEM_ID.coc7 as string;
     const command = `CC<=${threshold}`;
@@ -170,6 +171,34 @@ export class BcdiceDice implements DicePort {
 // ── CoC7 helpers ─────────────────────────────────────────────────────────────
 
 /** CoC7 difficulty bands collapse the success threshold (ADR-0001 semantics). */
+/**
+ * The value a CoC7 check rolls against (#81). The check names a standard entry
+ * (resolved upstream by the SkillResolverPort): a skill reads the sheet under any
+ * of its spellings, else its rulebook BASE value — an unlisted skill is a
+ * beginner's roll, never 0; a characteristic reads `attributes`; 理智 reads
+ * `sanity` (starting SAN = POW when unset); 幸运 reads the sheet, else 50 (the
+ * sheet has no luck field yet). A name outside the vocabulary keeps the legacy
+ * literal lookup.
+ */
+function coc7Value(label: string, sheet: CharacterSheet): number {
+  const entry = findSkill("coc7", label);
+  if (entry === undefined) return sheet.skills[label] ?? 0;
+  const attrs = sheet.attributes ?? {};
+  switch (entry.kind) {
+    case "skill": {
+      const listed = recordValue(entry, sheet.skills);
+      if (listed !== undefined) return listed;
+      return typeof entry.base === "function" ? entry.base(attrs) : (entry.base ?? 0);
+    }
+    case "characteristic":
+      return recordValue(entry, attrs) ?? recordValue(entry, sheet.skills) ?? 0;
+    case "sanity":
+      return sheet.sanity ?? recordValue(entry, sheet.skills) ?? attrs["意志"] ?? 0;
+    case "luck":
+      return recordValue(entry, sheet.skills) ?? recordValue(entry, attrs) ?? 50;
+  }
+}
+
 function coc7Threshold(skill: number, difficulty: string | undefined): number {
   if (difficulty === "hard") return Math.floor(skill / 2);
   if (difficulty === "extreme") return Math.floor(skill / 5);
@@ -199,7 +228,10 @@ function coc7D100(rands: ReadonlyArray<BcdiceRand>): number {
  * fall back to ability mod 0.
  */
 function dnd5eMod(skill: string, sheet: CharacterSheet): number {
-  const abilityName = DND5E_SKILL_ABILITY[skill];
+  // A straight ability check (力量/STR …, #81) uses that ability itself.
+  const ability = findSkill("dnd5e", skill);
+  const abilityName =
+    DND5E_SKILL_ABILITY[skill] ?? (ability?.kind === "characteristic" ? ability.zh : undefined);
   const abilityScore = abilityName !== undefined ? (sheet.attributes?.[abilityName] ?? 10) : 10;
   const abilityMod = Math.floor((abilityScore - 10) / 2);
 

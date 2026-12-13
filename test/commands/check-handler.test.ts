@@ -140,3 +140,33 @@ describe("/check handler", () => {
     expect(intents).toEqual([]);
   });
 });
+
+describe("/check <skill> request — placed on the standard vocabulary (#81)", () => {
+  test("a placeable request is registered under its standard name", async () => {
+    const intents: { actor: string; skill: string }[] = [];
+    const replies: string[] = [];
+    const handler = createCheckHandler({
+      sessionFor: () => makeSession([], [], intents),
+      resolveActor: (id) => actorId(id),
+      reply: async (t) => void replies.push(t),
+      resolveSkill: async () => ({ skill: "侦查" }),
+    });
+    await handler(event({ options: { skill: "目击" } }));
+    expect(intents).toEqual([{ actor: "player-1", skill: "侦查" }]);
+    expect(replies[0]).toContain("侦查");
+  });
+
+  test("an unplaceable request is answered with the refusal, not queued", async () => {
+    const intents: { actor: string; skill: string }[] = [];
+    const replies: string[] = [];
+    const handler = createCheckHandler({
+      sessionFor: () => makeSession([], [], intents),
+      resolveActor: (id) => actorId(id),
+      reply: async (t) => void replies.push(t),
+      resolveSkill: async () => ({ refusal: "「乱写」不是本系统的标准检定项" }),
+    });
+    await handler(event({ options: { skill: "乱写" } }));
+    expect(intents).toEqual([]);
+    expect(replies).toEqual(["「乱写」不是本系统的标准检定项"]);
+  });
+});

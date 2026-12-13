@@ -1,6 +1,7 @@
 import type { ActorId } from "../../domain/ids.js";
 import type { CheckSessionHandle } from "../../runtime/check-session.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
+import type { SkillResolution } from "../../ports/skill-resolver.js";
 
 /**
  * check-handler.ts — the `/check <advantage?>` handler (ADR-0013, #44), wired in
@@ -27,6 +28,24 @@ export interface CheckHandlerDeps {
   readonly resolveActor: (invokerId: string) => ActorId;
   /** Reply to the invoker (live: ephemeral interaction reply; tests: stub). */
   readonly reply: (text: string) => Promise<void>;
+  /**
+   * #81 — place the requested skill on the campaign's standard vocabulary, so
+   * the request and the DM's later `call_check` name the same entry (the #54
+   * intent clears) and an unplaceable name is answered, not queued. Returns
+   * the standard name, or the refusal to show. Absent → the name is kept as typed.
+   */
+  readonly resolveSkill?: (
+    event: CommandEvent,
+    text: string,
+  ) => Promise<{ readonly skill: string } | { readonly refusal: string }>;
+}
+
+/** Shape a resolver's answer for {@link CheckHandlerDeps.resolveSkill}. */
+export function toSkillAnswer(
+  res: SkillResolution,
+  refusal: () => string,
+): { readonly skill: string } | { readonly refusal: string } {
+  return res.ok ? { skill: res.entry.zh } : { refusal: refusal() };
 }
 
 /**
@@ -62,8 +81,14 @@ export function createCheckHandler(deps: CheckHandlerDeps): CommandHandler {
     // #54 检定硬请求地板：nothing pending, but the player named a skill → register a
     // hard request the engine forces in front of the DM (DM 定 DC). Without a skill
     // there is nothing to request — keep the friendly nothing-to-roll reply.
-    const skill = event.options["skill"]?.trim();
-    if (skill) {
+    const asked = event.options["skill"]?.trim();
+    if (asked) {
+      const answer = deps.resolveSkill ? await deps.resolveSkill(event, asked) : { skill: asked };
+      if ("refusal" in answer) {
+        await deps.reply(answer.refusal);
+        return;
+      }
+      const { skill } = answer;
       session.requestCheck(actor, skill);
       await deps.reply(`已记下你要的检定「${skill}」，等 DM 定难度后再掷。`);
       return;

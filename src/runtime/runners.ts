@@ -28,6 +28,7 @@ import { CARD_ASSISTANT_PERSONA } from "./card-creation.js";
 import { CheckSessionTable } from "./check-session.js";
 import type { QueryHandle, QueryRunner, QueryRunnerContext, RoomMessage } from "./dispatcher.js";
 import type { DicePort } from "../ports/dice.js";
+import type { SkillResolverPort } from "../ports/skill-resolver.js";
 import type { TraceSink } from "../ports/trace-sink.js";
 
 /**
@@ -121,6 +122,12 @@ export interface RunnerDeps {
    * the roll turn into that session's inbox. Optional + additive.
    */
   readonly checkSessions?: CheckSessionTable;
+  /**
+   * #81 — maps a GM's check name to a standard entry of the campaign's system
+   * (exact, then the Jev judge), refusing what it can't place. Absent → the
+   * legacy free-string `call_check`.
+   */
+  readonly skillResolver?: SkillResolverPort;
   /**
    * Observability (v2 调优基建): builds a {@link TraceSink} for one AIDM session
    * so every agent's stream (AIDM + its NPCs) is recorded — context received,
@@ -231,7 +238,15 @@ export function makeRunners(deps: RunnerDeps): Runners {
     if (ctx.firstMessage) inbox.deliverTurn(ctx.firstMessage.turn);
 
     void runDmDriver({
-      runQuery: () => dmQueryStream(referee, systemPrompt),
+      runQuery: () =>
+        dmQueryStream(
+          referee,
+          systemPrompt,
+          deps.skillResolver && {
+            system: bible?.system ?? "coc7",
+            resolver: deps.skillResolver,
+          },
+        ),
       // #55 — the session stops when globally inactive OR this room is paused.
       isSessionActive: () => deps.isSessionActive() && !(deps.isPaused?.(ctx.room) ?? false),
       onError: (e) => onError(`aidm:${ctx.room}`, e),

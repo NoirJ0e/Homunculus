@@ -39,7 +39,11 @@ const OPTIONS = {
 };
 const CASES = [
   ["铁拳·冈，你踏进大堂——把那次目击检定掷出来，告诉我你看见了什么。", "spot_hidden", true],
-  ["周慎，七个陌生符文就在你指甲缝里——把那次神秘学检定掷出来，你认得出这排东西吗？", "occult", true],
+  [
+    "周慎，七个陌生符文就在你指甲缝里——把那次神秘学检定掷出来，你认得出这排东西吗？",
+    "occult",
+    true,
+  ],
   ["你屏住呼吸贴在门上，仔细听隔壁的动静。", "listen", true],
   ["察言观色一下，看他是不是在撒谎。", "psychology", true],
   ["你试着给他包扎止血。", "first_aid", true],
@@ -70,7 +74,9 @@ const CASES = [
   ["众人走进茶馆坐下，点了一壶龙井。", "none", false],
   ["你们沿着官道继续前行，天色渐渐暗了下来。", "none", false],
 ];
-let ok = 0, okCheck = 0, cost = 0;
+let ok = 0,
+  okCheck = 0,
+  cost = 0;
 const rows = [];
 for (const [line, want, isCheck] of CASES) {
   const t0 = performance.now();
@@ -81,24 +87,44 @@ for (const [line, want, isCheck] of CASES) {
       model: "typesafe/jev-1.14",
       state: ["跑团（克苏鲁的呼唤 7 版）。主持人（DM）刚刚对玩家说：", line],
       questions: {
-        is_check: { type: "noul", instructions: "DM 这句话是在要求某个角色进行一次技能、属性或理智检定（掷骰）吗？" },
-        skill: { type: "choice", instructions: "DM 要求的是哪一项检定？如果不是在要求检定，选 none。", criteria: OPTIONS },
+        is_check: {
+          type: "noul",
+          instructions: "DM 这句话是在要求某个角色进行一次技能、属性或理智检定（掷骰）吗？",
+        },
+        skill: {
+          type: "choice",
+          instructions: "DM 要求的是哪一项检定？如果不是在要求检定，选 none。",
+          criteria: OPTIONS,
+        },
       },
     }),
   });
   const ms = Math.round(performance.now() - t0);
   const body = await res.json();
-  if (!res.ok) { console.log(res.status, JSON.stringify(body).slice(0, 600)); process.exit(1); }
+  if (!res.ok) {
+    console.log(res.status, JSON.stringify(body).slice(0, 600));
+    process.exit(1);
+  }
   const sk = body.skill ?? body.answers?.skill ?? body;
   const ic = body.is_check ?? body.answers?.is_check;
   const pick = sk.choice;
-  const top2 = Object.entries(sk.probabilities ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${k}:${v.toFixed(2)}`).join(" ");
+  const top2 = Object.entries(sk.probabilities ?? {})
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([k, v]) => `${k}:${v.toFixed(2)}`)
+    .join(" ");
   const pYes = ic?.noul ?? ic?.probability ?? ic?.value;
-  const hit = pick === want; ok += hit;
-  const checkHit = (pYes >= 0.5) === isCheck; okCheck += checkHit;
+  const hit = pick === want;
+  ok += hit;
+  const checkHit = pYes >= 0.5 === isCheck;
+  okCheck += checkHit;
   cost += body.usage?.cost ?? 0;
-  rows.push(`${hit ? "✅" : "❌"} ${checkHit ? "✅" : "❌"} ${String(ms).padStart(4)}ms  want=${want.padEnd(14)} got=${String(pick).padEnd(14)} conf=${sk.confidence?.toFixed(2)} [${top2}] isCheck=${pYes?.toFixed?.(2)}  「${line.slice(0, 24)}」`);
+  rows.push(
+    `${hit ? "✅" : "❌"} ${checkHit ? "✅" : "❌"} ${String(ms).padStart(4)}ms  want=${want.padEnd(14)} got=${String(pick).padEnd(14)} conf=${sk.confidence?.toFixed(2)} [${top2}] isCheck=${pYes?.toFixed?.(2)}  「${line.slice(0, 24)}」`,
+  );
   if (rows.length === 1) console.log("raw sample:", JSON.stringify(body).slice(0, 700));
 }
 console.log(rows.join("\n"));
-console.log(`\nskill: ${ok}/${CASES.length}   is_check: ${okCheck}/${CASES.length}   total cost: $${cost.toFixed(6)}`);
+console.log(
+  `\nskill: ${ok}/${CASES.length}   is_check: ${okCheck}/${CASES.length}   total cost: $${cost.toFixed(6)}`,
+);

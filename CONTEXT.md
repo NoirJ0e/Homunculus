@@ -79,6 +79,7 @@ TS 引擎（v2 主体）= 进程内 MCP 工具裁判 + 共享状态
 - **零摩擦开团（bot-as-admin + 频道路由的 skill 注入；skill=role/channel=which role；topic 存路由指针、本体在 soul-store）**：见 [ADR-0011]。
 - **开卡→审卡→开场 命令驱动生命周期 + 战役持久化（slash command 管状态、文本管内容；审卡只认权威状态+owner /批准；JSON 按 campaign 分目录）**：见 [ADR-0012]。
 - **机械域引擎 = BCDice（npm 进程内库实现 DicePort，卡仍归我们；取代 SealDice 边车，修订 ADR-0001）**：见 [ADR-0013]。
+- **检定项 = 规则系统标准词表（卡上未列 → 规则书基础值），非标准说法由 Jev 判定，归不了就拒绝并给候选**：见 [ADR-0015]。
 
 ## 寄存待啃（尚未设计）
 

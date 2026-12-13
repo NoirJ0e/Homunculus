@@ -59,7 +59,12 @@ import { createVerifyCardHandler } from "./runtime/commands/verify-card-handler.
 import { createCloseCardHandler } from "./runtime/commands/close-card-handler.js";
 import { createApproveHandler } from "./runtime/commands/approve-handler.js";
 import { createAddAiSeatHandler } from "./runtime/commands/add-ai-seat-handler.js";
-import { createCheckHandler } from "./runtime/commands/check-handler.js";
+import { createCheckHandler, toSkillAnswer } from "./runtime/commands/check-handler.js";
+import {
+  ExactSkillResolver,
+  JevSkillResolver,
+  refusalText,
+} from "./adapters/skills/skill-resolvers.js";
 import { createRollHandler } from "./runtime/commands/roll-handler.js";
 import { createPauseHandler } from "./runtime/commands/pause-handler.js";
 import { PauseRegistry } from "./runtime/pause-registry.js";
@@ -169,7 +174,18 @@ const makeTraceSink =
     ? (campaign: CampaignId, runId: string) => new FileTraceSink(dataDir, campaign, runId)
     : undefined;
 
+// #81 — check names → the system's standard entries: exact, then the Jev judge
+// (OpenRouter) when a key is set; whatever can't be placed is refused, never 0.
+const skillResolver = cfg.openrouterKey
+  ? new JevSkillResolver({
+      apiKey: cfg.openrouterKey,
+      onError: (e) => console.error("[skill-judge]", e),
+    })
+  : new ExactSkillResolver();
+console.log(`[skills] check names: ${cfg.openrouterKey ? "exact + Jev judge" : "exact only"}`);
+
 const runners = makeRunners({
+  skillResolver,
   onTable: (campaign, referee) => void referees.set(campaign, referee),
   say,
   makeSubstrate: (campaign, speakers) => new WebSubstrate(hub, campaign, speakers),
@@ -338,6 +354,11 @@ const commandSet = createCommandSet({
     sessionFor: (room) => checkSessions.get(room),
     resolveActor: (invokerId) => actorId(invokerId),
     reply,
+    resolveSkill: async (event, text) => {
+      const system = systemFor(event);
+      const res = await skillResolver.resolve(system, text);
+      return toSkillAnswer(res, () => refusalText(system, text, res));
+    },
   }),
   roll: createRollHandler({ evaluator: bcdiceEvaluator, systemFor, post: sayAsync(DICE), reply }),
   pause: createPauseHandler({ pause: (room) => pauseRegistry.pause(room), reply }),

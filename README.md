@@ -33,6 +33,7 @@ npm run e2e               # Playwright smoke against the fake DM (needs vp build
 | `HOST` | optional | Bind address (default `127.0.0.1`). See *Playing from your phone*. |
 | `HUMAN_ID` / `HUMAN_NAME` | optional | Your seat id and name (default `player` / `玩家`). To resume a Discord-era campaign, set `HUMAN_ID` to the user id its roster holds. |
 | `DATA_DIR` | optional | File-store root (default `./data`, gitignored). |
+| `OPENROUTER_KEY` | optional | Check-name judge (ADR-0015, TypeSafe Jev): maps a non-standard check name (目击) to the standard entry (侦查). Unset → exact standard names only; others are refused with the list. |
 | `HOMUNCULUS_DEFAULT_ARCHETYPE` | optional | Default AI-seat / genesis archetype (default `战士`). |
 
 The server binds loopback by default and has no auth — it is a single-player app.

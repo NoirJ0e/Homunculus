@@ -1,6 +1,6 @@
 import { query, type Options } from "@anthropic-ai/claude-agent-sdk";
 import type { Referee } from "../../engine/referee.js";
-import { createDmMcpServer } from "./engine-mcp.js";
+import { createDmMcpServer, type DmSkillOptions } from "./engine-mcp.js";
 
 /**
  * sdk-runner.ts — the live Agent-SDK glue (ADR-0010). NOT unit-tested: it is the
@@ -70,7 +70,11 @@ export async function npcGenerate(
  * engine's MCP tools. allowedTools is a strict allowlist of the two engine
  * tools, so the DM cannot reach the SDK's built-in Bash/file tools.
  */
-export function dmQueryStream(referee: Referee, systemPrompt: string): AsyncIterable<unknown> {
+export function dmQueryStream(
+  referee: Referee,
+  systemPrompt: string,
+  skills?: DmSkillOptions,
+): AsyncIterable<unknown> {
   return query({
     prompt:
       "【准备】如果 narrate / nominate / call_check / advance_milestone 等 engine 工具没有直接列在你的可用工具里（它们可能是延迟加载的），先调用一次 ToolSearch 用 `select:mcp__engine__narrate,mcp__engine__nominate,mcp__engine__call_check,mcp__engine__advance_milestone,mcp__engine__discover_lead,mcp__engine__advance_clock` 把它们加载进来，再开始。" +
@@ -82,7 +86,7 @@ export function dmQueryStream(referee: Referee, systemPrompt: string): AsyncIter
     options: {
       ...ISOLATED,
       systemPrompt,
-      mcpServers: { engine: createDmMcpServer(referee) },
+      mcpServers: { engine: createDmMcpServer(referee, skills) },
       allowedTools: [
         "mcp__engine__narrate",
         "mcp__engine__nominate",

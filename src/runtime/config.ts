@@ -18,6 +18,8 @@ export interface RuntimeConfig {
   readonly humanName: string;
   /** Default archetype for v1 one-click teammate genesis. */
   readonly defaultArchetype: string;
+  /** #81 OpenRouter key for the Jev skill judge; absent → exact names only. */
+  readonly openrouterKey?: string;
   /** #53 一次 NPC 生成尝试的超时上限 (ms) — wraps AgentNpc.generate. */
   readonly npcGenTimeoutMs: number;
   /** #53 NPC 生成的总尝试次数 = 1 次初次 + N 次重试. */
@@ -43,6 +45,7 @@ export function buildRuntimeConfig(env: NodeJS.ProcessEnv): RuntimeConfig {
     humanId: env.HUMAN_ID || "player",
     humanName: env.HUMAN_NAME || "玩家",
     defaultArchetype: env.HOMUNCULUS_DEFAULT_ARCHETYPE ?? "战士",
+    ...(env.OPENROUTER_KEY?.trim() && { openrouterKey: env.OPENROUTER_KEY.trim() }),
     npcGenTimeoutMs: intEnv(env, "NPC_GEN_TIMEOUT_MS", 30_000),
     npcGenMaxAttempts: intEnv(env, "NPC_GEN_MAX_ATTEMPTS", 3),
     npcGenTotalBudgetMs: intEnv(env, "NPC_GEN_TOTAL_BUDGET_MS", 90_000),

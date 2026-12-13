@@ -113,13 +113,23 @@ describe("BcdiceDice — CoC7", () => {
     expect(cmd).toBe("CC<=12");
   });
 
-  test("unknown skill defaults to threshold 0", async () => {
+  test("#81 an unlisted STANDARD skill rolls its rulebook base, not 0", async () => {
     let cmd = "";
     const dice = new BcdiceDice(
       cardsOf(coc7({ 侦查: 60 })),
       stubEval(evResult({}), (_s, c) => (cmd = c)),
     );
     await dice.roll({ actorId: p1, skill: "潜行" });
+    expect(cmd).toBe("CC<=20");
+  });
+
+  test("a name outside the vocabulary keeps the literal lookup (0 when absent) — upstream refuses these", async () => {
+    let cmd = "";
+    const dice = new BcdiceDice(
+      cardsOf(coc7({ 侦查: 60 })),
+      stubEval(evResult({}), (_s, c) => (cmd = c)),
+    );
+    await dice.roll({ actorId: p1, skill: "瞎编技能" });
     expect(cmd).toBe("CC<=0");
   });
 

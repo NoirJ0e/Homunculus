@@ -7,6 +7,18 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import { actorId, sceneId } from "../../domain/ids.js";
 import type { Referee } from "../../engine/referee.js";
+import type { RuleSystem } from "../../domain/campaign.js";
+import { standardNames } from "../../domain/skills.js";
+import type { SkillResolverPort } from "../../ports/skill-resolver.js";
+import { refusalText } from "../skills/skill-resolvers.js";
+
+/** #81 — the campaign's system + resolver: `call_check` names a STANDARD entry
+ *  (or is refused with candidates) instead of a free string that misses the
+ *  sheet and silently rolls against 0. Absent → the legacy pass-through. */
+export interface DmSkillOptions {
+  readonly system: RuleSystem;
+  readonly resolver: SkillResolverPort;
+}
 
 /**
  * Engine-as-MCP-referee adapter (ADR-0009). Wraps the pure {@link Referee}'s
@@ -21,7 +33,7 @@ import type { Referee } from "../../engine/referee.js";
  * (ADR-0002): the DM server carries `narrate` (and, in later slices, the state
  * writes); the NPC server never will. This slice (#15) ships the DM `narrate`.
  */
-export function dmTools(referee: Referee): SdkMcpToolDefinition<any>[] {
+export function dmTools(referee: Referee, skills?: DmSkillOptions): SdkMcpToolDefinition<any>[] {
   return [
     tool(
       "narrate",
@@ -46,7 +58,10 @@ export function dmTools(referee: Referee): SdkMcpToolDefinition<any>[] {
     ),
     tool(
       "call_check",
-      "AIDM 喊检定：对某个角色就某项技能/难度发起检定（只喊不掷）。引擎登记为待掷，待该角色自己 roll 时由骰子裁决。mode 区分 check（属性检定，默认）与 attack（攻击骰，difficulty=目标 AC）。仅 DM 可用。",
+      "AIDM 喊检定：对某个角色就某项技能/难度发起检定（只喊不掷）。引擎登记为待掷，待该角色自己 roll 时由骰子裁决。mode 区分 check（属性检定，默认）与 attack（攻击骰，difficulty=目标 AC）。仅 DM 可用。" +
+        (skills
+          ? `skill 用本系统的标准检定名（卡上没写的技能按规则书基础值判定）：${standardNames(skills.system)}。说法不标准时引擎会自动归一；归不了会拒绝并给出候选，换标准名重喊即可。`
+          : ""),
       {
         actor: z.string(),
         skill: z.string(),
@@ -54,9 +69,23 @@ export function dmTools(referee: Referee): SdkMcpToolDefinition<any>[] {
         mode: z.enum(["check", "attack"]).optional(),
       },
       async (args) => {
-        await referee.callCheck(actorId(args.actor), args.skill, args.difficulty, args.mode);
+        let skill = args.skill;
+        let note = "";
+        // Attacks name a weapon/attack, not a check entry: left as-is.
+        if (skills && args.mode !== "attack") {
+          const res = await skills.resolver.resolve(skills.system, args.skill);
+          if (!res.ok) {
+            return {
+              content: [{ type: "text", text: refusalText(skills.system, args.skill, res) }],
+              isError: true,
+            };
+          }
+          skill = res.entry.zh;
+          if (skill !== args.skill) note = `（「${args.skill}」按「${skill}」登记）`;
+        }
+        await referee.callCheck(actorId(args.actor), skill, args.difficulty, args.mode);
         return {
-          content: [{ type: "text", text: `check called on ${args.actor}: ${args.skill}` }],
+          content: [{ type: "text", text: `check called on ${args.actor}: ${skill}${note}` }],
         };
       },
     ),
@@ -142,8 +171,11 @@ export function npcTools(referee: Referee): SdkMcpToolDefinition<any>[] {
 }
 
 /** Build the DM's in-process MCP tool server (the engine's referee surface). */
-export function createDmMcpServer(referee: Referee): McpSdkServerConfigWithInstance {
-  return createSdkMcpServer({ name: "engine", version: "0.1.0", tools: dmTools(referee) });
+export function createDmMcpServer(
+  referee: Referee,
+  skills?: DmSkillOptions,
+): McpSdkServerConfigWithInstance {
+  return createSdkMcpServer({ name: "engine", version: "0.1.0", tools: dmTools(referee, skills) });
 }
 
 /** Build the NPC's in-process MCP tool server — the `roll`-only partition. */

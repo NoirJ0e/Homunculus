@@ -31,6 +31,7 @@ import type { SoulStore } from "../src/ports/soul-store.js";
 import type { CharacterSheet } from "../src/ports/card-store.js";
 import type { CampaignBible } from "../src/domain/campaign.js";
 import type { TraceEvent } from "../src/ports/trace-sink.js";
+import { ExactSkillResolver, JevSkillResolver } from "../src/adapters/skills/skill-resolvers.js";
 
 const ZHOU = A("npc-zhoushen");
 const TIE = A("npc-tiequan");
@@ -163,7 +164,16 @@ async function main(): Promise<void> {
   const tapAidm = table.observe?.("aidm");
   let msgs = 0;
   try {
-    for await (const msg of dmQueryStream(table.referee, table.systemPrompt)) {
+    // #81 — the production check-name path: exact, then the Jev judge (if keyed).
+    const key = process.env.OPENROUTER_KEY?.trim();
+    const resolver = key
+      ? new JevSkillResolver({ apiKey: key, onError: (e) => step(`⚠️ skill judge: ${String(e)}`) })
+      : new ExactSkillResolver();
+    step(`技能名解析：${key ? "exact + Jev" : "exact only"}`);
+    for await (const msg of dmQueryStream(table.referee, table.systemPrompt, {
+      system: "coc7",
+      resolver,
+    })) {
       msgs += 1;
       tapAidm?.(msg);
       for (const ev of messageToTraceEvents("aidm", runId, msg)) {
