@@ -81,7 +81,7 @@ export function Scene({
         }
       />
 
-      {lobby && <CampaignList />}
+      {lobby && <CampaignList online={room.online} />}
       {desktop && tablePanel}
       {card && room.drafts?.chargen && (
         <ChargenPanel
