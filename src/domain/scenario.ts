@@ -1,0 +1,171 @@
+/**
+ * scenario.ts — an investigation scenario as a SITUATION, not a plot (ADR-0017).
+ *
+ * A graph, not a tree: people, places and events are nodes; clues are the
+ * edges (a clue found at one node can open up others). Players move in any
+ * order; every core conclusion is reachable along several paths; clocks and
+ * proactive nodes keep the world moving when nobody does. Everything refers
+ * to everything else by id, so the engine can check the structure (see
+ * `scenario-check.ts`) and hold the running state, while the DM pulls what it
+ * needs.
+ *
+ * The same shape is a 母本 (a campaign-agnostic scenario, in the library) and
+ * the copy a campaign adapts and runs.
+ */
+
+/** An unchangeable fact of the truth. Play may never contradict it. */
+export interface Fact {
+  readonly id: string;
+  readonly text: string;
+}
+
+export interface Truth {
+  /** What really happened, who, why — short enough to hold in one's head. */
+  readonly summary: string;
+  readonly facts: readonly Fact[];
+}
+
+/** A conclusion the players must (core) or may reach. Core ones carry the
+ *  story forward; they are what the milestones are. */
+export interface Revelation {
+  readonly id: string;
+  readonly text: string;
+  readonly core: boolean;
+  /** The facts this conclusion uncovers. */
+  readonly facts: readonly string[];
+}
+
+/** How a clue reaches the players. Redundancy must span kinds: three clues of
+ *  one kind tend to fail together. */
+export type ClueVector = "document" | "social" | "trace" | "proactive";
+
+export interface Clue {
+  readonly id: string;
+  readonly text: string;
+  /** The conclusion it points to. */
+  readonly revelation: string;
+  readonly vector: ClueVector;
+  /** core: found by looking in the right place with the right means, never
+   *  behind a roll. bonus: extra colour or leverage, may need a check. */
+  readonly tier: "core" | "bonus";
+  /** Where it can be found: npc / location / proactive-node / clock ids. More
+   *  than one = the clue survives losing any one of them. */
+  readonly carriers: readonly string[];
+  /** Nodes (npc / location ids) finding it opens up — the graph's edges. */
+  readonly leadsTo: readonly string[];
+  /** The facts it rests on (no clue may float free of the truth). */
+  readonly facts: readonly string[];
+  /** A skill that must succeed to get it — bonus clues only. */
+  readonly check?: string;
+}
+
+/** What is left when a carrier is gone (an NPC killed, a place burned): the
+ *  trace it leaves, and where each of its clues goes instead. */
+export interface OnLost {
+  readonly remains: string;
+  /** clue id → the carrier that takes it over. */
+  readonly moves: Readonly<Record<string, string>>;
+}
+
+export interface Lie {
+  /** What they lie about (a fact or clue id). */
+  readonly about: string;
+  readonly why: string;
+  /** Clue ids that expose it. */
+  readonly exposedBy: readonly string[];
+}
+
+export interface Reaction {
+  /** What sets them off ("被问到码头那晚", "调查员闯进教堂"). */
+  readonly trigger: string;
+  readonly action: string;
+}
+
+export interface Npc {
+  readonly id: string;
+  readonly name: string;
+  readonly motive: string;
+  readonly resources: string;
+  readonly secret: string;
+  /** Fact or clue ids they know. */
+  readonly knows: readonly string[];
+  readonly lies: readonly Lie[];
+  readonly reactsTo: readonly Reaction[];
+  readonly onDeath: OnLost;
+}
+
+export interface Location {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly onDestroyed: OnLost;
+}
+
+export interface ClockSegment {
+  readonly text: string;
+  /** What concretely changes in the world (who dies, what is sealed). */
+  readonly consequence: string;
+  /** Clue ids this step releases into the world. */
+  readonly clues: readonly string[];
+}
+
+/** What happens if nobody acts, step by step; the last step is the doom. */
+export interface Clock {
+  readonly id: string;
+  readonly name: string;
+  readonly segments: readonly ClockSegment[];
+}
+
+export type ProactiveTrigger = "stall" | "gap" | "killed" | "loud" | "clock";
+
+/** The world coming to the players: who turns up, bringing which clues. */
+export interface ProactiveNode {
+  readonly id: string;
+  readonly trigger: ProactiveTrigger;
+  /** The concrete condition ("停滞 3 拍", "杀了沈管家"). */
+  readonly when: string;
+  readonly who: string;
+  readonly delivers: readonly string[];
+}
+
+export interface HorrorBeat {
+  readonly id: string;
+  readonly text: string;
+  /** The node it happens at. */
+  readonly at: string;
+}
+
+export interface Ending {
+  readonly id: string;
+  readonly text: string;
+  /** Revelation ids it needs. */
+  readonly requires: readonly string[];
+  /** A doom: the clock ran out. */
+  readonly bad: boolean;
+  /** The clock whose last step brings it (bad endings). */
+  readonly clock?: string;
+}
+
+/** What the players may know before play — all the owner sees by default. */
+export interface PublicPart {
+  readonly hook: string;
+  readonly background: string;
+}
+
+export interface Scenario {
+  readonly title: string;
+  readonly system: "coc7";
+  readonly tone: string;
+  readonly public: PublicPart;
+  readonly truth: Truth;
+  readonly revelations: readonly Revelation[];
+  readonly clues: readonly Clue[];
+  readonly npcs: readonly Npc[];
+  readonly locations: readonly Location[];
+  readonly clocks: readonly Clock[];
+  readonly proactive: readonly ProactiveNode[];
+  readonly horror: readonly HorrorBeat[];
+  readonly endings: readonly Ending[];
+  /** The nodes open from the first scene. */
+  readonly opening: readonly string[];
+}
