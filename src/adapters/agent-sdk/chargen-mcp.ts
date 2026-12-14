@@ -15,7 +15,7 @@ import type { Coc7Chargen, ChargenResult, StageReply } from "../../runtime/coc7-
  */
 /** API property names must be ASCII: the tool takes abbreviations, the state
  *  machine keeps the zh names sheets are keyed by. */
-const CHAR_KEYS = {
+export const CHAR_KEYS = {
   str: "力量",
   con: "体质",
   dex: "敏捷",
@@ -26,7 +26,7 @@ const CHAR_KEYS = {
   edu: "教育",
 } as const;
 
-const reply = (r: StageReply) => ({
+export const reply = (r: StageReply) => ({
   content: [{ type: "text" as const, text: r.text }],
   ...(!r.ok && { isError: true }),
 });

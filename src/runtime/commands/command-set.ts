@@ -21,6 +21,8 @@ export interface CommandSetHandlers {
   readonly createCharacterCard: CommandHandler;
   readonly verifyCard: CommandHandler;
   readonly closeCard: CommandHandler;
+  /** The card panel's 「掷属性」/「选这版」 buttons (#84). */
+  readonly chargenDice: CommandHandler;
   readonly startGame: CommandHandler;
   readonly approve: CommandHandler;
   readonly setRoster: CommandHandler;
@@ -45,6 +47,9 @@ export function createCommandSet(handlers: CommandSetHandlers): CommandRegistrat
     { name: "verify-card", scope: "player", handler: handlers.verifyCard },
     // #66 — leaving your own card panel needs no seat.
     { name: "close-card", scope: "any", handler: handlers.closeCard },
+    // #84 — the player's own characteristic dice in the card room.
+    { name: "chargen-roll", scope: "player", handler: handlers.chargenDice },
+    { name: "chargen-choose", scope: "player", handler: handlers.chargenDice },
     { name: "start-game", scope: "owner", handler: handlers.startGame },
     { name: "approve", scope: "owner", handler: handlers.approve },
     // "any" (not "owner") so it can BOOTSTRAP ownership: owner-scoped commands

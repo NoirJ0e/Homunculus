@@ -95,7 +95,7 @@ test("lobby: lists campaigns; chatting with the concierge lands on the new campa
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("card room: 开卡 → chat → live draft → 提交审卡 shows the verdict → 关闭 back to the table", async ({
+test("card room: 开卡 → roll my own characteristics → chat → live draft → 提交审卡 → 关闭 back to the table", async ({
   page,
   isMobile,
 }) => {
@@ -103,7 +103,20 @@ test("card room: 开卡 → chat → live draft → 提交审卡 shows the verdi
   await inTools(page, isMobile, () => page.getByRole("button", { name: "开卡" }).click());
   await expect(page).toHaveURL(/\/c\/demo\/s\/card-player$/);
   const panel = page.getByRole("region", { name: "角色卡草稿" });
+  const log = page.getByRole("list", { name: "消息" });
   await expect(panel.getByRole("button", { name: "提交审卡" })).toBeDisabled();
+  await expect(panel).toContainText("还差：人设、属性、技能");
+
+  // The dice are mine (#84): two rolls side by side, pick the second.
+  await panel.getByRole("button", { name: "掷属性（还剩 3 次）" }).click();
+  await expect(log).toContainText("🎲 第 1 版");
+  await panel.getByRole("button", { name: "掷属性（还剩 2 次）" }).click();
+  const versions = panel.getByRole("list", { name: "掷出的属性" });
+  await expect(versions.getByRole("listitem")).toHaveCount(2);
+  await panel.getByRole("button", { name: "选第 2 版" }).click();
+  await expect(log).toContainText("属性落定");
+  await expect(panel.getByRole("button", { name: /掷属性/ })).toHaveCount(0);
+  await expect(panel).toContainText("还差：人设、技能");
 
   await page.getByLabel("你的行动").fill("林默，一个落魄的记者");
   await page.getByRole("button", { name: "发送" }).click();

@@ -14,7 +14,14 @@ import type { Referee } from "../engine/referee.js";
 import { ISOLATED, dmQueryStream } from "../adapters/agent-sdk/sdk-runner.js";
 import { buildConciergePrompt } from "../adapters/agent-sdk/concierge-prompt.js";
 import { createCardMcpServer, type CardDraftTarget } from "../adapters/agent-sdk/card-mcp.js";
-import { buildCardAssistantPrompt } from "../adapters/agent-sdk/card-assistant-prompt.js";
+import {
+  buildCardAssistantPrompt,
+  buildPlayerChargenPrompt,
+} from "../adapters/agent-sdk/card-assistant-prompt.js";
+import {
+  createPlayerChargenMcpServer,
+  PLAYER_CHARGEN_TOOLS,
+} from "../adapters/agent-sdk/player-chargen-mcp.js";
 import type { CampaignBible } from "../domain/campaign.js";
 import { assembleTable } from "./table-assembly.js";
 import { createGenesisMcpServer } from "../adapters/agent-sdk/genesis-mcp.js";
@@ -346,13 +353,26 @@ export function makeCardCreationAssistant(deps: {
     const channel = new StreamInputChannel();
     channels.set(room, channel);
     const bible = campaign !== undefined ? deps.bibleFor?.(campaign) : undefined;
+    // #84 — a CoC7 card is built in stages (the player's dice buttons + these
+    // tools on the session's builder); D&D5e still holds whole drafts.
+    const staged = (bible?.system ?? "coc7") === "coc7";
     const stream = query({
       prompt: channel.iterable,
       options: {
         ...ISOLATED,
-        systemPrompt: buildCardAssistantPrompt(bible),
-        mcpServers: { card: createCardMcpServer(() => deps.resolveDraftTarget(room)) },
-        allowedTools: ["mcp__card__hold_card"],
+        ...(staged
+          ? {
+              systemPrompt: buildPlayerChargenPrompt(bible),
+              mcpServers: {
+                chargen: createPlayerChargenMcpServer(() => deps.resolveDraftTarget(room)?.session),
+              },
+              allowedTools: PLAYER_CHARGEN_TOOLS,
+            }
+          : {
+              systemPrompt: buildCardAssistantPrompt(bible),
+              mcpServers: { card: createCardMcpServer(() => deps.resolveDraftTarget(room)) },
+              allowedTools: ["mcp__card__hold_card"],
+            }),
         permissionMode: "bypassPermissions",
       },
     });

@@ -10,7 +10,9 @@
  * check/roll commands → roll turns); only the DM is fake: it opens, answers each
  * turn, and calls a 侦查 check after every action (a fixed "roll" of 42). The
  * lobby's fake concierge "opens" the demo campaign on the first thing you say;
- * 开卡 opens a card room whose fake assistant drafts a card from your first line.
+ * 开卡 opens a CoC7 card room (#84): the real staged builder and dice buttons,
+ * with a fake assistant that names the persona after what you say and, once
+ * the characteristics are chosen, writes a fixed 记者 skill allocation.
  */
 import { fileURLToPath } from "node:url";
 import { actorId, campaignId, sceneId } from "../src/domain/ids.js";
@@ -18,6 +20,12 @@ import { SceneHub, WebSubstrate, roomOf, type Speaker } from "../src/adapters/we
 import { startWebServer } from "../src/adapters/web/server.js";
 import { LOBBY } from "../src/adapters/web/protocol.js";
 import { PushInbox } from "../src/runtime/push-inbox.js";
+import { Coc7Chargen } from "../src/runtime/coc7-chargen.js";
+import {
+  CardCreationSession,
+  CardCreationSessionTable,
+} from "../src/runtime/card-creation-session.js";
+import { createChargenDiceHandler } from "../src/runtime/commands/chargen-dice-handler.js";
 
 const camp = campaignId("demo");
 const scene = sceneId("main");
@@ -39,6 +47,26 @@ const roster: Array<{ actorId: string; name: string; kind: "human" | "ai"; appro
   { actorId: "player", name: "玩家", kind: "human", approved: false },
   { actorId: "ai:老赵", name: "老赵", kind: "ai", approved: true },
 ];
+const cardSessions = new CardCreationSessionTable((room, drafts) =>
+  hub.publish(room, { kind: "draft", drafts }),
+);
+/** Dice that land the same every run, so the e2e can read them. */
+const seededRng = () => {
+  let i = 0;
+  return () => ((i++ * 7) % 6) / 6 + 0.01;
+};
+const cardSay = (prose: string) =>
+  hub.publish(cardRoom, { kind: "post", speaker: cardHelper, prose });
+const chargenDice = createChargenDiceHandler({
+  sessionTable: cardSessions,
+  post: async (room, prose) =>
+    void hub.publish(room, {
+      kind: "post",
+      speaker: { actorId: actorId("system:骰子"), name: "骰子", kind: "system" },
+      prose,
+    }),
+  reply: async (prose) => void cardSay(prose),
+});
 let started = false;
 let paused = false;
 let pending: string | undefined; // the skill the fake DM called a check on
@@ -69,21 +97,24 @@ const server = await startWebServer(
         return;
       }
       if (route.scene === cardScene) {
-        if (turn.kind !== "prose") return;
+        const session = cardSessions.get(cardRoom);
+        if (turn.kind !== "prose" || !session?.chargen) return;
         const name = turn.text.slice(0, 4);
-        hub.publish(cardRoom, {
-          kind: "draft",
-          drafts: {
-            status: "pending",
-            soul: {
-              id: human.actorId,
-              personaCore: { name, temperament: "沉默", goals: ["找到弟弟"] } as never,
-              episodic: [],
-            },
-            sheet: { system: "coc7", skills: { 侦查: 60 }, occupation: "记者" },
-          },
+        session.chargen.draftPersona({
+          name,
+          background: "报馆跑社会版的记者。",
+          temperament: "沉默",
+          goals: ["找到弟弟"],
+          voice: "话少。",
         });
-        hub.publish(cardRoom, { kind: "post", speaker: cardHelper, prose: `草稿已落：${name}。` });
+        if (session.chargen.snapshot().characteristics)
+          session.chargen.allocateSkills({
+            occupation: "记者",
+            occupationSkills: { 侦查: 35 },
+            interestSkills: {},
+          });
+        session.changed();
+        cardSay(`草稿已落：${name}。`);
         return;
       }
       inbox.deliverTurn(turn.kind === "pass" ? turn : { kind: "prose", prose: turn.text });
@@ -106,7 +137,25 @@ const server = await startWebServer(
     onCommand: async (_route, cmd) => {
       if (cmd.name === "create-character-card") {
         hub.publish(roomOf(camp, scene), { kind: "goto", campaign: camp, scene: cardScene });
-        hub.publish(cardRoom, { kind: "post", speaker: cardHelper, prose: "在这聊你的角色。" });
+        const session = new CardCreationSession({
+          threadId: cardRoom,
+          actorId: human.actorId,
+          campaignId: camp,
+          deliver: () => {},
+          chargen: new Coc7Chargen(seededRng(), "player"),
+        });
+        cardSessions.bind(session);
+        session.changed();
+        cardSay("在这聊你的角色。");
+        return;
+      }
+      if (cmd.name === "chargen-roll" || cmd.name === "chargen-choose") {
+        await chargenDice({
+          name: cmd.name,
+          options: cmd.options ?? {},
+          invokerId: "player",
+          channelId: cardRoom,
+        });
         return;
       }
       if (cmd.name === "verify-card") {

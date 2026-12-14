@@ -13,6 +13,7 @@ function noopHandlers(): CommandSetHandlers {
     createCharacterCard: vi.fn(async () => {}),
     verifyCard: vi.fn(async () => {}),
     closeCard: vi.fn(async () => {}),
+    chargenDice: vi.fn(async () => {}),
     startGame: vi.fn(async () => {}),
     approve: vi.fn(async () => {}),
     setRoster: vi.fn(async () => {}),
@@ -38,7 +39,9 @@ describe("#31 createCommandSet — ADR-0012 initial command set + scopes", () =>
     expect(scopeByName.get("check")).toBe("player"); // #44 roll-trigger
     expect(scopeByName.get("roll")).toBe("player"); // #44 free roll
     expect(scopeByName.get("pause")).toBe("player"); // #55 any seated player may pause
-    expect(set).toHaveLength(10);
+    expect(scopeByName.get("chargen-roll")).toBe("player"); // #84 the card panel's dice
+    expect(scopeByName.get("chargen-choose")).toBe("player");
+    expect(set).toHaveLength(12);
   });
 
   test("wired through the router, an owner invoking set-roster reaches setRoster", async () => {

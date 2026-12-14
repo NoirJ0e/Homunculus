@@ -1,4 +1,5 @@
 import { CampaignList } from "./room/CampaignList.tsx";
+import { ChargenPanel } from "./room/ChargenPanel.tsx";
 import { CheckCard } from "./room/CheckCard.tsx";
 import { Composer } from "./room/Composer.tsx";
 import { DraftPanel } from "./room/DraftPanel.tsx";
@@ -82,7 +83,16 @@ export function Scene({
 
       {lobby && <CampaignList />}
       {desktop && tablePanel}
-      {card && (
+      {card && room.drafts?.chargen && (
+        <ChargenPanel
+          snap={room.drafts.chargen}
+          onRoll={() => command("chargen-roll")}
+          onChoose={(version) => command("chargen-choose", { version: String(version) })}
+          onVerify={() => command("verify-card")}
+          onClose={() => command("close-card")}
+        />
+      )}
+      {card && !room.drafts?.chargen && (
         <DraftPanel
           drafts={room.drafts}
           onVerify={() => command("verify-card")}

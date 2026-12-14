@@ -342,6 +342,7 @@ describe("Web substrate — the open gate over HTTP (#67)", () => {
         createCharacterCard: noop,
         verifyCard: noop,
         closeCard: noop,
+        chargenDice: noop,
         approve: noop,
         setRoster: noop,
         addAiSeat: noop,

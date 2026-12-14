@@ -70,6 +70,7 @@ function makeRouter() {
     createCharacterCard: async () => {},
     verifyCard: async () => {},
     closeCard: async () => {},
+    chargenDice: async () => {},
     approve: async () => {},
     setRoster: createSetRosterHandler({
       rosterStore,

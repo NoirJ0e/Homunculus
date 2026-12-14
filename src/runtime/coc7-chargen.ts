@@ -20,6 +20,13 @@ import { findSkill, SKILLS, type SkillEntry } from "../domain/skills.js";
  *                        numbers turned out to be (the numbers stay locked).
  *   ⑤ finish
  *
+ * Two drivers (#84): the AI-teammate agent ("agent", the strict order above —
+ * it needs the rails) and a human player with the open-card assistant
+ * ("player"): numbers may come before the persona, the persona and the skill
+ * allocation stay editable until the card is submitted. Only the dice are
+ * one-way for both — rolled characteristics can't be traded for point-buy, a
+ * chosen version can't be re-rolled.
+ *
  * Rules are the CoC 7e rulebook's (rolls: 3D6×5 / (2D6+6)×5; point-buy 460,
  * 15–90 each) — a sane standard build, not every optional rule. Randomness is
  * injected so tests are deterministic.
@@ -56,6 +63,26 @@ type RefusedReply = { readonly ok: false; readonly text: string };
 
 const refuse = (text: string): RefusedReply => ({ ok: false, text });
 
+export type ChargenMode = "agent" | "player";
+
+/** Where the card stands, for the player's panel (#84). */
+export interface ChargenSnapshot {
+  readonly persona?: PersonaDraft;
+  /** Rolled versions so far (the roll path), 1-based in the UI. */
+  readonly rolls: readonly Characteristics[];
+  readonly rollsLeft: number;
+  /** Which characteristics path was taken, once one was. */
+  readonly path?: "roll" | "assign";
+  readonly characteristics?: Characteristics;
+  readonly luck?: number;
+  readonly sanity?: number;
+  readonly budgets?: { readonly occupation: number; readonly interest: number };
+  readonly occupation?: string;
+  readonly skills?: Readonly<Record<string, number>>;
+  /** What is still missing before the card can be submitted (empty = done). */
+  readonly missing: readonly string[];
+}
+
 export class Coc7Chargen {
   private rolls: Characteristics[] = [];
   private characteristics: Characteristics | undefined;
@@ -64,9 +91,13 @@ export class Coc7Chargen {
   private occupation: string | undefined;
   private persona: PersonaDraft | undefined;
   private revised = false;
+  private assigned = false;
 
   /** @param rng uniform in [0, 1) */
-  constructor(private readonly rng: () => number) {}
+  constructor(
+    private readonly rng: () => number,
+    private readonly mode: ChargenMode = "agent",
+  ) {}
 
   private d6(): number {
     return 1 + Math.floor(this.rng() * 6);
@@ -75,15 +106,15 @@ export class Coc7Chargen {
   // ── ① characteristics ───────────────────────────────────────────────────
 
   private needPersona(): RefusedReply | undefined {
-    return this.persona ? undefined : refuse("先用 draft_persona 写出人设，再定数值。");
+    if (this.mode === "player" || this.persona) return undefined;
+    return refuse("先用 draft_persona 写出人设，再定数值。");
   }
 
   rollCharacteristics(): StageReply {
     const gate = this.needPersona();
     if (gate) return gate;
     if (this.characteristics) return refuse("属性已经落定，不能再掷。");
-    if (this.rolls.length >= MAX_ROLLS)
-      return refuse(`已经掷满 ${MAX_ROLLS} 次，请用 choose_characteristics 从中选一版。`);
+    if (this.rolls.length >= MAX_ROLLS) return refuse(`已经掷满 ${MAX_ROLLS} 次，请从中选定一版。`);
     const set = {} as Record<(typeof CHARACTERISTICS)[number], number>;
     for (const k of ROLL_3D6) set[k] = (this.d6() + this.d6() + this.d6()) * 5;
     for (const k of ROLL_2D6_6) set[k] = (this.d6() + this.d6() + 6) * 5;
@@ -94,9 +125,7 @@ export class Coc7Chargen {
       ok: true,
       text:
         `第 ${n} 版：${formatChars(set)}（总和 ${sum(set)}）。` +
-        (left > 0
-          ? `还可以再掷 ${left} 次，或用 choose_characteristics 选定某一版。`
-          : "已掷满，请用 choose_characteristics 选定一版。"),
+        (left > 0 ? `还可以再掷 ${left} 次，或选定其中一版。` : "已掷满，请选定其中一版。"),
     };
   }
 
@@ -119,7 +148,7 @@ export class Coc7Chargen {
     if (gate) return gate;
     if (this.characteristics) return refuse("属性已经落定。");
     if (this.rolls.length > 0)
-      return refuse("已经选择了掷骰这条路，不能再手动指定；请从掷出的版本里选。");
+      return refuse("已经走了掷骰这条路，不能再手动指定；请从掷出的版本里选。");
     const missing = CHARACTERISTICS.filter((k) => typeof values[k] !== "number");
     if (missing.length > 0) return refuse(`缺少属性：${missing.join("、")}。`);
     const extra = Object.keys(values).filter(
@@ -139,6 +168,7 @@ export class Coc7Chargen {
       );
     if (sum(set) !== POINT_BUY_TOTAL)
       return refuse(`点数购买总和须为 ${POINT_BUY_TOTAL}，当前 ${sum(set)}。`);
+    this.assigned = true;
     return this.commit(set);
   }
 
@@ -149,7 +179,7 @@ export class Coc7Chargen {
       ok: true,
       text:
         `属性落定：${formatChars(set)}。幸运（引擎投）${this.luck}，理智 ${set.意志}。` +
-        `技能点：职业点 ${set.教育 * 4}（教育×4），兴趣点 ${set.智力 * 2}（智力×2）。下一步 allocate_skills。`,
+        `技能点：职业点 ${set.教育 * 4}（教育×4），兴趣点 ${set.智力 * 2}（智力×2）。下一步分配技能。`,
     };
   }
 
@@ -162,7 +192,7 @@ export class Coc7Chargen {
   }): StageReply {
     const chars = this.characteristics;
     if (!chars) return refuse("先完成属性阶段（掷骰选版，或手动指定）。");
-    if (this.skills) return refuse("技能已经分配过，不能重来。");
+    if (this.skills && this.mode === "agent") return refuse("技能已经分配过，不能重来。");
     if (!input.occupation.trim()) return refuse("缺少职业名。");
 
     const resolve = (table: Readonly<Record<string, number>>) => {
@@ -218,20 +248,26 @@ export class Coc7Chargen {
           .map(([k, v]) => `${k} ${v}`)
           .join("、")}。` +
         (unspent > 0 ? `未用完的 ${unspent} 点作废。` : "") +
-        "数值已全部锁定。如果人设和数值对不上，可以用 revise_persona 修一次人设；之后调用 finish 定稿。",
+        (this.mode === "agent"
+          ? "数值已全部锁定。如果人设和数值对不上，可以用 revise_persona 修一次人设；之后调用 finish 定稿。"
+          : "提交审卡前还可以重新分配。"),
     };
   }
 
   // ── ① / ④ persona ───────────────────────────────────────────────────────
 
   draftPersona(p: PersonaDraft): StageReply {
-    if (this.persona) return refuse("人设初稿已经写过了；数值定完后可以用 revise_persona 修一次。");
+    if (this.persona && this.mode === "agent")
+      return refuse("人设初稿已经写过了；数值定完后可以用 revise_persona 修一次。");
     const checked = checkPersona(p);
     if (!checked.ok) return checked;
     this.persona = checked.persona;
     return {
       ok: true,
-      text: `人设初稿：${this.persona.name}。下一步定属性（掷骰或手动指定，二选一）。`,
+      text:
+        this.mode === "agent" || !this.characteristics
+          ? `人设：${this.persona.name}。下一步定属性（掷骰或手动指定，二选一）。`
+          : `人设：${this.persona.name}。`,
     };
   }
 
@@ -254,15 +290,42 @@ export class Coc7Chargen {
     };
   }
 
+  // ── the player's panel ──────────────────────────────────────────────────
+
+  snapshot(): ChargenSnapshot {
+    const chars = this.characteristics;
+    return {
+      ...(this.persona && { persona: this.persona }),
+      rolls: [...this.rolls],
+      rollsLeft: this.characteristics || this.assigned ? 0 : MAX_ROLLS - this.rolls.length,
+      ...(this.assigned
+        ? { path: "assign" as const }
+        : this.rolls.length > 0 && { path: "roll" as const }),
+      ...(chars && {
+        characteristics: chars,
+        luck: this.luck!,
+        sanity: chars.意志,
+        budgets: { occupation: chars.教育 * 4, interest: chars.智力 * 2 },
+      }),
+      ...(this.occupation && { occupation: this.occupation }),
+      ...(this.skills && { skills: { ...this.skills } }),
+      missing: this.missing(),
+    };
+  }
+
+  private missing(): string[] {
+    return [
+      !this.persona && "人设",
+      !this.characteristics && "属性",
+      !this.skills && "技能",
+    ].filter((m): m is string => typeof m === "string");
+  }
+
   // ── ④ finish ────────────────────────────────────────────────────────────
 
   /** The finished card, or what is still missing. */
   finish(): { ok: true; result: ChargenResult } | RefusedReply {
-    const missing = [
-      !this.persona && "人设",
-      !this.characteristics && "属性",
-      !this.skills && "技能",
-    ].filter(Boolean);
+    const missing = this.missing();
     if (missing.length > 0) return refuse(`还没完成：${missing.join("、")}。`);
     const chars = this.characteristics!;
     return {

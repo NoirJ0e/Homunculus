@@ -57,6 +57,8 @@ import { createStartGameHandler } from "./runtime/commands/start-game-handler.js
 import { createCreateCharacterCardHandler } from "./runtime/commands/create-character-card-handler.js";
 import { createVerifyCardHandler } from "./runtime/commands/verify-card-handler.js";
 import { createCloseCardHandler } from "./runtime/commands/close-card-handler.js";
+import { createChargenDiceHandler } from "./runtime/commands/chargen-dice-handler.js";
+import { Coc7Chargen } from "./runtime/coc7-chargen.js";
 import { createApproveHandler } from "./runtime/commands/approve-handler.js";
 import { createAddAiSeatHandler } from "./runtime/commands/add-ai-seat-handler.js";
 import { createCheckHandler, toSkillAnswer } from "./runtime/commands/check-handler.js";
@@ -299,6 +301,14 @@ const commandSet = createCommandSet({
     resolveCampaign,
     startAssistant: cardAssistant.start,
     postOnboarding: sayAsync(CARD_ASSISTANT),
+    // #84 — a CoC7 card is built in stages; the player rolls their own dice.
+    chargenFor: (event) =>
+      systemFor(event) === "coc7" ? new Coc7Chargen(Math.random, "player") : undefined,
+  }),
+  chargenDice: createChargenDiceHandler({
+    sessionTable: cardSessions,
+    post: sayAsync(DICE),
+    reply,
   }),
   // #35 — the stateful 审卡反馈环; BIND on pass.
   verifyCard: createVerifyCardHandler({
@@ -317,6 +327,12 @@ const commandSet = createCommandSet({
     soulStoreFor,
     cardWriter,
     rosterStore,
+    notReady: (event) => {
+      const missing = cardSessions
+        .get(event.threadId ?? event.channelId)
+        ?.chargen?.snapshot().missing;
+      return missing?.length ? `还不能审卡：还差${missing.join("、")}。` : undefined;
+    },
     // Shown to the player AND handed to the room's card assistant, so a failed
     // verdict can be fixed in the same chat (re-hold, re-submit).
     postFeedback: (room, text) => {

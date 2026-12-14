@@ -44,7 +44,7 @@ interface Harness {
   setVerdict: (passed: boolean) => void;
 }
 
-function makeHarness(): Harness {
+function makeHarness(notReady?: () => string | undefined): Harness {
   const table = new CardVerifySessionTable();
   const posts: Array<{ threadId: string; text: string }> = [];
   const binds = { souls: [] as string[], sheets: 0, approved: 0 };
@@ -85,6 +85,7 @@ function makeHarness(): Harness {
     postFeedback: async (threadId, text) => {
       posts.push({ threadId, text });
     },
+    ...(notReady && { notReady }),
   });
 
   return {
@@ -119,5 +120,14 @@ describe("verify-card handler", () => {
     expect(h.posts).toHaveLength(2);
     expect(h.posts[1]?.text).toContain("通过");
     expect(h.binds).toEqual({ souls: ["camp-1:actor-user-alice"], sheets: 1, approved: 1 });
+  });
+
+  test("a card that isn't complete yet is answered without a verifier round (#84)", async () => {
+    const h = makeHarness(() => "还不能审卡：还差技能。");
+    h.setVerdict(true);
+    await h.handler(event());
+    expect(h.posts.map((p) => p.text)).toEqual(["还不能审卡：还差技能。"]);
+    expect(h.table.get("thread-alice")).toBeUndefined();
+    expect(h.binds).toEqual({ souls: [], sheets: 0, approved: 0 });
   });
 });

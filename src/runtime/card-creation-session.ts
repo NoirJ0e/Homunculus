@@ -1,6 +1,7 @@
 import type { ActorId, CampaignId } from "../domain/ids.js";
-import type { Soul } from "../domain/soul.js";
+import { createSoul, type Soul } from "../domain/soul.js";
 import type { CharacterSheet } from "../ports/card-store.js";
+import type { ChargenSnapshot, Coc7Chargen } from "./coc7-chargen.js";
 
 /**
  * card-creation-session.ts — the command-driven open-card session, keyed by
@@ -28,6 +29,9 @@ export interface CardDrafts {
   readonly soul?: Soul;
   /** The mechanical-values draft (held, not yet written via CardWriter). */
   readonly sheet?: CharacterSheet;
+  /** A CoC7 card built in stages (#84): where it stands, for the panel's
+   *  dice buttons and point budgets. */
+  readonly chargen?: ChargenSnapshot;
 }
 
 export interface CardCreationSessionInit {
@@ -38,12 +42,17 @@ export interface CardCreationSessionInit {
   readonly campaignId: CampaignId;
   /** Hand a thread message to the open-card assistant (streaming input). */
   readonly deliver: (text: string) => void;
+  /** CoC7 (#84): the staged builder. Present → the drafts ARE its state (the
+   *  assistant's tools and the panel's dice buttons drive it); absent → the
+   *  assistant holds whole drafts via `hold_card` (D&D5e). */
+  readonly chargen?: Coc7Chargen;
 }
 
 export class CardCreationSession {
   readonly threadId: string;
   readonly actorId: ActorId;
   readonly campaignId: CampaignId;
+  readonly chargen: Coc7Chargen | undefined;
   private readonly assistantDeliver: (text: string) => void;
   /** Told the drafts after every change (the table wires it: the page's live draft). */
   onChange: ((drafts: CardDrafts) => void) | undefined;
@@ -55,6 +64,12 @@ export class CardCreationSession {
     this.actorId = init.actorId;
     this.campaignId = init.campaignId;
     this.assistantDeliver = init.deliver;
+    this.chargen = init.chargen;
+  }
+
+  /** The staged builder moved (a tool call or a dice button): push the drafts. */
+  changed(): void {
+    this.onChange?.(this.drafts);
   }
 
   /** Stream a thread message to the open-card assistant. */
@@ -76,6 +91,25 @@ export class CardCreationSession {
 
   /** The drafts held so far. `status` is always "pending" in this slice. */
   get drafts(): CardDrafts {
+    if (this.chargen) {
+      const snap = this.chargen.snapshot();
+      const chars = snap.characteristics;
+      return {
+        status: "pending",
+        ...(snap.persona && { soul: createSoul(this.actorId, snap.persona) }),
+        ...(chars && {
+          sheet: {
+            system: "coc7",
+            ...(snap.occupation && { occupation: snap.occupation }),
+            attributes: { ...chars },
+            skills: { ...snap.skills },
+            sanity: snap.sanity!,
+            luck: snap.luck!,
+          },
+        }),
+        chargen: snap,
+      };
+    }
     return {
       status: "pending",
       ...(this.soulDraft !== undefined ? { soul: this.soulDraft } : {}),

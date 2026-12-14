@@ -48,6 +48,9 @@ export interface VerifyCardDeps {
   readonly rosterStore: RosterStore;
   /** Post the verdict feedback back into the thread. */
   readonly postFeedback: (threadId: string, text: string) => Promise<void>;
+  /** Why the card can't be reviewed yet (#84: a staged card still missing a
+   *  part), or undefined. Answered without spending a verifier round. */
+  readonly notReady?: (event: CommandEvent) => string | undefined;
 }
 
 export function createVerifyCardHandler(deps: VerifyCardDeps): CommandHandler {
@@ -55,6 +58,12 @@ export function createVerifyCardHandler(deps: VerifyCardDeps): CommandHandler {
     const threadId = event.threadId;
     if (threadId === undefined) {
       // /verify-card is meaningful only inside the player's card thread.
+      return;
+    }
+
+    const notReady = deps.notReady?.(event);
+    if (notReady !== undefined) {
+      await deps.postFeedback(threadId, notReady);
       return;
     }
 
