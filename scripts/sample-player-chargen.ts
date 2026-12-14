@@ -4,7 +4,9 @@
  * builder, the player's own dice buttons, then the real verifier. Prints the
  * transcript, for reviewing how the assistant behaves.
  *
- *   node --env-file=.env --import vite-plus/register scripts/sample-player-chargen.ts
+ *   node --env-file=.env --import vite-plus/register scripts/sample-player-chargen.ts [--vault]
+ *
+ * --vault: a card made outside any campaign (ADR-0016) — no tone, era asked.
  */
 import { actorId, campaignId } from "../src/domain/ids.js";
 import type { CampaignBible } from "../src/domain/campaign.js";
@@ -20,6 +22,7 @@ import { renderCard } from "../src/adapters/agent-sdk/card-verifier-prompt.js";
 
 const ROOM = "sample/card-player";
 const bible = { system: "coc7", tone: "1920 年代上海租界，克系悬疑" } as CampaignBible;
+const inVault = process.argv.includes("--vault");
 const table = new CardCreationSessionTable();
 let replies = 0;
 const log = (who: string, text: string) => console.log(`\n【${who}】${text}`);
@@ -33,14 +36,15 @@ const assistant = makeCardCreationAssistant({
     const session = table.get(room);
     return session && { session, system: "coc7" };
   },
-  bibleFor: () => bible,
+  bibleFor: () => (inVault ? undefined : bible),
   onError: (where, e) => console.error(where, e),
 });
-const deliver = assistant.start(ROOM, campaignId("sample"));
+const deliver = assistant.start(ROOM, inVault ? undefined : campaignId("sample"));
 const session = new CardCreationSession({
   threadId: ROOM,
   actorId: actorId("player"),
-  campaignId: campaignId("sample"),
+  ...(!inVault && { campaignId: campaignId("sample") }),
+  system: "coc7",
   deliver,
   chargen: new Coc7Chargen(Math.random, "player"),
 });
@@ -72,7 +76,11 @@ async function say(text: string) {
   await settle();
 }
 
-await say("我想玩个记者，有点愤世嫉俗的那种，别的你看着办");
+await say(
+  inVault
+    ? "我想要个现代的法医，冷幽默，别的你看着办"
+    : "我想玩个记者，有点愤世嫉俗的那种，别的你看着办",
+);
 await button("chargen-roll");
 await button("chargen-roll");
 await settle();
