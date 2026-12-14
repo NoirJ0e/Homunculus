@@ -123,6 +123,9 @@ test("card room: 开卡 → roll my own characteristics → chat → live draft 
   await expect(panel).toContainText("林默，一");
   await expect(panel).toContainText("记者");
   await expect(panel).toContainText("侦查 60");
+  // The assistant's Markdown renders: bold edged by 「」 and a table.
+  await expect(log.locator("strong", { hasText: "「林默，一」" })).toBeVisible();
+  await expect(log.getByRole("table")).toContainText("侦查");
   if (isMobile) {
     // On a phone the draft folds under its name; the controls stay out.
     await expect(panel.getByText("侦查 60", { exact: false })).toBeHidden();

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Speaker } from "../../../src/adapters/web/protocol.ts";
+import { Prose } from "./Prose.tsx";
 import type { Entry } from "./types.ts";
 
 const SPEAKER_STYLE: Record<Speaker["kind"], string> = {
@@ -29,7 +30,14 @@ export function MessageLog({ posts }: { posts: readonly Entry[] }) {
             {p.speaker.name}
           </span>
           {p.ooc && <span className="mr-1 text-xs">[场外]</span>}
-          <span className="whitespace-pre-wrap">{p.prose}</span>
+          {p.speaker.kind === "human" || p.ooc || p.error ? (
+            <span className="whitespace-pre-wrap">{p.prose}</span>
+          ) : (
+            // The first paragraph runs on from the speaker's name, like plain text did.
+            <div className="inline [&>p:first-child]:inline">
+              <Prose text={p.prose} />
+            </div>
+          )}
         </li>
       ))}
       <div ref={bottom} />

@@ -114,7 +114,8 @@ const server = await startWebServer(
             interestSkills: {},
           });
         session.changed();
-        cardSay(`草稿已落：${name}。`);
+        // Markdown, as the real assistant writes it — CJK-edged bold and a table.
+        cardSay(`草稿已落：**「${name}」**记者。\n\n| 技能 | 最终 |\n|--|--|\n| 侦查 | 60 |`);
         return;
       }
       inbox.deliverTurn(turn.kind === "pass" ? turn : { kind: "prose", prose: turn.text });
