@@ -14,6 +14,7 @@ import {
   VAULT_ONBOARDING_MESSAGE,
 } from "../src/runtime/commands/vault-card-handlers.js";
 import { buildPlayerChargenPrompt } from "../src/adapters/agent-sdk/card-assistant-prompt.js";
+import { createSeatCardHandler } from "../src/runtime/commands/seat-card-handler.js";
 import type { CommandEvent } from "../src/runtime/commands/command-router.js";
 
 // ADR-0016 / #86 — a card made outside any campaign, kept in the player's vault.
@@ -177,5 +178,102 @@ describe("new-card / save-card", () => {
     const inCampaign = buildPlayerChargenPrompt({ tone: "克系悬疑" } as never);
     expect(inCampaign).toContain("基调：克系悬疑");
     expect(inCampaign).toContain("「提交审卡」");
+  });
+});
+
+// #88 — 带卡入座: a vault card copied into a campaign's card room.
+describe("Coc7Chargen.restore", () => {
+  test("a finished card comes back locked where the dice were, editable elsewhere", () => {
+    const c = Coc7Chargen.restore(Math.random, {
+      persona: { ...PERSONA },
+      sheet: {
+        system: "coc7",
+        occupation: "记者",
+        attributes: {
+          力量: 50,
+          体质: 55,
+          敏捷: 60,
+          外貌: 45,
+          意志: 60,
+          体型: 60,
+          智力: 70,
+          教育: 60,
+        },
+        skills: { 侦查: 70 },
+        luck: 45,
+        sanity: 60,
+      },
+    });
+    const snap = c.snapshot();
+    expect(snap).toMatchObject({
+      rollsLeft: 0,
+      luck: 45,
+      sanity: 60,
+      occupation: "记者",
+      missing: [],
+    });
+    expect(snap.skills).toEqual({ 侦查: 70 });
+    expect(c.rollCharacteristics().ok).toBe(false);
+    expect(c.draftPersona({ ...PERSONA, name: "沈言" }).ok).toBe(true);
+    expect(
+      c.allocateSkills({ occupation: "记者", occupationSkills: { 侦查: 40 }, interestSkills: {} })
+        .ok,
+    ).toBe(true);
+    expect(c.snapshot().skills).toEqual({ 侦查: 65 });
+    const done = c.finish();
+    expect(done.ok && done.result.sheet.luck).toBe(45);
+  });
+});
+
+describe("seat-card", () => {
+  function seat(system: "coc7" | "dnd5e" = "coc7") {
+    const table = new CardCreationSessionTable();
+    const vault = new MemoryCardVault();
+    const filled = card("v1", "2026-12-14T10:00:00.000Z");
+    vault.save({ ...filled, sheet: { ...filled.sheet, sanity: 60 } });
+    const log = { replies: [] as string[], onboard: [] as string[], told: [] as string[] };
+    const handler = createSeatCardHandler({
+      sessionTable: table,
+      vault,
+      createThread: async () => "camp/card-player",
+      resolveActor: () => actorId("player"),
+      resolveCampaign: () => "camp" as never,
+      systemFor: () => system,
+      startAssistant: () => (t) => void log.told.push(t),
+      postOnboarding: async (_r, t) => void log.onboard.push(t),
+      reply: async (t) => void log.replies.push(t),
+    });
+    return { table, vault, log, handler };
+  }
+
+  test("copies the card into the campaign's card room, tells the assistant, leaves the vault alone", async () => {
+    const h = seat();
+    await h.handler(cmd("seat-card", "camp/main", { card: "v1" }));
+    const session = h.table.get("camp/card-player")!;
+    expect(session.campaignId).toBe("camp");
+    expect(session.fromVault).toBe("v1");
+    expect(session.drafts.soul?.personaCore.name).toBe("人物v1");
+    expect(session.drafts.sheet).toMatchObject({
+      occupation: "记者",
+      skills: { 侦查: 60 },
+      luck: 45,
+    });
+    expect(session.drafts.chargen?.missing).toEqual([]);
+    expect(h.log.told[0]).toMatch(/^【带卡入座】[\s\S]*名字：人物v1/);
+    expect(h.log.onboard[0]).toContain("「人物v1」");
+
+    session.chargen!.draftPersona({ ...PERSONA, name: "改过的名字" });
+    expect(h.vault.get("v1")?.soul.personaCore.name).toBe("人物v1");
+  });
+
+  test("a card of another rule system, or a missing card, is refused", async () => {
+    const h = seat("dnd5e");
+    await h.handler(cmd("seat-card", "camp/main", { card: "v1" }));
+    await h.handler(cmd("seat-card", "camp/main", { card: "nope" }));
+    expect(h.log.replies).toEqual([
+      "「人物v1」是 coc7 的卡，这个团用的是 dnd5e。",
+      "卡库里没有这张卡。",
+    ]);
+    expect(h.table.get("camp/card-player")).toBeUndefined();
   });
 });

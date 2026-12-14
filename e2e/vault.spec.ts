@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { inTools } from "./tools.ts";
 
 // ADR-0016 / #86 — a card made from the home page, in no campaign, kept in the vault.
-test("home: 开一张卡 → CoC7 → roll + chat → 存入卡库 → back home, the card in 我的卡", async ({
+test("home: 开一张卡 → CoC7 → roll + chat → 存入卡库 → back home → 带卡入座 at a campaign → 审卡", async ({
   page,
+  isMobile,
 }) => {
   await page.goto("/");
   const mine = page.getByRole("region", { name: "我的卡" });
@@ -34,4 +36,24 @@ test("home: 开一张卡 → CoC7 → roll + chat → 存入卡库 → back home
   await mine.getByText("林默，一").click();
   await expect(mine).toContainText("侦查 60");
   await expect(mine).toContainText("幸运");
+
+  // #88 — take it to a campaign: 带卡入座 lists the vault's CoC7 cards.
+  await page.goto("/c/demo/s/main");
+  await inTools(page, isMobile, async () => {
+    await page.getByRole("button", { name: "带卡入座" }).click();
+    await page
+      .getByRole("group", { name: "卡库里的卡" })
+      .getByRole("button", { name: /林默，一/ })
+      .click();
+  });
+  await expect(page).toHaveURL(/\/c\/demo\/s\/card-player$/);
+  const seated = page.getByRole("region", { name: "角色卡草稿" });
+  await expect(seated).toContainText("林默，一");
+  // Already complete, dice locked: straight to this campaign's review.
+  await expect(seated.getByRole("button", { name: /掷属性/ })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "消息" })).toContainText(
+    "你带来了卡库里的「林默，一」",
+  );
+  await seated.getByRole("button", { name: "提交审卡" }).click();
+  await expect(page.getByRole("list", { name: "消息" })).toContainText("✅ 审卡通过。");
 });

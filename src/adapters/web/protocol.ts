@@ -63,6 +63,8 @@ export interface VaultCardView {
 export interface CampaignState {
   readonly id: string;
   readonly title: string;
+  /** The rule system — which vault cards can be seated here (#88). */
+  readonly system: string;
   readonly isOwner: boolean;
   /** The local player has a seat on the roster. */
   readonly seated: boolean;

@@ -26,6 +26,8 @@ export interface CommandSetHandlers {
   /** Make a card outside any campaign / put it in the vault (ADR-0016). */
   readonly newCard: CommandHandler;
   readonly saveCard: CommandHandler;
+  /** Bring a vault card to this campaign (#88). */
+  readonly seatCard: CommandHandler;
   readonly startGame: CommandHandler;
   readonly approve: CommandHandler;
   readonly setRoster: CommandHandler;
@@ -58,6 +60,8 @@ export function createCommandSet(handlers: CommandSetHandlers): CommandRegistrat
     // #86 — the player's own vault: no campaign, so no roster to check.
     { name: "new-card", scope: "any", handler: handlers.newCard },
     { name: "save-card", scope: "any", handler: handlers.saveCard },
+    // #88 — like 开卡: only a rostered player takes a seat.
+    { name: "seat-card", scope: "player", handler: handlers.seatCard },
     { name: "start-game", scope: "owner", handler: handlers.startGame },
     { name: "approve", scope: "owner", handler: handlers.approve },
     // "any" (not "owner") so it can BOOTSTRAP ownership: owner-scoped commands

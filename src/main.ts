@@ -36,6 +36,7 @@ import { FileTraceSink } from "./adapters/trace/file-trace-sink.js";
 import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
 import { LOBBY, VAULT, type VaultCardView } from "./adapters/web/protocol.js";
 import { FileCardVault } from "./adapters/store/file-card-vault.js";
+import { createSeatCardHandler } from "./runtime/commands/seat-card-handler.js";
 import {
   createNewCardHandler,
   createSaveCardHandler,
@@ -298,16 +299,18 @@ const sayAsync = (who: Speaker) => (room: string, text: string) => {
   return Promise.resolve();
 };
 
+// The player's card room in a campaign; the page that asked goes there.
+const openCardRoom = (room: string): Promise<string> => {
+  const card = `card-${cfg.humanId}`;
+  hub.publish(replyRoom, { kind: "goto", campaign: campaignOf(room), scene: card });
+  return Promise.resolve(roomOf(campaignOf(room), card));
+};
+
 const commandSet = createCommandSet({
   // #34 — open the player's card room, start the assistant, bind room→session.
   createCharacterCard: createCreateCharacterCardHandler({
     sessionTable: cardSessions,
-    // The player's card room; the page that asked goes there.
-    createThread: (room) => {
-      const card = `card-${cfg.humanId}`;
-      hub.publish(replyRoom, { kind: "goto", campaign: campaignOf(room), scene: card });
-      return Promise.resolve(roomOf(campaignOf(room), card));
-    },
+    createThread: openCardRoom,
     resolveActor: (invokerId) => actorId(invokerId),
     resolveCampaign,
     startAssistant: cardAssistant.start,
@@ -379,6 +382,18 @@ const commandSet = createCommandSet({
     chargen: () => new Coc7Chargen(Math.random, "player"),
     startAssistant: (room) => cardAssistant.start(room),
     post: sayAsync(CARD_ASSISTANT),
+    reply,
+  }),
+  // #88 — a vault card copied into this campaign's card room, then reviewed.
+  seatCard: createSeatCardHandler({
+    sessionTable: cardSessions,
+    vault,
+    createThread: openCardRoom,
+    resolveActor: (invokerId) => actorId(invokerId),
+    resolveCampaign,
+    systemFor,
+    startAssistant: cardAssistant.start,
+    postOnboarding: sayAsync(CARD_ASSISTANT),
     reply,
   }),
   saveCard: createSaveCardHandler({
@@ -518,6 +533,7 @@ const server = await startWebServer(
       return {
         id: campaign,
         title: meta?.title ?? campaign,
+        system: bible.system,
         isOwner: meta?.ownerId === cfg.humanId,
         seated: (rosterStore.get(campaign) ?? []).some((e) => e.actorId === human.actorId),
         started: dispatcher.isActive(roomOf(campaign, "main")),

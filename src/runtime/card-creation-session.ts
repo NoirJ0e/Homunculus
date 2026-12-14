@@ -49,6 +49,9 @@ export interface CardCreationSessionInit {
    *  assistant's tools and the panel's dice buttons drive it); absent → the
    *  assistant holds whole drafts via `hold_card` (D&D5e). */
   readonly chargen?: Coc7Chargen;
+  /** The vault card this room is seating (#88) — the card is already in the
+   *  vault, so passing review must not store it again (#89). */
+  readonly fromVault?: string;
 }
 
 export class CardCreationSession {
@@ -57,6 +60,7 @@ export class CardCreationSession {
   readonly campaignId: CampaignId | undefined;
   readonly system: DiceSystem | undefined;
   readonly chargen: Coc7Chargen | undefined;
+  readonly fromVault: string | undefined;
   private readonly assistantDeliver: (text: string) => void;
   /** Told the drafts after every change (the table wires it: the page's live draft). */
   onChange: ((drafts: CardDrafts) => void) | undefined;
@@ -70,6 +74,7 @@ export class CardCreationSession {
     this.system = init.system;
     this.assistantDeliver = init.deliver;
     this.chargen = init.chargen;
+    this.fromVault = init.fromVault;
   }
 
   /** The staged builder moved (a tool call or a dice button): push the drafts. */

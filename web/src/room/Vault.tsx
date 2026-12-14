@@ -102,3 +102,55 @@ export function MyCards({ online }: { online: boolean }) {
     </section>
   );
 }
+
+/** 「带卡入座」(#88): pick a vault card of this campaign's rule system; the
+ *  server copies it into a card room for this campaign's review. */
+export function SeatCard({ system, run }: { system: string | undefined; run: RunCommand }) {
+  const [cards, setCards] = useState<readonly VaultCardView[]>();
+  const open = cards !== undefined;
+  const toggle = () => {
+    if (open) return setCards(undefined);
+    void fetch("/api/cards")
+      .then((r) => (r.ok ? (r.json() as Promise<VaultCardView[]>) : Promise.reject(r)))
+      .then(setCards, () => setCards([]));
+  };
+  const fitting = cards?.filter((c) => c.system === system) ?? [];
+  return (
+    <div className="relative">
+      <button
+        onClick={toggle}
+        aria-expanded={open}
+        className="rounded border border-line px-2 py-1 text-sm hover:bg-hover"
+      >
+        带卡入座
+      </button>
+      {open && (
+        <div
+          role="group"
+          aria-label="卡库里的卡"
+          className="mt-2 space-y-1 text-sm md:absolute md:right-0 md:z-10 md:w-64 md:rounded md:border md:border-line md:bg-raised md:p-2"
+        >
+          {fitting.length === 0 ? (
+            <p className="text-subtle">
+              卡库里没有这个团能用的卡（{system?.toUpperCase()}）。
+              <a href="/" className="text-accent-text underline">
+                回首页开一张
+              </a>
+            </p>
+          ) : (
+            fitting.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => void run("seat-card", { card: c.id })}
+                className="flex w-full items-center gap-2 rounded border border-line px-2 py-1 text-left hover:bg-hover"
+              >
+                <strong className="text-human">{c.persona.name}</strong>
+                {c.sheet.occupation && <span className="text-muted">{c.sheet.occupation}</span>}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

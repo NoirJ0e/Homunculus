@@ -290,6 +290,28 @@ export class Coc7Chargen {
     };
   }
 
+  /**
+   * A finished card brought back to life (#88, a vault card seated at a
+   * campaign): the characteristics and luck are locked as they were; persona
+   * and skills can still be changed by a player-mode builder. A re-allocation
+   * starts from the full budgets (the card keeps final values, not points).
+   */
+  static restore(
+    rng: () => number,
+    card: { readonly persona: PersonaDraft; readonly sheet: CharacterSheet },
+  ): Coc7Chargen {
+    const c = new Coc7Chargen(rng, "player");
+    const attrs = card.sheet.attributes ?? {};
+    c.characteristics = Object.fromEntries(
+      CHARACTERISTICS.map((k) => [k, attrs[k] ?? 0]),
+    ) as Characteristics;
+    c.luck = card.sheet.luck ?? 50;
+    c.persona = card.persona;
+    c.occupation = card.sheet.occupation ?? "调查员";
+    c.skills = { ...card.sheet.skills };
+    return c;
+  }
+
   // ── the player's panel ──────────────────────────────────────────────────
 
   snapshot(): ChargenSnapshot {

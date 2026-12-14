@@ -9,6 +9,7 @@ import { Header } from "./room/Header.tsx";
 import { MessageLog } from "./room/MessageLog.tsx";
 import { TablePanel } from "./room/TablePanel.tsx";
 import { useRoom } from "./room/useRoom.ts";
+import { SeatCard } from "./room/Vault.tsx";
 import { VAULT } from "../../src/adapters/web/protocol.ts";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 import { useIsDesktop } from "./useIsDesktop.ts";
@@ -39,13 +40,14 @@ export function Scene({
   const desktop = useIsDesktop();
 
   const tableButtons = !chat && (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-start gap-2">
       <button
         onClick={() => command("create-character-card")}
         className="rounded border border-line px-2 py-1 text-sm hover:bg-hover"
       >
         开卡
       </button>
+      <SeatCard system={room.table?.system} run={room.run} />
       <FreeRoll onRoll={(expr) => command("roll", { expr })} />
     </div>
   );

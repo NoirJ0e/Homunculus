@@ -34,6 +34,7 @@ import {
   createSaveCardHandler,
 } from "../src/runtime/commands/vault-card-handlers.js";
 import { MemoryCardVault } from "../src/adapters/store/file-card-vault.js";
+import { createSeatCardHandler } from "../src/runtime/commands/seat-card-handler.js";
 import { VAULT } from "../src/adapters/web/protocol.js";
 
 const camp = campaignId("demo");
@@ -94,6 +95,20 @@ const newCard = createNewCardHandler({
   startAssistant: () => () => {},
   post: async (room, prose) => void cardSay(prose, room),
   reply: async (prose) => void cardSay(prose, cmdRoom),
+});
+const seatCard = createSeatCardHandler({
+  sessionTable: cardSessions,
+  vault,
+  createThread: async () => {
+    hub.publish(roomOf(camp, scene), { kind: "goto", campaign: camp, scene: cardScene });
+    return cardRoom;
+  },
+  resolveActor: () => human.actorId,
+  resolveCampaign: () => camp,
+  systemFor: () => "coc7",
+  startAssistant: () => () => {},
+  postOnboarding: async (room, prose) => void cardSay(prose, room),
+  reply: async (prose) => void system(prose),
 });
 const saveCard = createSaveCardHandler({
   sessionTable: cardSessions,
@@ -172,6 +187,7 @@ const server = await startWebServer(
         ? {
             id: camp,
             title: "雾中矿坑",
+            system: "coc7",
             isOwner: true,
             seated: true,
             started,
@@ -192,6 +208,7 @@ const server = await startWebServer(
       };
       if (cmd.name === "new-card") return newCard(event);
       if (cmd.name === "save-card") return saveCard(event);
+      if (cmd.name === "seat-card") return seatCard(event);
       if (cmd.name === "create-character-card") {
         hub.publish(roomOf(camp, scene), { kind: "goto", campaign: camp, scene: cardScene });
         const session = new CardCreationSession({
