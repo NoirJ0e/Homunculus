@@ -10,12 +10,15 @@ import { findSkill, SKILLS, type SkillEntry } from "../domain/skills.js";
  * engine (not the prompt) enforces this; the card-creation agent drives it
  * through tools and gets a plain-language refusal for any illegal move.
  *
- *   ① characteristics — EITHER roll (up to 3 times, then choose one version)
+ *   ① draft persona   — who they are first: name, background, temperament,
+ *                        goals, voice. The numbers then have something to serve.
+ *   ② characteristics — EITHER roll (up to 3 times, then choose one version)
  *                        OR assign by point-buy. Rolling once forbids assigning.
- *   ② skills          — one allocation: occupation points (EDU×4) on ≤8
+ *   ③ skills          — one allocation: occupation points (EDU×4) on ≤8
  *                        occupation skills + 信用评级, interest points (INT×2) on any.
- *   ③ persona         — name, background, temperament, goals, voice.
- *   ④ finish          — only when ①–③ are done.
+ *   ④ revise persona  — optional, once: reconcile the persona with what the
+ *                        numbers turned out to be (the numbers stay locked).
+ *   ⑤ finish
  *
  * Rules are the CoC 7e rulebook's (rolls: 3D6×5 / (2D6+6)×5; point-buy 460,
  * 15–90 each) — a sane standard build, not every optional rule. Randomness is
@@ -60,6 +63,7 @@ export class Coc7Chargen {
   private skills: Record<string, number> | undefined;
   private occupation: string | undefined;
   private persona: PersonaDraft | undefined;
+  private revised = false;
 
   /** @param rng uniform in [0, 1) */
   constructor(private readonly rng: () => number) {}
@@ -70,7 +74,13 @@ export class Coc7Chargen {
 
   // ── ① characteristics ───────────────────────────────────────────────────
 
+  private needPersona(): RefusedReply | undefined {
+    return this.persona ? undefined : refuse("先用 draft_persona 写出人设，再定数值。");
+  }
+
   rollCharacteristics(): StageReply {
+    const gate = this.needPersona();
+    if (gate) return gate;
     if (this.characteristics) return refuse("属性已经落定，不能再掷。");
     if (this.rolls.length >= MAX_ROLLS)
       return refuse(`已经掷满 ${MAX_ROLLS} 次，请用 choose_characteristics 从中选一版。`);
@@ -91,6 +101,8 @@ export class Coc7Chargen {
   }
 
   chooseCharacteristics(version: number): StageReply {
+    const gate = this.needPersona();
+    if (gate) return gate;
     if (this.characteristics) return refuse("属性已经落定。");
     const picked = this.rolls[version - 1];
     if (picked === undefined)
@@ -103,6 +115,8 @@ export class Coc7Chargen {
   }
 
   assignCharacteristics(values: Readonly<Record<string, number>>): StageReply {
+    const gate = this.needPersona();
+    if (gate) return gate;
     if (this.characteristics) return refuse("属性已经落定。");
     if (this.rolls.length > 0)
       return refuse("已经选择了掷骰这条路，不能再手动指定；请从掷出的版本里选。");
@@ -204,27 +218,40 @@ export class Coc7Chargen {
           .map(([k, v]) => `${k} ${v}`)
           .join("、")}。` +
         (unspent > 0 ? `未用完的 ${unspent} 点作废。` : "") +
-        "下一步 set_persona。",
+        "数值已全部锁定。如果人设和数值对不上，可以用 revise_persona 修一次人设；之后调用 finish 定稿。",
     };
   }
 
-  // ── ③ persona ───────────────────────────────────────────────────────────
+  // ── ① / ④ persona ───────────────────────────────────────────────────────
 
-  setPersona(p: PersonaDraft): StageReply {
-    if (this.persona) return refuse("人设已经定下，不能重来。");
-    const blank = (["name", "background", "temperament", "voice"] as const).filter(
-      (k) => !p[k]?.trim(),
-    );
-    if (blank.length > 0 || p.goals.filter((g) => g.trim()).length === 0)
-      return refuse(`人设缺少：${[...blank, ...(p.goals.length ? [] : ["goals"])].join("、")}。`);
-    this.persona = {
-      name: p.name.trim(),
-      background: p.background.trim(),
-      temperament: p.temperament.trim(),
-      goals: p.goals.map((g) => g.trim()).filter(Boolean),
-      voice: p.voice.trim(),
+  draftPersona(p: PersonaDraft): StageReply {
+    if (this.persona) return refuse("人设初稿已经写过了；数值定完后可以用 revise_persona 修一次。");
+    const checked = checkPersona(p);
+    if (!checked.ok) return checked;
+    this.persona = checked.persona;
+    return {
+      ok: true,
+      text: `人设初稿：${this.persona.name}。下一步定属性（掷骰或手动指定，二选一）。`,
     };
-    return { ok: true, text: `人设已定：${this.persona.name}。全部完成后调用 finish。` };
+  }
+
+  revisePersona(changes: {
+    readonly [K in keyof PersonaDraft]?: PersonaDraft[K] | undefined;
+  }): StageReply {
+    if (!this.persona) return refuse("还没有人设初稿。");
+    if (!this.skills) return refuse("数值（属性和技能）定完之后才能修人设。");
+    if (this.revised) return refuse("人设只能修一次，已经修过了。");
+    const defined = Object.fromEntries(
+      Object.entries(changes).filter(([, v]) => v !== undefined),
+    ) as Partial<PersonaDraft>;
+    const checked = checkPersona({ ...this.persona, ...defined });
+    if (!checked.ok) return checked;
+    this.persona = checked.persona;
+    this.revised = true;
+    return {
+      ok: true,
+      text: `人设已修订（${Object.keys(defined).join("、") || "无改动"}）。调用 finish 定稿。`,
+    };
   }
 
   // ── ④ finish ────────────────────────────────────────────────────────────
@@ -232,9 +259,9 @@ export class Coc7Chargen {
   /** The finished card, or what is still missing. */
   finish(): { ok: true; result: ChargenResult } | RefusedReply {
     const missing = [
+      !this.persona && "人设",
       !this.characteristics && "属性",
       !this.skills && "技能",
-      !this.persona && "人设",
     ].filter(Boolean);
     if (missing.length > 0) return refuse(`还没完成：${missing.join("、")}。`);
     const chars = this.characteristics!;
@@ -253,6 +280,25 @@ export class Coc7Chargen {
       },
     };
   }
+}
+
+function checkPersona(p: PersonaDraft): { ok: true; persona: PersonaDraft } | RefusedReply {
+  const blank = (["name", "background", "temperament", "voice"] as const).filter(
+    (k) => !p[k]?.trim(),
+  );
+  const goals = p.goals.map((g) => g.trim()).filter(Boolean);
+  if (blank.length > 0 || goals.length === 0)
+    return refuse(`人设缺少：${[...blank, ...(goals.length ? [] : ["goals"])].join("、")}。`);
+  return {
+    ok: true,
+    persona: {
+      name: p.name.trim(),
+      background: p.background.trim(),
+      temperament: p.temperament.trim(),
+      goals,
+      voice: p.voice.trim(),
+    },
+  };
 }
 
 function sum(set: Characteristics): number {

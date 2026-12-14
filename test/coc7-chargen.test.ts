@@ -27,15 +27,41 @@ const PERSONA = {
   voice: "说话简短，爱用反问。",
 };
 
+/** Stage ① done: the persona draft exists, numbers may begin. */
+function drafted(rng: () => number = Math.random): Coc7Chargen {
+  const c = new Coc7Chargen(rng);
+  expect(c.draftPersona(PERSONA).ok).toBe(true);
+  return c;
+}
+
 function assigned(): Coc7Chargen {
-  const c = new Coc7Chargen(cyclingRng());
+  const c = drafted(cyclingRng());
   expect(c.assignCharacteristics(ASSIGNED).ok).toBe(true);
   return c;
 }
 
-describe("① characteristics — roll (≤3, choose one) XOR assign, then locked", () => {
-  test("rolls follow the rulebook ranges and are reported per version", () => {
+describe("① persona first — the numbers wait for a draft", () => {
+  test("no characteristics before a persona draft", () => {
     const c = new Coc7Chargen(Math.random);
+    expect(c.rollCharacteristics()).toMatchObject({
+      ok: false,
+      text: expect.stringContaining("draft_persona"),
+    });
+    expect(c.assignCharacteristics(ASSIGNED).ok).toBe(false);
+  });
+
+  test("a draft needs every field and is written once", () => {
+    const c = new Coc7Chargen(Math.random);
+    expect(c.draftPersona({ ...PERSONA, voice: " " }).ok).toBe(false);
+    expect(c.draftPersona({ ...PERSONA, goals: [] }).ok).toBe(false);
+    expect(c.draftPersona(PERSONA).ok).toBe(true);
+    expect(c.draftPersona(PERSONA).ok).toBe(false);
+  });
+});
+
+describe("② characteristics — roll (≤3, choose one) XOR assign, then locked", () => {
+  test("rolls follow the rulebook ranges and are reported per version", () => {
+    const c = drafted();
     const r = c.rollCharacteristics();
     expect(r.ok && r.text).toMatch(/^第 1 版：力量 \d+/);
     const nums = [...r.text.matchAll(/(力量|体质|敏捷|外貌|意志|体型|智力|教育) (\d+)/g)];
@@ -49,7 +75,7 @@ describe("① characteristics — roll (≤3, choose one) XOR assign, then locke
   });
 
   test(`at most ${MAX_ROLLS} rolls, then one version is chosen and the stage locks`, () => {
-    const c = new Coc7Chargen(Math.random);
+    const c = drafted();
     for (let i = 0; i < MAX_ROLLS; i++) expect(c.rollCharacteristics().ok).toBe(true);
     expect(c.rollCharacteristics()).toMatchObject({ ok: false });
     expect(c.chooseCharacteristics(4)).toMatchObject({ ok: false });
@@ -60,7 +86,7 @@ describe("① characteristics — roll (≤3, choose one) XOR assign, then locke
   });
 
   test("rolling once forbids assigning (the paths are exclusive)", () => {
-    const c = new Coc7Chargen(Math.random);
+    const c = drafted();
     c.rollCharacteristics();
     expect(c.assignCharacteristics(ASSIGNED)).toMatchObject({
       ok: false,
@@ -69,11 +95,11 @@ describe("① characteristics — roll (≤3, choose one) XOR assign, then locke
   });
 
   test("choosing before any roll is refused", () => {
-    expect(new Coc7Chargen(Math.random).chooseCharacteristics(1)).toMatchObject({ ok: false });
+    expect(drafted().chooseCharacteristics(1)).toMatchObject({ ok: false });
   });
 
   test("point-buy: total 460, multiples of 5, ranges per characteristic", () => {
-    const c = () => new Coc7Chargen(Math.random);
+    const c = () => drafted();
     expect(c().assignCharacteristics({ ...ASSIGNED, 力量: 55 })).toMatchObject({
       ok: false,
       text: expect.stringContaining("总和须为 460"),
@@ -86,12 +112,12 @@ describe("① characteristics — roll (≤3, choose one) XOR assign, then locke
   });
 });
 
-describe("② skills — one allocation within the budgets", () => {
+describe("③ skills — one allocation within the budgets", () => {
   const occ = { 侦查: 60, 图书馆使用: 50, 话术: 40, 心理学: 40, 信用评级: 30 }; // 220 ≤ 240
   const int = { 摄影: 60, 外语: 40 }; // 100 ≤ 140
 
   test("needs the characteristics first", () => {
-    const c = new Coc7Chargen(Math.random);
+    const c = drafted();
     expect(
       c.allocateSkills({ occupation: "记者", occupationSkills: occ, interestSkills: int }).ok,
     ).toBe(false);
@@ -122,14 +148,30 @@ describe("② skills — one allocation within the budgets", () => {
   });
 });
 
-describe("③ persona + ④ finish", () => {
-  test("finish lists what is missing; a complete card carries persona and sheet", () => {
+describe("④ revise persona (optional, once, after the numbers) + ⑤ finish", () => {
+  test("revise only after the numbers, only once, numbers untouched", () => {
     const c = assigned();
-    expect(c.finish()).toMatchObject({ ok: false, text: expect.stringContaining("技能、人设") });
+    expect(c.revisePersona({ voice: "x" })).toMatchObject({
+      ok: false,
+      text: expect.stringContaining("数值"),
+    });
     c.allocateSkills({ occupation: "记者", occupationSkills: { 侦查: 40 }, interestSkills: {} });
-    expect(c.setPersona({ ...PERSONA, voice: " " }).ok).toBe(false);
-    expect(c.setPersona(PERSONA).ok).toBe(true);
-    expect(c.setPersona(PERSONA).ok).toBe(false); // locked
+    expect(c.revisePersona({ background: " " }).ok).toBe(false); // still must be complete
+    const r = c.revisePersona({ background: "当过兵，膝盖受过伤。", voice: undefined });
+    expect(r.ok && r.text).toContain("background");
+    expect(c.revisePersona({ voice: "又改" }).ok).toBe(false); // once
+    const done = c.finish();
+    expect(done.ok && done.result.persona).toMatchObject({
+      name: "沈默言",
+      background: "当过兵，膝盖受过伤。",
+      voice: "说话简短，爱用反问。",
+    });
+  });
+
+  test("finish lists what is missing; revising is optional; the card carries persona and sheet", () => {
+    const c = assigned();
+    expect(c.finish()).toMatchObject({ ok: false, text: expect.stringContaining("技能") });
+    c.allocateSkills({ occupation: "记者", occupationSkills: { 侦查: 40 }, interestSkills: {} });
     const done = c.finish();
     expect(done.ok).toBe(true);
     if (!done.ok) return;
@@ -154,6 +196,8 @@ describe("the agent's surface", () => {
     const tools = chargenTools(c, (r) => (handed = r));
     const call = (name: string, args: object = {}) =>
       tools.find((t) => t.name === name)!.handler(args as never, undefined as never);
+    expect(await call("roll_characteristics")).toMatchObject({ isError: true }); // persona first
+    await call("draft_persona", PERSONA);
     expect(await call("choose_characteristics", { version: 1 })).toMatchObject({ isError: true });
     // API property names must be ASCII: the tool takes str/con/… abbreviations.
     expect(
@@ -173,7 +217,7 @@ describe("the agent's surface", () => {
       occupationSkills: { 侦查: 40 },
       interestSkills: {},
     });
-    await call("set_persona", PERSONA);
+    await call("revise_persona", { voice: "慢条斯理" });
     expect(await call("finish")).not.toHaveProperty("isError");
     expect(handed).toBeDefined();
   });
@@ -194,6 +238,17 @@ describe("the agent's surface", () => {
     expect(p).toContain("【职业】记者");
     expect(p).toContain("不要写任何和某一场具体剧情");
     expect(p).toMatch(/最多掷 3 次.*choose_characteristics/);
+    // Order: persona draft → characteristics → skills → optional revise → finish.
+    const order = [
+      "draft_persona",
+      "roll_characteristics",
+      "allocate_skills",
+      "revise_persona",
+      "finish",
+    ];
+    const at = order.map((t) => p.indexOf(t));
+    expect(at.every((x) => x >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(p).toContain("只要掷过一次，就不能再手动指定");
     expect(p).toContain("信用评级（基础值 0）必须落在这个职业");
     const open = buildChargenPrompt({ legality: { bespokeRules: {}, exceptions: [] } });

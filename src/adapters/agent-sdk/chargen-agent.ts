@@ -22,11 +22,12 @@ export type AiChargen = (input: {
 }) => Promise<VerifiableCard | undefined>;
 
 const TOOLS = [
+  "draft_persona",
   "roll_characteristics",
   "choose_characteristics",
   "assign_characteristics",
   "allocate_skills",
-  "set_persona",
+  "revise_persona",
   "finish",
 ].map((t) => `mcp__chargen__${t}`);
 

@@ -38,6 +38,18 @@ export function chargenTools(
   const pts = z.record(z.string(), z.number().int());
   return [
     tool(
+      "draft_persona",
+      "第一步·人设初稿：先写出这个人是谁（名字、背景、性格、长期目标、说话方式），之后的加点围绕它来做。与具体剧情无关、贴合年代与题材。只能写一次。",
+      {
+        name: z.string(),
+        background: z.string(),
+        temperament: z.string(),
+        goals: z.array(z.string()),
+        voice: z.string(),
+      },
+      async (a) => reply(chargen.draftPersona(a)),
+    ),
+    tool(
       "roll_characteristics",
       "属性阶段·掷骰：按规则掷一版完整属性（最多 3 次）。掷过就不能再手动指定；之后用 choose_characteristics 选定一版。",
       {},
@@ -72,18 +84,18 @@ export function chargenTools(
       async (a) => reply(chargen.allocateSkills(a)),
     ),
     tool(
-      "set_persona",
-      "人设阶段（只能调一次）：与具体剧情无关、贴合年代与题材的人设。",
+      "revise_persona",
+      "数值定完后·修人设（可选，只能一次）：让人设和最终数值对得上。只传要改的字段，没传的保持不变。数值不能再改。",
       {
-        name: z.string(),
-        background: z.string(),
-        temperament: z.string(),
-        goals: z.array(z.string()),
-        voice: z.string(),
+        name: z.string().optional(),
+        background: z.string().optional(),
+        temperament: z.string().optional(),
+        goals: z.array(z.string()).optional(),
+        voice: z.string().optional(),
       },
-      async (a) => reply(chargen.setPersona(a)),
+      async (a) => reply(chargen.revisePersona(a)),
     ),
-    tool("finish", "交卡：属性、技能、人设都完成后调用。", {}, async () => {
+    tool("finish", "定稿交卡：人设、属性、技能都完成后调用。", {}, async () => {
       const done = chargen.finish();
       if (!done.ok) return reply(done);
       onFinish(done.result);

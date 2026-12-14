@@ -22,6 +22,7 @@ const verifier = createCardVerifierLlm();
 
 async function sample(i: number, s: (typeof SAMPLES)[number]): Promise<string> {
   const calls: string[] = [];
+  let revision = "";
   const chargen = createAiChargen({
     onMessage: (m) => {
       const msg = m as {
@@ -29,11 +30,12 @@ async function sample(i: number, s: (typeof SAMPLES)[number]): Promise<string> {
         message?: { content?: { type: string; name?: string; input?: unknown }[] };
       };
       if (msg.type !== "assistant") return;
-      for (const b of msg.message?.content ?? [])
-        if (b.type === "tool_use")
-          calls.push(
-            `${b.name?.replace("mcp__chargen__", "")}${b.name?.endsWith("choose_characteristics") ? JSON.stringify(b.input) : ""}`,
-          );
+      for (const b of msg.message?.content ?? []) {
+        if (b.type !== "tool_use") continue;
+        const name = b.name?.replace("mcp__chargen__", "") ?? "";
+        calls.push(name === "choose_characteristics" ? `${name}${JSON.stringify(b.input)}` : name);
+        if (name === "revise_persona") revision = JSON.stringify(b.input);
+      }
     },
   });
   const legality: CampaignLegality = {
@@ -56,6 +58,7 @@ async function sample(i: number, s: (typeof SAMPLES)[number]): Promise<string> {
   return [
     `## 样例 ${i}（${s.archetype ?? "职业不指定"} / ${s.era} / ${s.tone}）  ${secs}s`,
     `路径：${calls.join(" → ")}`,
+    ...(revision ? [`修人设：${revision}`] : []),
     renderCard(card),
     `审卡：${verdict.passed ? "✅ 通过" : "❌ 不通过"} — ${verdict.feedback}`,
   ].join("\n");
