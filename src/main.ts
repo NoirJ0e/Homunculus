@@ -422,7 +422,7 @@ const server = await startWebServer(
         name: cmd.name,
         invokerId: cfg.humanId,
         channelId: tableRoomOf(route),
-        // A card room plays the Discord-era card THREAD (verify-card only runs there).
+        // A card room is the card thread the card commands run in (verify-card only runs there).
         ...(route.scene.startsWith("card-") && { threadId: replyRoom }),
         options: cmd.options,
       };

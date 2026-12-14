@@ -11,8 +11,7 @@ export interface RuntimeConfig {
   /** Address the server binds. Loopback by default; set HOST to a Tailscale IP
    *  (or 0.0.0.0) to reach the table from a phone (#73). There is NO auth. */
   readonly host: string;
-  /** The local human's actor id (single-user v1). Set it to the roster id an
-   *  existing campaign seated you under (e.g. a Discord-era user id). */
+  /** The local human's actor id (single-user v1). */
   readonly humanId: string;
   /** The local human's display name at the table. */
   readonly humanName: string;
