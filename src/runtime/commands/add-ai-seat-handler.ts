@@ -6,6 +6,7 @@ import type { RosterStore } from "../../ports/roster-store.js";
 import type { RosterEntry } from "../../domain/card-lifecycle.js";
 import type { CampaignLegality, CardVerifierLlm } from "../../runtime/card-verifier.js";
 import { addAiSeat, type AiReviser } from "../../runtime/ai-seat.js";
+import type { VerifiableCard } from "../../runtime/card-verifier.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
 
 /**
@@ -56,13 +57,24 @@ export interface AddAiSeatDeps {
   readonly reply: (text: string) => Promise<void>;
   /** Cap on automated revise attempts before owner fallback. */
   readonly maxRevisions?: number;
+  /**
+   * #82 — the card-creation agent for this campaign, if its system has one
+   * (live: CoC7). Gets the owner's archetype as typed — absent means "you
+   * choose". Resolving `undefined` falls back to the preset.
+   */
+  readonly chargen?: (
+    event: CommandEvent,
+    actor: ActorId,
+    archetype: string | undefined,
+  ) => Promise<VerifiableCard | undefined> | undefined;
 }
 
 export function createAddAiSeatHandler(deps: AddAiSeatDeps): CommandHandler {
   return async (event: CommandEvent): Promise<void> => {
     const campaign = deps.resolveCampaign(event);
     const actor = deps.resolveActor(event);
-    const archetype = event.options["archetype"] ?? deps.defaultArchetype(event);
+    const asked = event.options["archetype"]?.trim() || undefined;
+    const archetype = asked ?? deps.defaultArchetype(event);
 
     const result = await addAiSeat({
       campaignId: campaign,
@@ -77,6 +89,9 @@ export function createAddAiSeatHandler(deps: AddAiSeatDeps): CommandHandler {
       rosterStore: deps.rosterStore,
       notifyOwner: deps.reply,
       ...(deps.maxRevisions !== undefined ? { maxRevisions: deps.maxRevisions } : {}),
+      ...(deps.chargen && {
+        draft: async () => deps.chargen?.(event, actor, asked),
+      }),
     });
 
     if (!result.bound) {
@@ -92,8 +107,7 @@ export function createAddAiSeatHandler(deps: AddAiSeatDeps): CommandHandler {
     const next = [...existing.filter((e) => e.actorId !== actor), seat];
     deps.rosterStore.set(campaign, next);
 
-    await deps.reply(
-      `AI 队友席位「${actor}」已过审并绑定，已加入名单（${result.revisions} 次改写）。`,
-    );
+    const name = deps.soulStoreFor(campaign).load(actor)?.personaCore.name ?? actor;
+    await deps.reply(`AI 队友「${name}」已过审并绑定，已加入名单（${result.revisions} 次改写）。`);
   };
 }

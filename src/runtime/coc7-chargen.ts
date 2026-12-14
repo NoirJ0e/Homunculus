@@ -1,0 +1,272 @@
+import type { CharacterSheet } from "../ports/card-store.js";
+import type { PersonaSeed } from "../domain/soul.js";
+import { findSkill, SKILLS, type SkillEntry } from "../domain/skills.js";
+
+/**
+ * coc7-chargen.ts — a CoC7 investigator built in one-way STAGES (#82).
+ *
+ * Character creation is a DAG: each 加点 stage offers mutually exclusive paths,
+ * and once a path is taken the stage locks — there is no going back. The
+ * engine (not the prompt) enforces this; the card-creation agent drives it
+ * through tools and gets a plain-language refusal for any illegal move.
+ *
+ *   ① characteristics — EITHER roll (up to 3 times, then choose one version)
+ *                        OR assign by point-buy. Rolling once forbids assigning.
+ *   ② skills          — one allocation: occupation points (EDU×4) on ≤8
+ *                        occupation skills + 信用评级, interest points (INT×2) on any.
+ *   ③ persona         — name, background, temperament, goals, voice.
+ *   ④ finish          — only when ①–③ are done.
+ *
+ * Rules are the CoC 7e rulebook's (rolls: 3D6×5 / (2D6+6)×5; point-buy 460,
+ * 15–90 each) — a sane standard build, not every optional rule. Randomness is
+ * injected so tests are deterministic.
+ */
+
+/** The eight characteristics, by their zh names (what sheets are keyed by). */
+const ROLL_3D6 = ["力量", "体质", "敏捷", "外貌", "意志"] as const;
+const ROLL_2D6_6 = ["体型", "智力", "教育"] as const;
+export const CHARACTERISTICS = [...ROLL_3D6, ...ROLL_2D6_6] as const;
+export type Characteristics = Readonly<Record<(typeof CHARACTERISTICS)[number], number>>;
+
+export const MAX_ROLLS = 3;
+export const POINT_BUY_TOTAL = 460;
+const MAX_OCCUPATION_SKILLS = 8;
+/** A starting skill's ceiling (base + points). */
+export const SKILL_CAP = 90;
+
+export interface PersonaDraft {
+  readonly name: string;
+  readonly background: string;
+  readonly temperament: string;
+  readonly goals: readonly string[];
+  readonly voice: string;
+}
+
+export interface ChargenResult {
+  readonly persona: PersonaSeed & { readonly background: string; readonly voice: string };
+  readonly sheet: CharacterSheet;
+}
+
+/** What a stage call answers: a fact to report back, or why it was refused. */
+export type StageReply = { readonly ok: true; readonly text: string } | RefusedReply;
+type RefusedReply = { readonly ok: false; readonly text: string };
+
+const refuse = (text: string): RefusedReply => ({ ok: false, text });
+
+export class Coc7Chargen {
+  private rolls: Characteristics[] = [];
+  private characteristics: Characteristics | undefined;
+  private luck: number | undefined;
+  private skills: Record<string, number> | undefined;
+  private occupation: string | undefined;
+  private persona: PersonaDraft | undefined;
+
+  /** @param rng uniform in [0, 1) */
+  constructor(private readonly rng: () => number) {}
+
+  private d6(): number {
+    return 1 + Math.floor(this.rng() * 6);
+  }
+
+  // ── ① characteristics ───────────────────────────────────────────────────
+
+  rollCharacteristics(): StageReply {
+    if (this.characteristics) return refuse("属性已经落定，不能再掷。");
+    if (this.rolls.length >= MAX_ROLLS)
+      return refuse(`已经掷满 ${MAX_ROLLS} 次，请用 choose_characteristics 从中选一版。`);
+    const set = {} as Record<(typeof CHARACTERISTICS)[number], number>;
+    for (const k of ROLL_3D6) set[k] = (this.d6() + this.d6() + this.d6()) * 5;
+    for (const k of ROLL_2D6_6) set[k] = (this.d6() + this.d6() + 6) * 5;
+    this.rolls.push(set);
+    const n = this.rolls.length;
+    const left = MAX_ROLLS - n;
+    return {
+      ok: true,
+      text:
+        `第 ${n} 版：${formatChars(set)}（总和 ${sum(set)}）。` +
+        (left > 0
+          ? `还可以再掷 ${left} 次，或用 choose_characteristics 选定某一版。`
+          : "已掷满，请用 choose_characteristics 选定一版。"),
+    };
+  }
+
+  chooseCharacteristics(version: number): StageReply {
+    if (this.characteristics) return refuse("属性已经落定。");
+    const picked = this.rolls[version - 1];
+    if (picked === undefined)
+      return refuse(
+        this.rolls.length === 0
+          ? "还没有掷过属性。"
+          : `没有第 ${version} 版，可选 1–${this.rolls.length}。`,
+      );
+    return this.commit(picked);
+  }
+
+  assignCharacteristics(values: Readonly<Record<string, number>>): StageReply {
+    if (this.characteristics) return refuse("属性已经落定。");
+    if (this.rolls.length > 0)
+      return refuse("已经选择了掷骰这条路，不能再手动指定；请从掷出的版本里选。");
+    const missing = CHARACTERISTICS.filter((k) => typeof values[k] !== "number");
+    if (missing.length > 0) return refuse(`缺少属性：${missing.join("、")}。`);
+    const extra = Object.keys(values).filter(
+      (k) => !(CHARACTERISTICS as readonly string[]).includes(k),
+    );
+    if (extra.length > 0)
+      return refuse(`未知属性：${extra.join("、")}（只认 ${CHARACTERISTICS.join("、")}）。`);
+    const set = Object.fromEntries(CHARACTERISTICS.map((k) => [k, values[k]!])) as Characteristics;
+    const bad = CHARACTERISTICS.filter((k) => {
+      const v = set[k];
+      const min = (ROLL_2D6_6 as readonly string[]).includes(k) ? 40 : 15;
+      return !Number.isInteger(v) || v < min || v > 90 || v % 5 !== 0;
+    });
+    if (bad.length > 0)
+      return refuse(
+        `${bad.join("、")} 不合规：每项须为 5 的倍数，力量/体质/敏捷/外貌/意志 15–90，体型/智力/教育 40–90。`,
+      );
+    if (sum(set) !== POINT_BUY_TOTAL)
+      return refuse(`点数购买总和须为 ${POINT_BUY_TOTAL}，当前 ${sum(set)}。`);
+    return this.commit(set);
+  }
+
+  private commit(set: Characteristics): StageReply {
+    this.characteristics = set;
+    this.luck = (this.d6() + this.d6() + this.d6()) * 5;
+    return {
+      ok: true,
+      text:
+        `属性落定：${formatChars(set)}。幸运（引擎投）${this.luck}，理智 ${set.意志}。` +
+        `技能点：职业点 ${set.教育 * 4}（教育×4），兴趣点 ${set.智力 * 2}（智力×2）。下一步 allocate_skills。`,
+    };
+  }
+
+  // ── ② skills ────────────────────────────────────────────────────────────
+
+  allocateSkills(input: {
+    readonly occupation: string;
+    readonly occupationSkills: Readonly<Record<string, number>>;
+    readonly interestSkills: Readonly<Record<string, number>>;
+  }): StageReply {
+    const chars = this.characteristics;
+    if (!chars) return refuse("先完成属性阶段（掷骰选版，或手动指定）。");
+    if (this.skills) return refuse("技能已经分配过，不能重来。");
+    if (!input.occupation.trim()) return refuse("缺少职业名。");
+
+    const resolve = (table: Readonly<Record<string, number>>) => {
+      const out: [SkillEntry, number][] = [];
+      const unknown: string[] = [];
+      for (const [name, pts] of Object.entries(table)) {
+        const e = findSkill("coc7", name);
+        if (!e || e.kind !== "skill") unknown.push(name);
+        else out.push([e, pts]);
+      }
+      return { out, unknown };
+    };
+    const occ = resolve(input.occupationSkills);
+    const int = resolve(input.interestSkills);
+    const unknown = [...occ.unknown, ...int.unknown];
+    if (unknown.length > 0)
+      return refuse(`不认识的技能：${unknown.join("、")}。只能用标准技能名：${skillNames()}。`);
+
+    const all = [...occ.out, ...int.out];
+    if (all.some(([, p]) => !Number.isInteger(p) || p < 0)) return refuse("加点须为非负整数。");
+    if (all.some(([e]) => e.id === "cthulhu_mythos")) return refuse("克苏鲁神话不能在开卡时加点。");
+    const occNonCredit = occ.out.filter(([e]) => e.id !== "credit_rating");
+    if (occNonCredit.length > MAX_OCCUPATION_SKILLS)
+      return refuse(
+        `职业技能最多 ${MAX_OCCUPATION_SKILLS} 项（信用评级另计），当前 ${occNonCredit.length} 项。`,
+      );
+
+    const occBudget = chars.教育 * 4;
+    const intBudget = chars.智力 * 2;
+    const occSpent = occ.out.reduce((a, [, p]) => a + p, 0);
+    const intSpent = int.out.reduce((a, [, p]) => a + p, 0);
+    if (occSpent > occBudget) return refuse(`职业点超支：${occSpent}/${occBudget}。`);
+    if (intSpent > intBudget) return refuse(`兴趣点超支：${intSpent}/${intBudget}。`);
+
+    const values: Record<string, number> = {};
+    for (const [e, p] of all) {
+      const base = typeof e.base === "function" ? e.base(chars) : (e.base ?? 0);
+      values[e.zh] = (values[e.zh] ?? base) + p;
+    }
+    const over = Object.entries(values).filter(([, v]) => v > SKILL_CAP);
+    if (over.length > 0)
+      return refuse(
+        `超过开卡上限 ${SKILL_CAP}（基础值 + 加点）：${over.map(([k, v]) => `${k} ${v}`).join("、")}。`,
+      );
+
+    this.skills = values;
+    this.occupation = input.occupation.trim();
+    const unspent = occBudget - occSpent + (intBudget - intSpent);
+    return {
+      ok: true,
+      text:
+        `技能落定（${this.occupation}）：${Object.entries(values)
+          .map(([k, v]) => `${k} ${v}`)
+          .join("、")}。` +
+        (unspent > 0 ? `未用完的 ${unspent} 点作废。` : "") +
+        "下一步 set_persona。",
+    };
+  }
+
+  // ── ③ persona ───────────────────────────────────────────────────────────
+
+  setPersona(p: PersonaDraft): StageReply {
+    if (this.persona) return refuse("人设已经定下，不能重来。");
+    const blank = (["name", "background", "temperament", "voice"] as const).filter(
+      (k) => !p[k]?.trim(),
+    );
+    if (blank.length > 0 || p.goals.filter((g) => g.trim()).length === 0)
+      return refuse(`人设缺少：${[...blank, ...(p.goals.length ? [] : ["goals"])].join("、")}。`);
+    this.persona = {
+      name: p.name.trim(),
+      background: p.background.trim(),
+      temperament: p.temperament.trim(),
+      goals: p.goals.map((g) => g.trim()).filter(Boolean),
+      voice: p.voice.trim(),
+    };
+    return { ok: true, text: `人设已定：${this.persona.name}。全部完成后调用 finish。` };
+  }
+
+  // ── ④ finish ────────────────────────────────────────────────────────────
+
+  /** The finished card, or what is still missing. */
+  finish(): { ok: true; result: ChargenResult } | RefusedReply {
+    const missing = [
+      !this.characteristics && "属性",
+      !this.skills && "技能",
+      !this.persona && "人设",
+    ].filter(Boolean);
+    if (missing.length > 0) return refuse(`还没完成：${missing.join("、")}。`);
+    const chars = this.characteristics!;
+    return {
+      ok: true,
+      result: {
+        persona: this.persona!,
+        sheet: {
+          system: "coc7",
+          occupation: this.occupation!,
+          attributes: { ...chars },
+          skills: { ...this.skills! },
+          sanity: chars.意志,
+          luck: this.luck!,
+        },
+      },
+    };
+  }
+}
+
+function sum(set: Characteristics): number {
+  return CHARACTERISTICS.reduce((a, k) => a + set[k], 0);
+}
+
+function formatChars(set: Characteristics): string {
+  return CHARACTERISTICS.map((k) => `${k} ${set[k]}`).join("、");
+}
+
+/** Standard CoC7 skill names (excluding characteristics / SAN / luck). */
+export function skillNames(): string {
+  return SKILLS.coc7
+    .filter((e) => e.kind === "skill")
+    .map((e) => e.zh)
+    .join("、");
+}

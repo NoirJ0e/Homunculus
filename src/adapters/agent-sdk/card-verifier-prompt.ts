@@ -50,8 +50,10 @@ export function renderCard(card: VerifiableCard): string {
   const s = card.sheet;
   const lines = [
     `名字：${p.name}`,
+    ...(p.background ? [`背景：${p.background}`] : []),
     `性格：${p.temperament}`,
-    `目标：${p.goals.join("、") || "（未填）"}`,
+    ...(p.voice ? [`说话方式：${p.voice}`] : []),
+    `目标：${p.goals.join("；") || "（未填）"}`,
     `数值系统：${s.system}`,
   ];
   if (s.occupation !== undefined) lines.push(`职业(occupation)：${s.occupation}`);
@@ -64,6 +66,7 @@ export function renderCard(card: VerifiableCard): string {
     lines.push(`熟练项：${s.proficiencies.join("、")}`);
   }
   if (s.sanity !== undefined) lines.push(`理智(SAN)：${s.sanity}`);
+  if (s.luck !== undefined) lines.push(`幸运：${s.luck}`);
   return lines.join("\n");
 }
 
@@ -125,10 +128,12 @@ export function buildReviserPrompt(card: VerifiableCard, feedback: string): stri
     "【当前卡】",
     renderCard(card),
     "",
-    "严格按以下格式回复修改后的卡，不要多余文字（缺省字段沿用原值）：",
+    "严格按以下格式回复修改后的卡，不要多余文字（缺省字段沿用原值，每项一行）：",
     "NAME: <名字>",
+    "BACKGROUND: <背景>",
     "TEMPERAMENT: <性格>",
     "GOALS: <目标，分号分隔>",
+    "VOICE: <说话方式>",
   ].join("\n");
 }
 
@@ -148,6 +153,8 @@ export function parseRevisedCard(text: string, original: VerifiableCard): Verifi
 
   const name = field("NAME") ?? original.soul.personaCore.name;
   const temperament = field("TEMPERAMENT") ?? original.soul.personaCore.temperament;
+  const background = field("BACKGROUND") ?? original.soul.personaCore.background;
+  const voice = field("VOICE") ?? original.soul.personaCore.voice;
   const goalsRaw = field("GOALS");
   const goals =
     goalsRaw !== undefined
@@ -160,7 +167,14 @@ export function parseRevisedCard(text: string, original: VerifiableCard): Verifi
   return {
     soul: {
       ...original.soul,
-      personaCore: { ...original.soul.personaCore, name, temperament, goals },
+      personaCore: {
+        ...original.soul.personaCore,
+        name,
+        temperament,
+        goals,
+        ...(background !== undefined && { background }),
+        ...(voice !== undefined && { voice }),
+      },
     },
     sheet: original.sheet,
   };

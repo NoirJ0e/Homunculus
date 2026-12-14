@@ -145,6 +145,7 @@ describe("CoC7 values — an unlisted skill rolls its base, never 0", () => {
     skills: { 侦查: 70, 图书馆: 65 },
     attributes: { 力量: 55, 敏捷: 60, 教育: 70, 意志: 45 },
     sanity: 42,
+    luck: 65,
   };
 
   test("listed (incl. a sheet variant) → the sheet value", async () => {
@@ -160,7 +161,9 @@ describe("CoC7 values — an unlisted skill rolls its base, never 0", () => {
   test("characteristics, sanity and luck read their own fields", async () => {
     expect(await thresholdFor("力量", sheet)).toBe("CC<=55");
     expect(await thresholdFor("理智", sheet)).toBe("CC<=42");
-    expect(await thresholdFor("幸运", sheet)).toBe("CC<=50");
+    expect(await thresholdFor("幸运", sheet)).toBe("CC<=65");
+    const { luck: _luck, ...noLuck } = sheet;
+    expect(await thresholdFor("幸运", noLuck)).toBe("CC<=50");
   });
 });
 

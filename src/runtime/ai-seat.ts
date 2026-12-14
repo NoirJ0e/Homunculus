@@ -62,6 +62,12 @@ export interface AiSeatDeps {
   readonly notifyOwner: (message: string) => Promise<void>;
   /** Cap on automated revise attempts; defaults to {@link DEFAULT_MAX_REVISIONS}. */
   readonly maxRevisions?: number;
+  /**
+   * #82 — the first draft from a card-creation agent (live: the CoC7 staged
+   * LLM chargen). `undefined` (or absent) → the deterministic preset +
+   * {@link AiSeatDeps.sheet}. The draft still walks the SAME verifier.
+   */
+  readonly draft?: () => Promise<VerifiableCard | undefined>;
 }
 
 export interface AiSeatResult {
@@ -79,8 +85,8 @@ export interface AiSeatResult {
 export async function addAiSeat(deps: AiSeatDeps): Promise<AiSeatResult> {
   const cap = deps.maxRevisions ?? DEFAULT_MAX_REVISIONS;
 
-  // create: deterministic genesis draft (soul + the supplied sheet).
-  let card: VerifiableCard = {
+  // create: the chargen agent's draft (#82), else the deterministic preset.
+  let card: VerifiableCard = (await deps.draft?.()) ?? {
     soul: genesisFullAuto(deps.actorId, deps.archetype),
     sheet: deps.sheet,
   };

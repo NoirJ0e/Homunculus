@@ -21,6 +21,10 @@ export interface PersonaCore {
   readonly relationships: Readonly<Record<string, string>>;
   /** A short running summary of plot progress, kept resident. */
   readonly plotSummary: string;
+  /** Who they were before play — campaign-agnostic (a soul outlives a table, #82). */
+  readonly background?: string;
+  /** How they talk: register, tics, what they never say (#82). */
+  readonly voice?: string;
 }
 
 /**
@@ -49,6 +53,8 @@ export interface PersonaSeed {
   readonly goals?: readonly string[];
   readonly relationships?: Readonly<Record<string, string>>;
   readonly plotSummary?: string;
+  readonly background?: string;
+  readonly voice?: string;
 }
 
 export function createSoul(id: ActorId, seed: PersonaSeed): Soul {
@@ -60,6 +66,8 @@ export function createSoul(id: ActorId, seed: PersonaSeed): Soul {
       goals: seed.goals ?? [],
       relationships: seed.relationships ?? {},
       plotSummary: seed.plotSummary ?? "",
+      ...(seed.background && { background: seed.background }),
+      ...(seed.voice && { voice: seed.voice }),
     },
     episodic: [],
   };

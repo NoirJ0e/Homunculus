@@ -176,8 +176,8 @@ export class BcdiceDice implements DicePort {
  * (resolved upstream by the SkillResolverPort): a skill reads the sheet under any
  * of its spellings, else its rulebook BASE value — an unlisted skill is a
  * beginner's roll, never 0; a characteristic reads `attributes`; 理智 reads
- * `sanity` (starting SAN = POW when unset); 幸运 reads the sheet, else 50 (the
- * sheet has no luck field yet). A name outside the vocabulary keeps the legacy
+ * `sanity` (starting SAN = POW when unset); 幸运 reads `luck` (or a legacy skills
+ * entry), else 50. A name outside the vocabulary keeps the legacy
  * literal lookup.
  */
 function coc7Value(label: string, sheet: CharacterSheet): number {
@@ -195,7 +195,7 @@ function coc7Value(label: string, sheet: CharacterSheet): number {
     case "sanity":
       return sheet.sanity ?? recordValue(entry, sheet.skills) ?? attrs["意志"] ?? 0;
     case "luck":
-      return recordValue(entry, sheet.skills) ?? recordValue(entry, attrs) ?? 50;
+      return sheet.luck ?? recordValue(entry, sheet.skills) ?? recordValue(entry, attrs) ?? 50;
   }
 }
 

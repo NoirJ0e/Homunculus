@@ -72,6 +72,8 @@ import { CheckSessionTable } from "./runtime/check-session.js";
 import { BcdiceDice } from "./adapters/dice/bcdice-dice.js";
 import { LibBcdiceEvaluator } from "./adapters/dice/bcdice-evaluator.js";
 import { createCardVerifierLlm, createAiReviser } from "./adapters/agent-sdk/card-llm-seams.js";
+import { createAiChargen } from "./adapters/agent-sdk/chargen-agent.js";
+import { randomUUID } from "node:crypto";
 
 const auth = resolveAuth(process.env);
 console.log(`[auth] ${auth.kind}`);
@@ -235,6 +237,7 @@ const verifySessions = new CardVerifySessionTable();
 // ONE provenance-agnostic verifier shared by the human and AI-seat loops.
 const verifierLlm = createCardVerifierLlm();
 const aiReviser = createAiReviser();
+const aiChargen = createAiChargen();
 
 const cardAssistant = makeCardCreationAssistant({
   say,
@@ -334,16 +337,24 @@ const commandSet = createCommandSet({
   // #37 — the AI seat runs genesis → SAME verifier → capped auto-revise → bind.
   addAiSeat: createAddAiSeatHandler({
     resolveCampaign,
-    resolveActor: (event) =>
-      actorId(
-        event.options["name"] ??
-          `ai:${event.options["archetype"] ?? defaultArchetypeFor(systemFor(event))}`,
-      ),
+    // A fresh id per seat (#82): two seats of the same archetype used to share
+    // `ai:<archetype>` and overwrite each other. The roster shows the soul's name.
+    resolveActor: (event) => actorId(event.options["name"] ?? `ai-${randomUUID().slice(0, 8)}`),
     legality: readLegality,
     sheetFor: (event, archetype) => sheetForArchetype(systemFor(event), archetype),
     defaultArchetype: (event) => defaultArchetypeFor(systemFor(event)),
     verifierLlm: () => verifierLlm,
     reviser: aiReviser,
+    // #82 — CoC7 seats are created by the staged LLM chargen; other systems
+    // keep the preset + standard sheet.
+    chargen: (event, actor, archetype) =>
+      systemFor(event) === "coc7"
+        ? aiChargen({
+            actorId: actor,
+            legality: readLegality(event),
+            ...(archetype !== undefined && { archetype }),
+          })
+        : undefined,
     soulStoreFor,
     cardWriter,
     rosterStore,

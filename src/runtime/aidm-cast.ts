@@ -64,8 +64,10 @@ export interface AidmCast {
 export function buildNpcPersona(soul: Soul): string {
   return [
     `你是 ${soul.personaCore.name}。`,
+    soul.personaCore.background ? `背景：${soul.personaCore.background}` : "",
     `性格：${soul.personaCore.temperament}`,
     soul.personaCore.goals.length > 0 ? `目标：${soul.personaCore.goals.join("；")}` : "",
+    soul.personaCore.voice ? `说话方式：${soul.personaCore.voice}` : "",
   ]
     .filter((s) => s.length > 0)
     .join("\n");

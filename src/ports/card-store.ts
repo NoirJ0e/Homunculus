@@ -31,6 +31,8 @@ export interface CharacterSheet {
   readonly attributes?: Record<string, number>;
   /** CoC7: current sanity (理智). */
   readonly sanity?: number;
+  /** CoC7: luck (幸运) — a rolled value, not a skill (#82). */
+  readonly luck?: number;
   /** DND5e: race (e.g. "半精灵"). A CoC7 sheet must NOT carry this. */
   readonly race?: string;
   /** DND5e: class (e.g. "游侠"). A CoC7 sheet must NOT carry this. */
