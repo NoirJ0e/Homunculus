@@ -108,7 +108,16 @@ export function Scene({
       <MessageLog posts={room.posts} />
 
       <p role="status" className="h-6 text-sm text-accent-text">
-        {waitingOnMe ? "轮到你了" : ""}
+        {waitingOnMe ? (
+          "轮到你了"
+        ) : room.thinking ? (
+          <span className="text-subtle">
+            {lobby ? "门房" : card ? "开卡向导" : "牌桌"}正在回应
+            <span className="animate-pulse">…</span>
+          </span>
+        ) : (
+          ""
+        )}
       </p>
       {check && (
         <CheckCard

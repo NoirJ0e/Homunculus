@@ -22,9 +22,15 @@ test("home: 开一张卡 → CoC7 → roll + chat → 存入卡库 → back home
   await expect(page.getByRole("list", { name: "消息" })).toContainText("这张卡不属于任何团");
 
   await panel.getByRole("button", { name: "掷属性（还剩 3 次）" }).click();
+  // The assistant answers a roll: until it does, the page says it's on it
+  // (the echo assistant never comments on rolls, so it stays).
+  const status = page.getByRole("status");
+  await expect(status).toContainText("开卡向导正在回应");
   await panel.getByRole("button", { name: "选第 1 版" }).click();
   await page.getByLabel("你的行动").fill("周慎，一个落魄的记者");
   await page.getByRole("button", { name: "发送" }).click();
+  // …and its reply ends the wait.
+  await expect(status).not.toContainText("正在回应");
   await expect(save).toBeEnabled();
   await save.click();
 

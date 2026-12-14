@@ -4,6 +4,12 @@ import { scenePath, type Drafts, type Entry, type RunCommand, type Waiting } fro
 
 const ERROR_SPEAKER = { actorId: "system:error", name: "出错", kind: "system" } as const;
 
+/** Commands an agent answers (the card assistant comments on a roll, the
+ *  verifier gives its verdict, the DM goes on after a check). */
+const ANSWERED_COMMANDS = new Set(["chargen-roll", "chargen-choose", "verify-card", "check"]);
+/** Give up on an answer that never came (a crashed query shows as an error). */
+const THINKING_TIMEOUT_MS = 180_000;
+
 /**
  * One room's live state and its two inbound paths: the SSE stream (posts, the
  * waiting/check state, card drafts, goto, errors) and POSTs (turns, commands).
@@ -17,6 +23,14 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
   const [table, setTable] = useState<CampaignState>();
   const [online, setOnline] = useState(false);
   const [error, setError] = useState<string>();
+  // Something was sent that an agent will answer, and it hasn't yet: the
+  // page shows it is being worked on instead of looking dead.
+  const [thinking, setThinking] = useState(false);
+  useEffect(() => {
+    if (!thinking) return;
+    const t = setTimeout(() => setThinking(false), THINKING_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [thinking]);
 
   const refreshTable = () => {
     if (chat) return;
@@ -37,6 +51,9 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
       const ev = JSON.parse(m.data) as SceneEvent;
       if (ev.kind === "post") {
         setPosts((p) => [...p, { ...ev, id: Number(m.lastEventId) }]);
+        // Any answer ends the wait — but not my own echo, nor the dice (the
+        // agent's take on a roll comes after it).
+        if (ev.speaker.kind !== "human" && ev.speaker.name !== "骰子") setThinking(false);
         // The DM may have opened a scene / the table moved on: re-read it.
         if (ev.speaker.kind === "dm") refreshTable();
       } else if (ev.kind === "goto") location.assign(scenePath(ev.campaign, ev.scene));
@@ -44,7 +61,12 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
       else if (ev.kind === "error") {
         const entry = { kind: "post", speaker: ERROR_SPEAKER, prose: ev.message, error: true };
         setPosts((p) => [...p, { ...entry, id: Number(m.lastEventId) } as Entry]);
-      } else setWaiting(ev);
+        setThinking(false);
+      } else {
+        setWaiting(ev);
+        // The table is waiting on me again: whatever I sent has been taken.
+        if (ev.actors.length > 0) setThinking(false);
+      }
     };
     return () => es.close();
   }, [base]);
@@ -60,9 +82,29 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
     return res?.ok ?? false;
   }
 
-  const sendInbound = (body: Inbound) => postJson("inbound", body);
+  const sendInbound = async (body: Inbound) => {
+    // Table talk (OOC) reaches no agent, so nothing will answer it.
+    const ok = await postJson("inbound", body);
+    if (ok && body.kind !== "ooc") setThinking(true);
+    return ok;
+  };
   // Control actions; their outcome (e.g. "nothing to roll") comes back as a post.
-  const run: RunCommand = (name, options = {}) => postJson("command", { name, options });
+  const run: RunCommand = async (name, options = {}) => {
+    const ok = await postJson("command", { name, options });
+    if (ok && ANSWERED_COMMANDS.has(name)) setThinking(true);
+    return ok;
+  };
 
-  return { posts, waiting, drafts, table, online, error, refreshTable, sendInbound, run };
+  return {
+    posts,
+    waiting,
+    drafts,
+    table,
+    online,
+    error,
+    thinking,
+    refreshTable,
+    sendInbound,
+    run,
+  };
 }
