@@ -51,6 +51,9 @@ export interface VerifyCardDeps {
   /** Why the card can't be reviewed yet (#84: a staged card still missing a
    *  part), or undefined. Answered without spending a verifier round. */
   readonly notReady?: (event: CommandEvent) => string | undefined;
+  /** Told the card that just passed and was bound (#89: keep a copy in the
+   *  player's vault). */
+  readonly onPassed?: (event: CommandEvent, card: VerifiableCard) => void;
 }
 
 export function createVerifyCardHandler(deps: VerifyCardDeps): CommandHandler {
@@ -85,6 +88,7 @@ export function createVerifyCardHandler(deps: VerifyCardDeps): CommandHandler {
     }
 
     const verdict = await session.verify();
+    if (verdict.passed) deps.onPassed?.(event, deps.readCard(event));
     await deps.postFeedback(threadId, verdict.feedback);
   };
 }

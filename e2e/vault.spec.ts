@@ -8,7 +8,6 @@ test("home: 开一张卡 → CoC7 → roll + chat → 存入卡库 → back home
 }) => {
   await page.goto("/");
   const mine = page.getByRole("region", { name: "我的卡" });
-  await expect(mine).toContainText("卡库还是空的");
 
   await page.getByRole("button", { name: "开一张卡" }).click();
   const systems = page.getByRole("group", { name: "选规则系统" });
@@ -24,16 +23,16 @@ test("home: 开一张卡 → CoC7 → roll + chat → 存入卡库 → back home
 
   await panel.getByRole("button", { name: "掷属性（还剩 3 次）" }).click();
   await panel.getByRole("button", { name: "选第 1 版" }).click();
-  await page.getByLabel("你的行动").fill("林默，一个落魄的记者");
+  await page.getByLabel("你的行动").fill("周慎，一个落魄的记者");
   await page.getByRole("button", { name: "发送" }).click();
   await expect(save).toBeEnabled();
   await save.click();
 
   // Home again: the card is in the vault, folding open to the whole sheet.
   await expect(page).toHaveURL(/\/c\/lobby\/s\/main$/);
-  await expect(mine).toContainText("林默，一");
+  await expect(mine).toContainText("周慎，一");
   await expect(mine).toContainText("记者");
-  await mine.getByText("林默，一").click();
+  await mine.getByText("周慎，一").click();
   await expect(mine).toContainText("侦查 60");
   await expect(mine).toContainText("幸运");
 
@@ -43,16 +42,16 @@ test("home: 开一张卡 → CoC7 → roll + chat → 存入卡库 → back home
     await page.getByRole("button", { name: "带卡入座" }).click();
     await page
       .getByRole("group", { name: "卡库里的卡" })
-      .getByRole("button", { name: /林默，一/ })
+      .getByRole("button", { name: /周慎，一/ })
       .click();
   });
   await expect(page).toHaveURL(/\/c\/demo\/s\/card-player$/);
   const seated = page.getByRole("region", { name: "角色卡草稿" });
-  await expect(seated).toContainText("林默，一");
+  await expect(seated).toContainText("周慎，一");
   // Already complete, dice locked: straight to this campaign's review.
   await expect(seated.getByRole("button", { name: /掷属性/ })).toHaveCount(0);
   await expect(page.getByRole("list", { name: "消息" })).toContainText(
-    "你带来了卡库里的「林默，一」",
+    "你带来了卡库里的「周慎，一」",
   );
   await seated.getByRole("button", { name: "提交审卡" }).click();
   await expect(page.getByRole("list", { name: "消息" })).toContainText("✅ 审卡通过。");

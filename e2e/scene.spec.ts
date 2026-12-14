@@ -143,6 +143,11 @@ test("card room: 开卡 → roll my own characteristics → chat → live draft 
   await page.reload();
   await expect(panel).toContainText("林默，一");
 
+  // #89 — a card that passed at a campaign is in the player's vault too.
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "我的卡" })).toContainText("林默，一");
+  await page.goto("/c/demo/s/card-player");
+
   await panel.getByRole("button", { name: "关闭" }).click();
   await expect(page).toHaveURL(/\/c\/demo\/s\/main$/);
 

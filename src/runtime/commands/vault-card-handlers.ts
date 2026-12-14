@@ -3,6 +3,7 @@ import type { DiceSystem } from "../../ports/card-store.js";
 import type { CardVault } from "../../ports/card-vault.js";
 import { CardCreationSession, type CardCreationSessionTable } from "../card-creation-session.js";
 import type { Coc7Chargen } from "../coc7-chargen.js";
+import type { VerifiableCard } from "../card-verifier.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
 
 /**
@@ -97,5 +98,34 @@ export function createSaveCardHandler(deps: SaveCardDeps): CommandHandler {
     deps.sessionTable.delete(room);
     deps.closeAssistant(room);
     deps.goHome(room);
+  };
+}
+
+/**
+ * #89 — a card made at a campaign is the player's too: the first time it
+ * passes review, a copy goes to the vault (origin = that campaign). A seated
+ * vault card is already there, and a re-review doesn't store it twice.
+ */
+export function createVaultOnPass(deps: {
+  readonly sessionFor: (room: string) => CardCreationSession | undefined;
+  readonly vault: CardVault;
+  readonly newId: () => string;
+  readonly now: () => Date;
+  readonly systemFor: (event: CommandEvent) => DiceSystem;
+  readonly campaignOf: (event: CommandEvent) => string;
+}): (event: CommandEvent, card: VerifiableCard) => void {
+  const stored = new WeakSet<CardCreationSession>();
+  return (event, card) => {
+    const session = deps.sessionFor(event.threadId ?? event.channelId);
+    if (!session || session.fromVault !== undefined || stored.has(session)) return;
+    stored.add(session);
+    deps.vault.save({
+      id: deps.newId(),
+      system: deps.systemFor(event),
+      createdAt: deps.now().toISOString(),
+      origin: deps.campaignOf(event),
+      soul: card.soul,
+      sheet: card.sheet,
+    });
   };
 }

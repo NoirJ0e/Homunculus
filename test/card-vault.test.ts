@@ -7,10 +7,15 @@ import { createSoul } from "../src/domain/soul.js";
 import { FileCardVault, MemoryCardVault } from "../src/adapters/store/file-card-vault.js";
 import type { VaultCard } from "../src/ports/card-vault.js";
 import { Coc7Chargen } from "../src/runtime/coc7-chargen.js";
-import { CardCreationSessionTable, type CardDrafts } from "../src/runtime/card-creation-session.js";
+import {
+  CardCreationSession,
+  CardCreationSessionTable,
+  type CardDrafts,
+} from "../src/runtime/card-creation-session.js";
 import {
   createNewCardHandler,
   createSaveCardHandler,
+  createVaultOnPass,
   VAULT_ONBOARDING_MESSAGE,
 } from "../src/runtime/commands/vault-card-handlers.js";
 import { buildPlayerChargenPrompt } from "../src/adapters/agent-sdk/card-assistant-prompt.js";
@@ -275,5 +280,56 @@ describe("seat-card", () => {
       "卡库里没有这张卡。",
     ]);
     expect(h.table.get("camp/card-player")).toBeUndefined();
+  });
+});
+
+// #89 — a card made at a campaign goes to the vault when it first passes.
+describe("vault on pass", () => {
+  function onPass() {
+    const table = new CardCreationSessionTable();
+    const vault = new MemoryCardVault();
+    let n = 0;
+    const handler = createVaultOnPass({
+      sessionFor: (r) => table.get(r),
+      vault,
+      newId: () => `p${++n}`,
+      now: () => new Date("2026-12-14T12:00:00.000Z"),
+      systemFor: () => "coc7",
+      campaignOf: () => "camp",
+    });
+    return { table, vault, handler };
+  }
+  const passed = card("x", "2026-12-14T09:00:00.000Z");
+
+  test("stored once with its campaign as origin, even if reviewed again", () => {
+    const h = onPass();
+    h.table.bind(
+      new CardCreationSession({
+        threadId: "camp/card-player",
+        actorId: actorId("player"),
+        campaignId: "camp" as never,
+        deliver: () => {},
+      }),
+    );
+    h.handler(cmd("verify-card", "camp/card-player"), passed);
+    h.handler(cmd("verify-card", "camp/card-player"), passed);
+    expect(h.vault.list()).toHaveLength(1);
+    expect(h.vault.get("p1")).toMatchObject({ origin: "camp", system: "coc7" });
+    expect(h.vault.get("p1")?.soul.personaCore.name).toBe("人物x");
+  });
+
+  test("a seated vault card is not stored again", () => {
+    const h = onPass();
+    h.table.bind(
+      new CardCreationSession({
+        threadId: "camp/card-player",
+        actorId: actorId("player"),
+        campaignId: "camp" as never,
+        deliver: () => {},
+        fromVault: "v1",
+      }),
+    );
+    h.handler(cmd("verify-card", "camp/card-player"), passed);
+    expect(h.vault.list()).toEqual([]);
   });
 });

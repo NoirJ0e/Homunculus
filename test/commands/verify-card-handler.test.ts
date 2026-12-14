@@ -44,7 +44,10 @@ interface Harness {
   setVerdict: (passed: boolean) => void;
 }
 
-function makeHarness(notReady?: () => string | undefined): Harness {
+function makeHarness(
+  notReady?: () => string | undefined,
+  onPassed?: (e: CommandEvent, c: VerifiableCard) => void,
+): Harness {
   const table = new CardVerifySessionTable();
   const posts: Array<{ threadId: string; text: string }> = [];
   const binds = { souls: [] as string[], sheets: 0, approved: 0 };
@@ -86,6 +89,7 @@ function makeHarness(notReady?: () => string | undefined): Harness {
       posts.push({ threadId, text });
     },
     ...(notReady && { notReady }),
+    ...(onPassed && { onPassed }),
   });
 
   return {
@@ -129,5 +133,16 @@ describe("verify-card handler", () => {
     expect(h.posts.map((p) => p.text)).toEqual(["还不能审卡：还差技能。"]);
     expect(h.table.get("thread-alice")).toBeUndefined();
     expect(h.binds).toEqual({ souls: [], sheets: 0, approved: 0 });
+  });
+
+  test("#89 only a passing review reports the bound card", async () => {
+    const passedCards: string[] = [];
+    const h = makeHarness(undefined, (_e, c) => void passedCards.push(c.soul.personaCore.name));
+    h.setVerdict(false);
+    await h.handler(event());
+    expect(passedCards).toEqual([]);
+    h.setVerdict(true);
+    await h.handler(event());
+    expect(passedCards).toEqual(["侦探"]);
   });
 });

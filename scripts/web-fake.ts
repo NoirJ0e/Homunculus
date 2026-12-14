@@ -32,6 +32,7 @@ import { createChargenDiceHandler } from "../src/runtime/commands/chargen-dice-h
 import {
   createNewCardHandler,
   createSaveCardHandler,
+  createVaultOnPass,
 } from "../src/runtime/commands/vault-card-handlers.js";
 import { MemoryCardVault } from "../src/adapters/store/file-card-vault.js";
 import { createSeatCardHandler } from "../src/runtime/commands/seat-card-handler.js";
@@ -109,6 +110,14 @@ const seatCard = createSeatCardHandler({
   startAssistant: () => () => {},
   postOnboarding: async (room, prose) => void cardSay(prose, room),
   reply: async (prose) => void system(prose),
+});
+const vaultOnPass = createVaultOnPass({
+  sessionFor: (room) => cardSessions.get(room),
+  vault,
+  newId: () => `c${vault.list().length + 1}`,
+  now: () => new Date(),
+  systemFor: () => "coc7",
+  campaignOf: () => camp,
 });
 const saveCard = createSaveCardHandler({
   sessionTable: cardSessions,
@@ -228,6 +237,9 @@ const server = await startWebServer(
         return;
       }
       if (cmd.name === "verify-card") {
+        const drafts = cardSessions.get(cardRoom)?.drafts;
+        if (drafts?.soul && drafts.sheet)
+          vaultOnPass(event, { soul: drafts.soul, sheet: drafts.sheet });
         hub.publish(cardRoom, { kind: "post", speaker: verifier, prose: "✅ 审卡通过。" });
         roster[0]!.approved = true;
         return;

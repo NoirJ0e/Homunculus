@@ -40,6 +40,7 @@ import { createSeatCardHandler } from "./runtime/commands/seat-card-handler.js";
 import {
   createNewCardHandler,
   createSaveCardHandler,
+  createVaultOnPass,
 } from "./runtime/commands/vault-card-handlers.js";
 import type { Referee } from "./engine/referee.js";
 import { startWebServer } from "./adapters/web/server.js";
@@ -347,6 +348,16 @@ const commandSet = createCommandSet({
         ?.chargen?.snapshot().missing;
       return missing?.length ? `还不能审卡：还差${missing.join("、")}。` : undefined;
     },
+    // #89 — a card made at this campaign is the player's too: on its first
+    // pass, a copy goes to the vault. A seated vault card is already there.
+    onPassed: createVaultOnPass({
+      sessionFor: (room) => cardSessions.get(room),
+      vault,
+      newId: () => randomUUID().slice(0, 8),
+      now: () => new Date(),
+      systemFor,
+      campaignOf: resolveCampaign,
+    }),
     // Shown to the player AND handed to the room's card assistant, so a failed
     // verdict can be fixed in the same chat (re-hold, re-submit).
     postFeedback: (room, text) => {
