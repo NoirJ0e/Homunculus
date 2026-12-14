@@ -6,15 +6,16 @@ import { MAX_ROLLS, POINT_BUY_TOTAL, SKILL_CAP } from "../../runtime/coc7-charge
  * CoC7). Pure so it is reviewable and testable; the live query is in
  * `chargen-agent.ts`, the stage tools in `chargen-mcp.ts`.
  *
- * Inputs are only the campaign's NON-SECRET genre facts (era, tone) and an
- * optional archetype. No party cards (players don't swap cards before play) and
+ * Inputs are only the campaign's NON-SECRET genre facts (era, tone) and the
+ * player's optional free-text wish ("我想要个多金的侦探", #83). No party cards (players don't swap cards before play) and
  * no hook into this campaign's plot (a soul outlives the table it was made at).
  */
 export function buildChargenPrompt(input: {
   readonly legality: CampaignLegality;
-  readonly archetype?: string;
+  readonly request?: string;
 }): string {
-  const { legality, archetype } = input;
+  const { legality } = input;
+  const request = input.request?.trim();
   return [
     "你是克苏鲁的呼唤第 7 版（CoC7）的开卡员，要为一位 AI 队友开一张完整的调查员卡。",
     "这位调查员是一个会持续存在的角色：可能会活过这一场团，被带到之后别的团里去。",
@@ -24,7 +25,10 @@ export function buildChargenPrompt(input: {
     `- 基调：${legality.tone ?? "未指定"}`,
     "这些只决定这个人像不像这个年代、这个题材里会出现的人。不要写任何和某一场具体剧情、某个具体地点或事件挂钩的内容。",
     "",
-    `【职业】${archetype?.trim() || "由你决定：选一个适合这个年代、在调查中能派上用场的职业。"}`,
+    `【玩家的要求】${request || "（没有特别要求）"}`,
+    "- 照这个要求塑造人物。要求里提到了职业，就用那个职业；没提，就由你决定，选一个适合这个年代、在调查中能派上用场的职业。",
+    "- 要求里的特质（比如多金、胆小、博学）要同时体现在人设和数值上：多金就把信用评级加到这个职业区间的高处，博学就让教育、智力和知识类技能偏高，胆小就让性格和目标里看得出来。",
+    "- 要求只决定人物取向，不能突破下面的规则；和规则冲突时以规则为准。",
     "",
     "【开卡流程】先有人，再有数值，最后让两者对上。用工具按顺序完成，数值一旦定下就不能回头：",
     "1. 人设初稿：调用 draft_persona，先想清楚这个人是谁。",

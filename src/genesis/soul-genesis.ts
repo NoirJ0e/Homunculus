@@ -226,6 +226,17 @@ const ARCHETYPE_PRESETS: Readonly<Record<string, PersonaSeed>> = {
   },
 };
 
+/**
+ * The preset archetype a player's free-text request names, if any (e.g. "我想要个
+ * 战士" → 战士) — for systems without the LLM chargen, which can only pick a
+ * preset. Longest name first, so 私家侦探 wins over a shorter key inside it.
+ */
+export function findPresetArchetype(request: string): string | undefined {
+  return Object.keys(ARCHETYPE_PRESETS)
+    .sort((a, b) => b.length - a.length)
+    .find((k) => request.includes(k));
+}
+
 const FALLBACK_PERSONA: PersonaSeed = {
   name: "无名旅者",
   temperament: "务实冷静，以目标为行动的北极星，不多说、做完再说",

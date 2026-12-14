@@ -8,6 +8,7 @@ import type { CampaignLegality, CardVerifierLlm } from "../../runtime/card-verif
 import { addAiSeat, type AiReviser } from "../../runtime/ai-seat.js";
 import type { VerifiableCard } from "../../runtime/card-verifier.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
+import { findPresetArchetype } from "../../genesis/soul-genesis.js";
 
 /**
  * add-ai-seat-handler.ts — the owner-facing `/add-ai-seat` handler (ADR-0012 修正,
@@ -59,13 +60,14 @@ export interface AddAiSeatDeps {
   readonly maxRevisions?: number;
   /**
    * #82 — the card-creation agent for this campaign, if its system has one
-   * (live: CoC7). Gets the owner's archetype as typed — absent means "you
-   * choose". Resolving `undefined` falls back to the preset.
+   * (live: CoC7). Gets the owner's free-text request as typed ("我想要个多金的
+   * 侦探", #83) — absent means "you choose". Resolving `undefined` falls back
+   * to the preset.
    */
   readonly chargen?: (
     event: CommandEvent,
     actor: ActorId,
-    archetype: string | undefined,
+    request: string | undefined,
   ) => Promise<VerifiableCard | undefined> | undefined;
 }
 
@@ -73,8 +75,12 @@ export function createAddAiSeatHandler(deps: AddAiSeatDeps): CommandHandler {
   return async (event: CommandEvent): Promise<void> => {
     const campaign = deps.resolveCampaign(event);
     const actor = deps.resolveActor(event);
-    const asked = event.options["archetype"]?.trim() || undefined;
-    const archetype = asked ?? deps.defaultArchetype(event);
+    // #83 — a free-text wish ("我想要个多金的侦探"); `archetype` is the older
+    // name for the same option. The chargen reads it whole; the preset path can
+    // only use a preset name found inside it.
+    const request = (event.options["request"] ?? event.options["archetype"])?.trim() || undefined;
+    const archetype =
+      (request && findPresetArchetype(request)) ?? request ?? deps.defaultArchetype(event);
 
     const result = await addAiSeat({
       campaignId: campaign,
@@ -90,7 +96,7 @@ export function createAddAiSeatHandler(deps: AddAiSeatDeps): CommandHandler {
       notifyOwner: deps.reply,
       ...(deps.maxRevisions !== undefined ? { maxRevisions: deps.maxRevisions } : {}),
       ...(deps.chargen && {
-        draft: async () => deps.chargen?.(event, actor, asked),
+        draft: async () => deps.chargen?.(event, actor, request),
       }),
     });
 

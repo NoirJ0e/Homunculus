@@ -14,7 +14,10 @@ import type {
 import type { AiReviser } from "../../src/runtime/ai-seat.js";
 import type { Soul } from "../../src/domain/soul.js";
 import type { CommandEvent } from "../../src/runtime/commands/command-router.js";
-import { createAddAiSeatHandler } from "../../src/runtime/commands/add-ai-seat-handler.js";
+import {
+  createAddAiSeatHandler,
+  type AddAiSeatDeps,
+} from "../../src/runtime/commands/add-ai-seat-handler.js";
 
 /**
  * #37 — the owner-facing `/add-ai-seat` handler (owner-scoped, gated by #31's
@@ -45,7 +48,10 @@ interface Harness {
   sheetArchetypes: string[];
 }
 
-function makeHarness(verdicts: Array<{ passed: boolean; feedback: string }>): Harness {
+function makeHarness(
+  verdicts: Array<{ passed: boolean; feedback: string }>,
+  extra: Partial<AddAiSeatDeps> = {},
+): Harness {
   const roster: RosterEntry[] = [];
   const binds = { souls: [] as string[], sheets: 0, approved: [] as string[] } as Harness["binds"];
   const replies: string[] = [];
@@ -104,6 +110,7 @@ function makeHarness(verdicts: Array<{ passed: boolean; feedback: string }>): Ha
       replies.push(t);
     },
     maxRevisions: 1,
+    ...extra,
   });
 
   return { handler, roster, binds, replies, sheetArchetypes };
@@ -153,5 +160,20 @@ describe("add-ai-seat handler", () => {
     expect(h.binds).toEqual({ souls: [], sheets: 0, approved: [] });
     expect(h.roster).toHaveLength(0);
     expect(h.replies.join("\n")).toContain("题材不符");
+  });
+});
+
+describe("/add-ai-seat — the owner's free-text wish (#83)", () => {
+  test("the chargen gets the wish whole; the preset path uses a preset name inside it", async () => {
+    const wishes: (string | undefined)[] = [];
+    const h = makeHarness([{ passed: true, feedback: "通过" }], {
+      chargen: async (_e, _actor, request) => (wishes.push(request), undefined),
+    });
+    await h.handler(event({ options: { request: "我想要个多金的私家侦探" } }));
+    await h.handler(event({ options: { request: "随便来一个" } }));
+    await h.handler(event({ options: { archetype: "记者" } })); // the older option name
+    await h.handler(event({ options: {} }));
+    expect(wishes).toEqual(["我想要个多金的私家侦探", "随便来一个", "记者", undefined]);
+    expect(h.sheetArchetypes).toEqual(["私家侦探", "随便来一个", "记者", "调查员"]);
   });
 });

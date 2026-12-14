@@ -222,7 +222,7 @@ describe("the agent's surface", () => {
     expect(handed).toBeDefined();
   });
 
-  test("prompt: genre facts and archetype in; no plot hook; both stat paths explained", () => {
+  test("prompt: genre facts and the player's wish in; no plot hook; both stat paths explained", () => {
     const p = buildChargenPrompt({
       legality: {
         system: "coc7",
@@ -231,11 +231,13 @@ describe("the agent's surface", () => {
         bespokeRules: {},
         exceptions: [],
       },
-      archetype: "记者",
+      request: "我想要个多金的记者",
     });
     expect(p).toContain("1925 年上海");
     expect(p).toContain("黑色悬疑");
-    expect(p).toContain("【职业】记者");
+    expect(p).toContain("【玩家的要求】我想要个多金的记者");
+    expect(p).toContain("多金就把信用评级加到这个职业区间的高处");
+    expect(p).toContain("不能突破下面的规则");
     expect(p).toContain("不要写任何和某一场具体剧情");
     expect(p).toMatch(/最多掷 3 次.*choose_characteristics/);
     // Order: persona draft → characteristics → skills → optional revise → finish.
@@ -252,6 +254,7 @@ describe("the agent's surface", () => {
     expect(p).toContain("只要掷过一次，就不能再手动指定");
     expect(p).toContain("信用评级（基础值 0）必须落在这个职业");
     const open = buildChargenPrompt({ legality: { bespokeRules: {}, exceptions: [] } });
+    expect(open).toContain("【玩家的要求】（没有特别要求）");
     expect(open).toContain("由你决定");
     expect(open).toContain("1920 年代");
   });

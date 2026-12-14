@@ -11,11 +11,11 @@ import { createCardVerifierLlm } from "../src/adapters/agent-sdk/card-llm-seams.
 import { renderCard } from "../src/adapters/agent-sdk/card-verifier-prompt.js";
 import type { CampaignLegality } from "../src/runtime/card-verifier.js";
 
-const SAMPLES: { archetype?: string; era: string; tone: string }[] = [
-  { archetype: "记者", era: "1920 年代 美国阿卡姆", tone: "克系恐怖" },
-  { era: "1920 年代 美国阿卡姆", tone: "克系恐怖" },
-  { archetype: "医生", era: "北宋汴京", tone: "志怪" },
-  { archetype: "私家侦探", era: "1925 年上海", tone: "黑色悬疑" },
+const SAMPLES: { request?: string; era: string; tone: string }[] = [
+  { request: "我想要个战士", era: "1920 年代 美国阿卡姆", tone: "克系恐怖" },
+  { request: "我想要个多金的侦探", era: "1925 年上海", tone: "黑色悬疑" },
+  { request: "来个胆小但博学的图书管理员", era: "1920 年代 美国阿卡姆", tone: "克系恐怖" },
+  { era: "北宋汴京", tone: "志怪" },
 ];
 
 const verifier = createCardVerifierLlm();
@@ -49,14 +49,14 @@ async function sample(i: number, s: (typeof SAMPLES)[number]): Promise<string> {
   const card = await chargen({
     actorId: actorId(`ai-sample-${i}`),
     legality,
-    ...(s.archetype && { archetype: s.archetype }),
+    ...(s.request && { request: s.request }),
   });
   const secs = ((Date.now() - t0) / 1000).toFixed(0);
   if (!card)
-    return `## 样例 ${i}（${s.archetype ?? "不指定"} / ${s.era}）\n❌ 没交卡（${secs}s）\n工具调用：${calls.join(" → ")}`;
+    return `## 样例 ${i}（${s.request ?? "无要求"} / ${s.era}）\n❌ 没交卡（${secs}s）\n工具调用：${calls.join(" → ")}`;
   const verdict = await verifier.adjudicate(card, legality);
   return [
-    `## 样例 ${i}（${s.archetype ?? "职业不指定"} / ${s.era} / ${s.tone}）  ${secs}s`,
+    `## 样例 ${i}（${s.request ?? "无要求"} / ${s.era} / ${s.tone}）  ${secs}s`,
     `路径：${calls.join(" → ")}`,
     ...(revision ? [`修人设：${revision}`] : []),
     renderCard(card),

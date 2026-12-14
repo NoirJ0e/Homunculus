@@ -17,8 +17,9 @@ import { ISOLATED } from "./sdk-runner.js";
 export type AiChargen = (input: {
   readonly actorId: ActorId;
   readonly legality: CampaignLegality;
-  /** Absent → the agent picks an occupation itself. */
-  readonly archetype?: string;
+  /** The player's free-text wish ("我想要个多金的侦探", #83). Absent → the
+   *  agent decides everything itself. */
+  readonly request?: string;
 }) => Promise<VerifiableCard | undefined>;
 
 const TOOLS = [
@@ -37,7 +38,7 @@ export function createAiChargen(
     readonly onMessage?: (message: unknown) => void;
   } = {},
 ): AiChargen {
-  return async ({ actorId, legality, archetype }) => {
+  return async ({ actorId, legality, request }) => {
     const chargen = new Coc7Chargen(opts.rng ?? Math.random);
     let result: ChargenResult | undefined;
     const stream = query({
@@ -46,7 +47,7 @@ export function createAiChargen(
         ...ISOLATED,
         systemPrompt: buildChargenPrompt({
           legality,
-          ...(archetype !== undefined && { archetype }),
+          ...(request !== undefined && { request }),
         }),
         mcpServers: { chargen: createChargenMcpServer(chargen, (r) => (result = r)) },
         allowedTools: TOOLS,

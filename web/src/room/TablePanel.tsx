@@ -21,7 +21,7 @@ export function TablePanel({
   run: RunCommand;
 }) {
   const [busy, setBusy] = useState<string>();
-  const [archetype, setArchetype] = useState("");
+  const [wish, setWish] = useState("");
   const [item, setItem] = useState("");
 
   const act = async (label: string, name: string, options?: Record<string, string>) => {
@@ -106,17 +106,18 @@ export function TablePanel({
                   void act(
                     "AI 队友生成并审卡中",
                     "add-ai-seat",
-                    archetype.trim() ? { archetype: archetype.trim() } : {},
+                    wish.trim() ? { request: wish.trim() } : {},
                   );
-                  setArchetype("");
+                  setWish("");
                 }}
               >
                 <input
-                  aria-label="AI 队友职业"
-                  value={archetype}
-                  onChange={(e) => setArchetype(e.target.value)}
-                  placeholder="职业（可空）"
-                  className={input}
+                  aria-label="想要什么样的 AI 队友"
+                  value={wish}
+                  onChange={(e) => setWish(e.target.value)}
+                  maxLength={200}
+                  placeholder="如：我想要个多金的侦探（可空）"
+                  className={input.replace("w-32", "w-56")}
                 />
                 <button className={button} disabled={!!busy}>
                   加 AI 队友

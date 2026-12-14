@@ -347,12 +347,12 @@ const commandSet = createCommandSet({
     reviser: aiReviser,
     // #82 — CoC7 seats are created by the staged LLM chargen; other systems
     // keep the preset + standard sheet.
-    chargen: (event, actor, archetype) =>
+    chargen: (event, actor, request) =>
       systemFor(event) === "coc7"
         ? aiChargen({
             actorId: actor,
             legality: readLegality(event),
-            ...(archetype !== undefined && { archetype }),
+            ...(request !== undefined && { request }),
           })
         : undefined,
     soulStoreFor,
