@@ -5,6 +5,7 @@
 import type { ActorId } from "../../domain/ids.js";
 import type { Speaker } from "../../domain/post.js";
 import type { CardDrafts } from "../../runtime/card-creation-session.js";
+import type { CharacterSheet } from "../../ports/card-store.js";
 
 export type { Speaker } from "../../domain/post.js";
 
@@ -36,6 +37,26 @@ export type SceneEvent =
 
 /** The lobby is this reserved room: the concierge's conversation (ADR-0014). */
 export const LOBBY = { campaign: "lobby", scene: "main" } as const;
+
+/** Vault card rooms live under this reserved campaign id (ADR-0016): a card
+ *  made outside any campaign. Its rooms are `card-…` scenes like a campaign's. */
+export const VAULT = { campaign: "vault" } as const;
+
+/** One card in the player's vault (GET /api/cards). */
+export interface VaultCardView {
+  readonly id: string;
+  readonly system: string;
+  readonly createdAt: string;
+  readonly origin?: string;
+  readonly persona: {
+    readonly name: string;
+    readonly temperament: string;
+    readonly goals: readonly string[];
+    readonly background?: string;
+    readonly voice?: string;
+  };
+  readonly sheet: CharacterSheet;
+}
 
 /** A campaign's table state for its page (GET /api/campaigns/:id) — the owner
  *  controls and the open gate read it; the server stays the gate's authority. */

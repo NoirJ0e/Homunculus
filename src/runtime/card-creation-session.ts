@@ -1,6 +1,6 @@
 import type { ActorId, CampaignId } from "../domain/ids.js";
 import { createSoul, type Soul } from "../domain/soul.js";
-import type { CharacterSheet } from "../ports/card-store.js";
+import type { CharacterSheet, DiceSystem } from "../ports/card-store.js";
 import type { ChargenSnapshot, Coc7Chargen } from "./coc7-chargen.js";
 
 /**
@@ -38,8 +38,11 @@ export interface CardCreationSessionInit {
   readonly threadId: string;
   /** The actor id this card will bind to at verify-pass. */
   readonly actorId: ActorId;
-  /** The campaign the card belongs to. */
-  readonly campaignId: CampaignId;
+  /** The campaign the card is made at; absent = a vault card, made outside
+   *  any campaign (ADR-0016). */
+  readonly campaignId?: CampaignId;
+  /** The rule system, when known up front (a vault card picks it first). */
+  readonly system?: DiceSystem;
   /** Hand a thread message to the open-card assistant (streaming input). */
   readonly deliver: (text: string) => void;
   /** CoC7 (#84): the staged builder. Present → the drafts ARE its state (the
@@ -51,7 +54,8 @@ export interface CardCreationSessionInit {
 export class CardCreationSession {
   readonly threadId: string;
   readonly actorId: ActorId;
-  readonly campaignId: CampaignId;
+  readonly campaignId: CampaignId | undefined;
+  readonly system: DiceSystem | undefined;
   readonly chargen: Coc7Chargen | undefined;
   private readonly assistantDeliver: (text: string) => void;
   /** Told the drafts after every change (the table wires it: the page's live draft). */
@@ -63,6 +67,7 @@ export class CardCreationSession {
     this.threadId = init.threadId;
     this.actorId = init.actorId;
     this.campaignId = init.campaignId;
+    this.system = init.system;
     this.assistantDeliver = init.deliver;
     this.chargen = init.chargen;
   }

@@ -6,10 +6,12 @@ const SCENE_ROUTE = /^\/c\/([^/]+)\/s\/([^/]+)\/?$/;
 
 export default function App() {
   const m = SCENE_ROUTE.exec(location.pathname);
+  // A goto home lands on the lobby's own room path; it is still the home page.
+  const home = !m || decodeURIComponent(m[1]!) === LOBBY.campaign;
   return (
     <main className="min-h-screen bg-canvas text-fg">
-      {m ? (
-        <Scene campaign={decodeURIComponent(m[1]!)} scene={decodeURIComponent(m[2]!)} />
+      {!home ? (
+        <Scene campaign={decodeURIComponent(m![1]!)} scene={decodeURIComponent(m![2]!)} />
       ) : (
         <Scene campaign={LOBBY.campaign} scene={LOBBY.scene} lobby />
       )}

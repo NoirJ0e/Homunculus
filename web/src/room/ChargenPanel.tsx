@@ -24,10 +24,12 @@ export function ChargenPanel({
   snap,
   onRoll,
   onChoose,
+  submitLabel,
   onVerify,
   onClose,
 }: {
   snap: Snapshot;
+  submitLabel: string;
   onRoll: () => void;
   onChoose: (version: number) => void;
   onVerify: () => void;
@@ -136,7 +138,7 @@ export function ChargenPanel({
           disabled={snap.missing.length > 0}
           className="rounded bg-info px-3 py-1 font-medium text-on-info hover:bg-info/85 disabled:opacity-40"
         >
-          提交审卡
+          {submitLabel}
         </button>
         <button onClick={onClose} className="rounded border border-line px-3 py-1 hover:bg-hover">
           关闭

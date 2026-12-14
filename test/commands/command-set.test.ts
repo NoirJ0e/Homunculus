@@ -14,6 +14,8 @@ function noopHandlers(): CommandSetHandlers {
     verifyCard: vi.fn(async () => {}),
     closeCard: vi.fn(async () => {}),
     chargenDice: vi.fn(async () => {}),
+    newCard: vi.fn(async () => {}),
+    saveCard: vi.fn(async () => {}),
     startGame: vi.fn(async () => {}),
     approve: vi.fn(async () => {}),
     setRoster: vi.fn(async () => {}),
@@ -39,9 +41,11 @@ describe("#31 createCommandSet — ADR-0012 initial command set + scopes", () =>
     expect(scopeByName.get("check")).toBe("player"); // #44 roll-trigger
     expect(scopeByName.get("roll")).toBe("player"); // #44 free roll
     expect(scopeByName.get("pause")).toBe("player"); // #55 any seated player may pause
-    expect(scopeByName.get("chargen-roll")).toBe("player"); // #84 the card panel's dice
-    expect(scopeByName.get("chargen-choose")).toBe("player");
-    expect(set).toHaveLength(12);
+    expect(scopeByName.get("chargen-roll")).toBe("any"); // #84 the card panel's dice (vault rooms too)
+    expect(scopeByName.get("chargen-choose")).toBe("any");
+    expect(scopeByName.get("new-card")).toBe("any"); // #86 the vault has no roster
+    expect(scopeByName.get("save-card")).toBe("any");
+    expect(set).toHaveLength(14);
   });
 
   test("wired through the router, an owner invoking set-roster reaches setRoster", async () => {

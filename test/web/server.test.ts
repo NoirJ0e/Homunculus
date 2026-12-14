@@ -311,6 +311,26 @@ describe("Web substrate — lobby (#65)", () => {
     const { url } = await boot();
     expect(await (await fetch(`${url}/api/campaigns`)).json()).toEqual([]);
   });
+
+  test("#86 the card vault is listed; none wired → an empty list", async () => {
+    const { url } = await boot();
+    expect(await (await fetch(`${url}/api/cards`)).json()).toEqual([]);
+    await server?.close();
+    const card = {
+      id: "c1",
+      system: "coc7",
+      createdAt: "2026-12-14T12:00:00.000Z",
+      persona: { name: "林默", temperament: "沉默", goals: ["活下去"] },
+      sheet: { system: "coc7" as const, occupation: "记者", skills: { 侦查: 60 } },
+    };
+    server = await startWebServer({
+      hub: new SceneHub(),
+      humanFor: () => me,
+      onInbound: () => {},
+      listCards: () => [card],
+    });
+    expect(await (await fetch(`${server.url}/api/cards`)).json()).toEqual([card]);
+  });
 });
 
 describe("Web substrate — the open gate over HTTP (#67)", () => {
@@ -343,6 +363,8 @@ describe("Web substrate — the open gate over HTTP (#67)", () => {
         verifyCard: noop,
         closeCard: noop,
         chargenDice: noop,
+        newCard: noop,
+        saveCard: noop,
         approve: noop,
         setRoster: noop,
         addAiSeat: noop,

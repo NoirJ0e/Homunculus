@@ -4,7 +4,13 @@ import { extname, join, normalize, sep } from "node:path";
 import type { AddressInfo } from "node:net";
 import { campaignId, sceneId, type CampaignId, type SceneId } from "../../domain/ids.js";
 import { roomOf, type Envelope, type SceneHub } from "./scene-hub.js";
-import type { CampaignState, CampaignSummary, Inbound, Speaker } from "./protocol.js";
+import type {
+  CampaignState,
+  CampaignSummary,
+  Inbound,
+  Speaker,
+  VaultCardView,
+} from "./protocol.js";
 
 export type { Inbound } from "./protocol.js";
 
@@ -16,6 +22,7 @@ export type { Inbound } from "./protocol.js";
  *   POST /api/c/:campaign/s/:scene/command  { name, options? } — a control action
  *   GET  /api/campaigns                      the lobby's campaign list
  *   GET  /api/campaigns/:id                  one campaign's table state (404 if unknown)
+ *   GET  /api/cards                          the player's card vault (ADR-0016)
  *   GET  anything else                       the built SPA (index.html fallback)
  *
  * Single-user local v1: binds loopback only, no auth. Multi-user MUST add both.
@@ -40,6 +47,8 @@ export interface WebServerDeps {
   readonly listCampaigns?: () => readonly CampaignSummary[];
   /** One campaign's table state; undefined → 404. */
   readonly campaignState?: (campaign: CampaignId) => CampaignState | undefined;
+  /** The player's card vault, newest first. Absent → empty. */
+  readonly listCards?: () => readonly VaultCardView[];
   /** Built SPA directory (web/dist). Absent → API only (dev uses Vite's proxy). */
   readonly staticDir?: string;
 }
@@ -118,6 +127,10 @@ export function startWebServer(
     if (rawPath === "/api/campaigns" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json" });
       return void res.end(JSON.stringify(deps.listCampaigns?.() ?? []));
+    }
+    if (rawPath === "/api/cards" && req.method === "GET") {
+      res.writeHead(200, { "content-type": "application/json" });
+      return void res.end(JSON.stringify(deps.listCards?.() ?? []));
     }
     const one = /^\/api\/campaigns\/([^/]+)$/.exec(rawPath);
     if (one && req.method === "GET") {

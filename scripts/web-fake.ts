@@ -12,13 +12,16 @@
  * lobby's fake concierge "opens" the demo campaign on the first thing you say;
  * 开卡 opens a CoC7 card room (#84): the real staged builder and dice buttons,
  * with a fake assistant that names the persona after what you say and, once
- * the characteristics are chosen, writes a fixed 记者 skill allocation.
+ * the characteristics are chosen, writes a fixed 记者 skill allocation. The
+ * home page's 「开一张卡」 opens the same kind of room in the (in-memory) card
+ * vault (ADR-0016).
  */
 import { fileURLToPath } from "node:url";
 import { actorId, campaignId, sceneId } from "../src/domain/ids.js";
 import { SceneHub, WebSubstrate, roomOf, type Speaker } from "../src/adapters/web/scene-hub.js";
 import { startWebServer } from "../src/adapters/web/server.js";
 import { LOBBY } from "../src/adapters/web/protocol.js";
+
 import { PushInbox } from "../src/runtime/push-inbox.js";
 import { Coc7Chargen } from "../src/runtime/coc7-chargen.js";
 import {
@@ -26,6 +29,12 @@ import {
   CardCreationSessionTable,
 } from "../src/runtime/card-creation-session.js";
 import { createChargenDiceHandler } from "../src/runtime/commands/chargen-dice-handler.js";
+import {
+  createNewCardHandler,
+  createSaveCardHandler,
+} from "../src/runtime/commands/vault-card-handlers.js";
+import { MemoryCardVault } from "../src/adapters/store/file-card-vault.js";
+import { VAULT } from "../src/adapters/web/protocol.js";
 
 const camp = campaignId("demo");
 const scene = sceneId("main");
@@ -55,8 +64,10 @@ const seededRng = () => {
   let i = 0;
   return () => ((i++ * 7) % 6) / 6 + 0.01;
 };
-const cardSay = (prose: string) =>
-  hub.publish(cardRoom, { kind: "post", speaker: cardHelper, prose });
+const cardSay = (prose: string, room: string = cardRoom) =>
+  hub.publish(room, { kind: "post", speaker: cardHelper, prose });
+/** The room the command in flight came from (its replies go there). */
+let cmdRoom = cardRoom;
 const chargenDice = createChargenDiceHandler({
   sessionTable: cardSessions,
   post: async (room, prose) =>
@@ -65,7 +76,33 @@ const chargenDice = createChargenDiceHandler({
       speaker: { actorId: actorId("system:骰子"), name: "骰子", kind: "system" },
       prose,
     }),
-  reply: async (prose) => void cardSay(prose),
+  reply: async (prose) => void cardSay(prose, cmdRoom),
+});
+const vault = new MemoryCardVault();
+let vaultRooms = 0;
+const newCard = createNewCardHandler({
+  sessionTable: cardSessions,
+  newRoom: () => roomOf(VAULT.campaign, `card-v${++vaultRooms}`),
+  goto: (room) =>
+    void hub.publish(cmdRoom, {
+      kind: "goto",
+      campaign: VAULT.campaign,
+      scene: room.slice(room.indexOf("/") + 1),
+    }),
+  actorId: human.actorId,
+  chargen: () => new Coc7Chargen(seededRng(), "player"),
+  startAssistant: () => () => {},
+  post: async (room, prose) => void cardSay(prose, room),
+  reply: async (prose) => void cardSay(prose, cmdRoom),
+});
+const saveCard = createSaveCardHandler({
+  sessionTable: cardSessions,
+  vault,
+  newId: () => `c${vault.list().length + 1}`,
+  now: () => new Date(),
+  closeAssistant: () => {},
+  goHome: (room) => void hub.publish(room, { kind: "goto", ...LOBBY }),
+  reply: async (prose) => void cardSay(prose, cmdRoom),
 });
 let started = false;
 let paused = false;
@@ -96,8 +133,9 @@ const server = await startWebServer(
         hub.publish(lobby, { kind: "goto", campaign: camp, scene });
         return;
       }
-      if (route.scene === cardScene) {
-        const session = cardSessions.get(cardRoom);
+      if (route.scene.startsWith("card-")) {
+        const room = roomOf(route.campaign, route.scene);
+        const session = cardSessions.get(room);
         if (turn.kind !== "prose" || !session?.chargen) return;
         const name = turn.text.slice(0, 4);
         session.chargen.draftPersona({
@@ -115,12 +153,20 @@ const server = await startWebServer(
           });
         session.changed();
         // Markdown, as the real assistant writes it — CJK-edged bold and a table.
-        cardSay(`草稿已落：**「${name}」**记者。\n\n| 技能 | 最终 |\n|--|--|\n| 侦查 | 60 |`);
+        cardSay(`草稿已落：**「${name}」**记者。\n\n| 技能 | 最终 |\n|--|--|\n| 侦查 | 60 |`, room);
         return;
       }
       inbox.deliverTurn(turn.kind === "pass" ? turn : { kind: "prose", prose: turn.text });
     },
     listCampaigns: () => [{ id: camp, title: "雾中矿坑" }],
+    listCards: () =>
+      vault.list().map((c) => ({
+        id: c.id,
+        system: c.system,
+        createdAt: c.createdAt,
+        persona: c.soul.personaCore,
+        sheet: c.sheet,
+      })),
     campaignState: (c) =>
       c === camp
         ? {
@@ -135,7 +181,17 @@ const server = await startWebServer(
             exceptions: [],
           }
         : undefined,
-    onCommand: async (_route, cmd) => {
+    onCommand: async (route, cmd) => {
+      cmdRoom = roomOf(route.campaign, route.scene);
+      const event = {
+        name: cmd.name,
+        options: cmd.options ?? {},
+        invokerId: "player",
+        channelId: cmdRoom,
+        threadId: cmdRoom,
+      };
+      if (cmd.name === "new-card") return newCard(event);
+      if (cmd.name === "save-card") return saveCard(event);
       if (cmd.name === "create-character-card") {
         hub.publish(roomOf(camp, scene), { kind: "goto", campaign: camp, scene: cardScene });
         const session = new CardCreationSession({
@@ -151,12 +207,7 @@ const server = await startWebServer(
         return;
       }
       if (cmd.name === "chargen-roll" || cmd.name === "chargen-choose") {
-        await chargenDice({
-          name: cmd.name,
-          options: cmd.options ?? {},
-          invokerId: "player",
-          channelId: cardRoom,
-        });
+        await chargenDice(event);
         return;
       }
       if (cmd.name === "verify-card") {
@@ -175,7 +226,12 @@ const server = await startWebServer(
         return;
       }
       if (cmd.name === "close-card") {
-        hub.publish(cardRoom, { kind: "goto", campaign: camp, scene });
+        hub.publish(
+          cmdRoom,
+          route.campaign === VAULT.campaign
+            ? { kind: "goto", ...LOBBY }
+            : { kind: "goto", campaign: camp, scene },
+        );
         return;
       }
       if (cmd.name === "check") {

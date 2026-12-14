@@ -34,7 +34,12 @@ import { FileCardWriter, FileCardStore } from "./adapters/store/file-card-store.
 import { FileExceptionStore } from "./adapters/store/file-exception-store.js";
 import { FileTraceSink } from "./adapters/trace/file-trace-sink.js";
 import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
-import { LOBBY } from "./adapters/web/protocol.js";
+import { LOBBY, VAULT, type VaultCardView } from "./adapters/web/protocol.js";
+import { FileCardVault } from "./adapters/store/file-card-vault.js";
+import {
+  createNewCardHandler,
+  createSaveCardHandler,
+} from "./runtime/commands/vault-card-handlers.js";
 import type { Referee } from "./engine/referee.js";
 import { startWebServer } from "./adapters/web/server.js";
 import { Dispatcher, type Routing } from "./runtime/dispatcher.js";
@@ -161,6 +166,8 @@ const rosterStore = new FileRosterStore(dataDir);
 // their character in another campaign (a single global store did, #66 live).
 const soulStoreFor = (campaign: CampaignId) => new FileSoulStore(dataDir, campaign);
 const cardWriter = new FileCardWriter(dataDir);
+// ADR-0016 — the player's own cards, outside any campaign.
+const vault = new FileCardVault(dataDir, cfg.humanId);
 const exceptionStore = new FileExceptionStore(dataDir);
 const metaStore = new FileCampaignMetaStore(dataDir);
 
@@ -246,7 +253,11 @@ const cardAssistant = makeCardCreationAssistant({
   resolveDraftTarget: (room) => {
     const session = cardSessions.get(room);
     if (!session) return undefined;
-    return { session, system: campaignStore.get(session.campaignId)?.system ?? "coc7" };
+    const system =
+      session.system ??
+      (session.campaignId && campaignStore.get(session.campaignId)?.system) ??
+      "coc7";
+    return { session, system };
   },
   bibleFor: (campaign) => campaignStore.get(campaign),
   onError: (where, error) => reportError("card-assistant-error", where, error),
@@ -345,9 +356,39 @@ const commandSet = createCommandSet({
     sessionTable: cardSessions,
     closeAssistant: cardAssistant.close,
     leave: (room) => {
-      hub.publish(room, { kind: "goto", campaign: campaignOf(room), scene: "main" });
+      hub.publish(
+        room,
+        campaignOf(room) === VAULT.campaign
+          ? { kind: "goto", ...LOBBY }
+          : { kind: "goto", campaign: campaignOf(room), scene: "main" },
+      );
       return Promise.resolve();
     },
+  }),
+  // #86 — a card made outside any campaign, kept in the player's vault.
+  newCard: createNewCardHandler({
+    sessionTable: cardSessions,
+    newRoom: () => roomOf(VAULT.campaign, `card-${randomUUID().slice(0, 8)}`),
+    goto: (room) =>
+      hub.publish(replyRoom, {
+        kind: "goto",
+        campaign: VAULT.campaign,
+        scene: room.slice(room.indexOf("/") + 1),
+      }),
+    actorId: human.actorId,
+    chargen: () => new Coc7Chargen(Math.random, "player"),
+    startAssistant: (room) => cardAssistant.start(room),
+    post: sayAsync(CARD_ASSISTANT),
+    reply,
+  }),
+  saveCard: createSaveCardHandler({
+    sessionTable: cardSessions,
+    vault,
+    newId: () => randomUUID().slice(0, 8),
+    now: () => new Date(),
+    closeAssistant: cardAssistant.close,
+    goHome: (room) => hub.publish(room, { kind: "goto", ...LOBBY }),
+    reply,
   }),
   approve: createApproveHandler({ exceptionStore, resolveCampaign }),
   // #37 — the AI seat runs genesis → SAME verifier → capped auto-revise → bind.
@@ -416,6 +457,16 @@ const server = await startWebServer(
         route.campaign === LOBBY.campaign
           ? roomOf(route.campaign, route.scene)
           : tableRoomOf(route);
+      // A card room whose session is gone (closed, or lost to a restart) must
+      // not fall through to the table: there is no one to hand the text to.
+      if (route.scene.startsWith("card-") && cardSessions.get(room) === undefined) {
+        say(
+          roomOf(route.campaign, route.scene),
+          SYSTEM,
+          "这个开卡房间已经关了，回首页重新开一张吧。",
+        );
+        return;
+      }
       // A paused table takes no more turns tonight: the DM's in-flight query is
       // blocked on this very turn, so delivering it would quietly resume play.
       if (pauseRegistry.isHeld(room)) {
@@ -484,6 +535,15 @@ const server = await startWebServer(
         exceptions: exceptionStore.list(campaign),
       };
     },
+    listCards: () =>
+      vault.list().map((c): VaultCardView => ({
+        id: c.id,
+        system: c.system,
+        createdAt: c.createdAt,
+        ...(c.origin !== undefined && { origin: c.origin }),
+        persona: c.soul.personaCore,
+        sheet: c.sheet,
+      })),
     listCampaigns: () =>
       campaignStore.list().map((id) => ({ id, title: metaStore.get(id)?.title ?? id })),
     staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),

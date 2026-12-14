@@ -9,6 +9,8 @@ import { Header } from "./room/Header.tsx";
 import { MessageLog } from "./room/MessageLog.tsx";
 import { TablePanel } from "./room/TablePanel.tsx";
 import { useRoom } from "./room/useRoom.ts";
+import { MyCards, NewCard } from "./room/Vault.tsx";
+import { VAULT } from "../../src/adapters/web/protocol.ts";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 import { useIsDesktop } from "./useIsDesktop.ts";
 
@@ -81,6 +83,12 @@ export function Scene({
         }
       />
 
+      {lobby && (
+        <div className="space-y-3 border-b border-line-subtle py-3">
+          <NewCard run={room.run} />
+          <MyCards online={room.online} />
+        </div>
+      )}
       {lobby && <CampaignList online={room.online} />}
       {desktop && tablePanel}
       {card && room.drafts?.chargen && (
@@ -88,7 +96,9 @@ export function Scene({
           snap={room.drafts.chargen}
           onRoll={() => command("chargen-roll")}
           onChoose={(version) => command("chargen-choose", { version: String(version) })}
-          onVerify={() => command("verify-card")}
+          // A vault card (ADR-0016) is stored, not reviewed: no campaign yet.
+          submitLabel={campaign === VAULT.campaign ? "存入卡库" : "提交审卡"}
+          onVerify={() => command(campaign === VAULT.campaign ? "save-card" : "verify-card")}
           onClose={() => command("close-card")}
         />
       )}

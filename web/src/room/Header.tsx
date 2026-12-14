@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { VAULT } from "../../../src/adapters/web/protocol.ts";
 
 /**
  * Title (+ way back to the lobby), connection state, and the room's actions —
@@ -21,13 +22,19 @@ export function Header({
     <header className="flex items-center gap-3 border-b border-line-subtle pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
       <h1 className="min-w-0 flex-1 truncate font-semibold tracking-wide">
         {lobby ? (
-          "Homunculus · 大厅"
+          "Homunculus"
         ) : (
           <>
             <a href="/" className="mr-2 text-subtle hover:text-fg">
-              大厅
+              首页
             </a>
-            {campaign} <span className="text-subtle">/ {scene}</span>
+            {campaign === VAULT.campaign ? (
+              "开一张卡"
+            ) : (
+              <>
+                {campaign} <span className="text-subtle">/ {scene}</span>
+              </>
+            )}
           </>
         )}
       </h1>
