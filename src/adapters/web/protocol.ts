@@ -6,6 +6,7 @@ import type { ActorId } from "../../domain/ids.js";
 import type { Speaker } from "../../domain/post.js";
 import type { CardDrafts } from "../../runtime/card-creation-session.js";
 import type { CharacterSheet } from "../../ports/card-store.js";
+import type { PrepStatus } from "../../ports/scenario-store.js";
 
 export type { Speaker } from "../../domain/post.js";
 
@@ -65,6 +66,8 @@ export interface CampaignState {
   readonly title: string;
   /** The rule system — which vault cards can be seated here (#88). */
   readonly system: string;
+  /** Where the campaign's scenario prep stands (ADR-0017); absent = none. */
+  readonly prep?: PrepStatus;
   readonly isOwner: boolean;
   /** The local player has a seat on the roster. */
   readonly seated: boolean;

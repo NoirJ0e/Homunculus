@@ -17,7 +17,7 @@ import type { CampaignId } from "../src/domain/ids.js";
 /** Run the tool; returns the campaign id it minted (via onCreated) + its text. */
 async function callGenesis(store: CampaignStore, args: unknown) {
   let created: { id: CampaignId; premise: string } | undefined;
-  const t = genesisTools(store, (id, premise) => (created = { id, premise })).find(
+  const t = genesisTools(store, (id, seed) => (created = { id, premise: seed.premise })).find(
     (x) => x.name === "genesis_campaign",
   );
   if (!t) throw new Error("no genesis_campaign tool");
@@ -88,8 +88,8 @@ describe("genesis_campaign MCP tool", () => {
     expect(new FileCampaignStore(dataDir).list().sort()).toEqual([a.id, b.id].sort());
   });
 
-  test("exposes exactly the genesis_campaign tool", () => {
+  test("exposes exactly list_scenarios and genesis_campaign (ADR-0017)", () => {
     const names = genesisTools(new FileCampaignStore(dataDir)).map((t) => t.name);
-    expect(names).toEqual(["genesis_campaign"]);
+    expect(names).toEqual(["list_scenarios", "genesis_campaign"]);
   });
 });

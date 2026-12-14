@@ -54,8 +54,9 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
         // Any answer ends the wait — but not my own echo, nor the dice (the
         // agent's take on a roll comes after it).
         if (ev.speaker.kind !== "human" && ev.speaker.name !== "骰子") setThinking(false);
-        // The DM may have opened a scene / the table moved on: re-read it.
-        if (ev.speaker.kind === "dm") refreshTable();
+        // The DM may have opened a scene / the table moved on (or the system
+        // said the scenario landed): re-read it.
+        if (ev.speaker.kind === "dm" || ev.speaker.kind === "system") refreshTable();
       } else if (ev.kind === "goto") location.assign(scenePath(ev.campaign, ev.scene));
       else if (ev.kind === "draft") setDrafts(ev.drafts);
       else if (ev.kind === "error") {

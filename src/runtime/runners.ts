@@ -24,7 +24,11 @@ import {
 } from "../adapters/agent-sdk/player-chargen-mcp.js";
 import type { CampaignBible } from "../domain/campaign.js";
 import { assembleTable } from "./table-assembly.js";
-import { createGenesisMcpServer } from "../adapters/agent-sdk/genesis-mcp.js";
+import {
+  createGenesisMcpServer,
+  type genesisTools,
+  type LibraryListing,
+} from "../adapters/agent-sdk/genesis-mcp.js";
 import type { CampaignStore } from "../ports/campaign-store.js";
 import type { CardStore } from "../ports/card-store.js";
 import type { SoulStore } from "../ports/soul-store.js";
@@ -51,7 +55,7 @@ import type { TraceSink } from "../ports/trace-sink.js";
  */
 
 /** The concierge's only tool: register the chatted-out campaign (ADR-0014). */
-const CONCIERGE_TOOLS = ["mcp__genesis__genesis_campaign"] as const;
+const CONCIERGE_TOOLS = ["mcp__genesis__genesis_campaign", "mcp__genesis__list_scenarios"] as const;
 
 const CONCIERGE: Speaker = { actorId: "concierge" as ActorId, name: "门房", kind: "system" };
 export const CARD_ASSISTANT: Speaker = {
@@ -84,7 +88,9 @@ export interface RunnerDeps {
    */
   readonly campaignStore: CampaignStore;
   /** The concierge just registered a campaign (owner/title + navigate the page). */
-  readonly onCampaignCreated?: (campaign: CampaignId, premise: string) => void;
+  readonly onCampaignCreated?: Parameters<typeof genesisTools>[1];
+  /** The 母本 library, as the concierge may list it (ADR-0017). */
+  readonly listLibrary?: () => readonly LibraryListing[];
   /** A campaign's table came up — its referee (scene membership for the page). */
   readonly onTable?: (campaign: CampaignId, referee: Referee) => void;
   /**
@@ -292,7 +298,9 @@ export function makeRunners(deps: RunnerDeps): Runners {
   const runConciergeQuery = (ctx: QueryRunnerContext): QueryHandle =>
     runConversation(ctx, CONCIERGE, {
       systemPrompt: buildConciergePrompt(),
-      mcpServers: { genesis: createGenesisMcpServer(campaignStore, deps.onCampaignCreated) },
+      mcpServers: {
+        genesis: createGenesisMcpServer(campaignStore, deps.onCampaignCreated, deps.listLibrary),
+      },
       allowedTools: [...CONCIERGE_TOOLS],
       permissionMode: "bypassPermissions",
     });

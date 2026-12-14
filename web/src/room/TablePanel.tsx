@@ -75,6 +75,20 @@ export function TablePanel({
           {state.paused && <span className="ml-2 text-info">已暂停</span>}
           {busy && <span className="ml-2 text-warning">{busy}…</span>}
         </summary>
+        {state.prep && (
+          // ADR-0017 — the scenario's prep. Title only: the rest is the DM's.
+          <p aria-label="团本" className="mt-2">
+            {state.prep.state === "prepping" ? (
+              <span className="text-warning">
+                团本：备团中<span className="animate-pulse">…</span>（几分钟，可以先开卡）
+              </span>
+            ) : state.prep.state === "ready" ? (
+              <span className="text-success">团本：《{state.prep.title}》已就绪</span>
+            ) : (
+              <span className="text-danger">团本：备团失败——{state.prep.reason}</span>
+            )}
+          </p>
+        )}
         <ul aria-label="名单" className="mt-2 flex flex-wrap gap-2">
           {roster.map((e) => (
             <li key={e.actorId} className="rounded border border-line-subtle px-2 py-1">

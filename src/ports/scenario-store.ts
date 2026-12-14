@@ -1,0 +1,39 @@
+import type { CampaignId } from "../domain/ids.js";
+import type { Scenario } from "../domain/scenario.js";
+
+/**
+ * Scenario stores (ADR-0017). The LIBRARY holds 母本 — campaign-agnostic,
+ * written once (usually run once). A CAMPAIGN holds its own copy (adapted to
+ * its table later) and where its prep stands.
+ */
+
+export interface LibraryEntry {
+  readonly id: string;
+  readonly title: string;
+  readonly createdAt: string;
+  /** How it was made ("quick" | "full"; "import" later). */
+  readonly mode: string;
+  /** The seed it was written from. */
+  readonly premise: string;
+  readonly scenario: Scenario;
+}
+
+export interface ScenarioLibrary {
+  /** Newest first. */
+  list(): LibraryEntry[];
+  get(id: string): LibraryEntry | undefined;
+  save(entry: LibraryEntry): void;
+}
+
+/** Where a campaign's prep stands (the start gate and the page read it). */
+export type PrepStatus =
+  | { readonly state: "prepping"; readonly mode: string; readonly since: string }
+  | { readonly state: "ready"; readonly title: string; readonly from: string }
+  | { readonly state: "failed"; readonly reason: string };
+
+export interface CampaignScenarioStore {
+  status(campaign: CampaignId): PrepStatus | undefined;
+  setStatus(campaign: CampaignId, status: PrepStatus): void;
+  scenario(campaign: CampaignId): Scenario | undefined;
+  setScenario(campaign: CampaignId, scenario: Scenario): void;
+}

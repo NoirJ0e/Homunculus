@@ -277,7 +277,7 @@ describe("Web substrate — lobby (#65)", () => {
     // The fake concierge: calls the real genesis tool; onCreated is main's glue.
     const genesis = genesisTools(store, (campaign) =>
       hub.publish(lobby, { kind: "goto", campaign, scene: "main" }),
-    )[0]!;
+    ).find((t) => t.name === "genesis_campaign")!;
 
     const reading = readEvents(lobbyEvents, 1);
     await new Promise((r) => setTimeout(r, 50)); // let the SSE subscribe first

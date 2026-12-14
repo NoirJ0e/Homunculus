@@ -13,6 +13,8 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   // The open gate: a seat still needs its card, so 开场 is not offered yet.
   await inTools(page, isMobile, async () => {
     await expect(page.getByRole("list", { name: "名单" })).toContainText("待审卡");
+    // ADR-0017 — the scenario's prep, title only.
+    await expect(page.getByLabel("团本")).toContainText("《雾港账本》已就绪");
     await expect(page.getByRole("button", { name: "开场" })).toBeDisabled();
   });
 

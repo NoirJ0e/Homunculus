@@ -36,6 +36,12 @@ import { FileTraceSink } from "./adapters/trace/file-trace-sink.js";
 import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
 import { LOBBY, VAULT, type VaultCardView } from "./adapters/web/protocol.js";
 import { FileCardVault } from "./adapters/store/file-card-vault.js";
+import {
+  FileCampaignScenarioStore,
+  FileScenarioLibrary,
+} from "./adapters/store/file-scenario-store.js";
+import { createPrepCoordinator } from "./runtime/prep-coordinator.js";
+import { createQuickPrep } from "./adapters/agent-sdk/prep-agent.js";
 import { createSeatCardHandler } from "./runtime/commands/seat-card-handler.js";
 import {
   createNewCardHandler,
@@ -170,6 +176,9 @@ const soulStoreFor = (campaign: CampaignId) => new FileSoulStore(dataDir, campai
 const cardWriter = new FileCardWriter(dataDir);
 // ADR-0016 — the player's own cards, outside any campaign.
 const vault = new FileCardVault(dataDir, cfg.humanId);
+// ADR-0017 — 母本 library + each campaign's own scenario copy and prep status.
+const library = new FileScenarioLibrary(dataDir);
+const scenarios = new FileCampaignScenarioStore(dataDir);
 const exceptionStore = new FileExceptionStore(dataDir);
 const metaStore = new FileCampaignMetaStore(dataDir);
 
@@ -197,6 +206,18 @@ const skillResolver = cfg.openrouterKey
   : new ExactSkillResolver();
 console.log(`[skills] check names: ${cfg.openrouterKey ? "exact + Jev judge" : "exact only"}`);
 
+// ADR-0017 / #93 — gets each new campaign its scenario (library copy, or a
+// quick prep in the background); the table hears when it lands.
+const prep = createPrepCoordinator({
+  library,
+  store: scenarios,
+  quickPrep: createQuickPrep(),
+  announce: (campaign, text) => say(roomOf(campaign, "main"), SYSTEM, text),
+  newId: () => randomUUID().slice(0, 8),
+  now: () => new Date(),
+  onError: (campaign, error) => reportError("prep-error", campaign, error),
+});
+
 const runners = makeRunners({
   skillResolver,
   onTable: (campaign, referee) => void referees.set(campaign, referee),
@@ -214,12 +235,17 @@ const runners = makeRunners({
   campaignStore,
   // The local player opened it → they own it (the owner capture ADR-0012 left
   // for provisioning); then send the lobby page to the new campaign.
-  onCampaignCreated: (campaign, premise) => {
-    metaStore.set(campaign, { ownerId: cfg.humanId, title: premise });
+  onCampaignCreated: (campaign, seed, choice) => {
+    metaStore.set(campaign, { ownerId: cfg.humanId, title: seed.premise });
     // The opener is seated (to 开卡, a player must be on the roster).
     rosterStore.set(campaign, [{ actorId: human.actorId, kind: "human", approved: false }]);
     hub.publish(lobbyRoom, { kind: "goto", campaign, scene: "main" });
+    // ADR-0017 — the campaign's scenario: a library 母本, or written now in the
+    // background. CoC7 only for now; other systems keep the template bible.
+    if (campaignStore.get(campaign)?.system === "coc7")
+      void prep.start(campaign, "libraryId" in choice ? choice : { seed });
   },
+  listLibrary: () => library.list().map((e) => ({ id: e.id, title: e.title, premise: e.premise })),
   soulStoreFor,
   rosterStore,
   defaultArchetype: cfg.defaultArchetype,
@@ -545,6 +571,7 @@ const server = await startWebServer(
         id: campaign,
         title: meta?.title ?? campaign,
         system: bible.system,
+        ...(scenarios.status(campaign) && { prep: scenarios.status(campaign)! }),
         isOwner: meta?.ownerId === cfg.humanId,
         seated: (rosterStore.get(campaign) ?? []).some((e) => e.actorId === human.actorId),
         started: dispatcher.isActive(roomOf(campaign, "main")),

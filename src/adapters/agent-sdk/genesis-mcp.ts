@@ -27,14 +27,49 @@ import { genesisCampaign } from "../../genesis/campaign-genesis.js";
  * Purity: adapter ring; imports only the port + genesis + domain types, never
  * src/engine/. AIDM stays read-only (ADR-0002); this is the concierge write seam.
  */
+/** What the concierge settled with the player about the scenario (ADR-0017):
+ *  a 母本 from the library, or a new one written from the seed. */
+export type ScenarioChoice = { readonly libraryId: string } | { readonly fresh: true };
+
+/** A library 母本 as the concierge lists it (no secrets: title + premise). */
+export interface LibraryListing {
+  readonly id: string;
+  readonly title: string;
+  readonly premise: string;
+}
+
 export function genesisTools(
   store: CampaignStore,
-  onCreated: (campaign: CampaignId, premise: string) => void = () => {},
+  onCreated: (
+    campaign: CampaignId,
+    seed: { premise: string; tone: string; desiredClimax: string },
+    choice: ScenarioChoice,
+  ) => void = () => {},
+  listLibrary: () => readonly LibraryListing[] = () => [],
 ): SdkMcpToolDefinition<any>[] {
   return [
     tool(
+      "list_scenarios",
+      "列出母本库里已有的团本（标题 + 一句话前提），用来问玩家要不要用现成的。",
+      {},
+      async () => {
+        const list = listLibrary();
+        return {
+          content: [
+            {
+              type: "text",
+              text:
+                list.length === 0
+                  ? "母本库是空的。"
+                  : list.map((e) => `- ${e.id}：《${e.title}》—— ${e.premise}`).join("\n"),
+            },
+          ],
+        };
+      },
+    ),
+    tool(
       "genesis_campaign",
-      "把聊好的 CampaignSeed 展开成战役（确定性 genesis）并登记，返回新战役的 id；玩家的页面会随即跳到这场团。玩家确认五个字段后调用一次。",
+      "把聊好的 CampaignSeed 展开成战役并登记，玩家的页面会随即跳到这场团。玩家确认五个字段后调用一次。scenarioId 填母本库里选中的团本 id；不填就按这五个字段新做一本（在后台备团，要几分钟）。",
       {
         premise: z.string(),
         tone: z.string(),
@@ -42,6 +77,7 @@ export function genesisTools(
         minLevel: z.number(),
         maxLevel: z.number(),
         system: z.enum(["coc7", "dnd5e"]),
+        scenarioId: z.string().optional(),
       },
       async (args) => {
         const bible = genesisCampaign({
@@ -53,7 +89,11 @@ export function genesisTools(
         });
         const id = campaignId(randomUUID().slice(0, 8));
         store.set(id, bible);
-        onCreated(id, args.premise);
+        onCreated(
+          id,
+          { premise: args.premise, tone: args.tone, desiredClimax: args.desiredClimax },
+          args.scenarioId ? { libraryId: args.scenarioId } : { fresh: true },
+        );
         return {
           content: [
             {
@@ -70,11 +110,12 @@ export function genesisTools(
 /** Build the concierge's in-process campaign-genesis MCP server. */
 export function createGenesisMcpServer(
   store: CampaignStore,
-  onCreated?: (campaign: CampaignId, premise: string) => void,
+  onCreated?: Parameters<typeof genesisTools>[1],
+  listLibrary?: () => readonly LibraryListing[],
 ): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({
     name: "genesis",
     version: "0.1.0",
-    tools: genesisTools(store, onCreated),
+    tools: genesisTools(store, onCreated, listLibrary),
   });
 }
