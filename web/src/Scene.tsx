@@ -9,7 +9,6 @@ import { Header } from "./room/Header.tsx";
 import { MessageLog } from "./room/MessageLog.tsx";
 import { TablePanel } from "./room/TablePanel.tsx";
 import { useRoom } from "./room/useRoom.ts";
-import { MyCards, NewCard } from "./room/Vault.tsx";
 import { VAULT } from "../../src/adapters/web/protocol.ts";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 import { useIsDesktop } from "./useIsDesktop.ts";
@@ -83,12 +82,6 @@ export function Scene({
         }
       />
 
-      {lobby && (
-        <div className="space-y-3 border-b border-line-subtle py-3">
-          <NewCard run={room.run} />
-          <MyCards online={room.online} />
-        </div>
-      )}
       {lobby && <CampaignList online={room.online} />}
       {desktop && tablePanel}
       {card && room.drafts?.chargen && (

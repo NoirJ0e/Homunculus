@@ -7,11 +7,13 @@ const SYSTEMS = [
   { id: "dnd5e", label: "龙与地下城 5E（即将支持）", ready: false },
 ] as const;
 
-/** 「开一张卡」: pick a rule system, then a vault card room opens (ADR-0016). */
+/** 「开一张卡」: pick a rule system, then a vault card room opens (ADR-0016).
+ *  `contents`: the button and the system row sit in the caller's grid — the
+ *  row drops to its own full-width line under the buttons. */
 export function NewCard({ run }: { run: RunCommand }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="space-y-2">
+    <div className="contents">
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
@@ -20,7 +22,11 @@ export function NewCard({ run }: { run: RunCommand }) {
         开一张卡
       </button>
       {open && (
-        <div role="group" aria-label="选规则系统" className="flex flex-wrap gap-2 text-sm">
+        <div
+          role="group"
+          aria-label="选规则系统"
+          className="order-last col-span-full flex flex-wrap gap-2 text-sm"
+        >
           {SYSTEMS.map((s) => (
             <button
               key={s.id}

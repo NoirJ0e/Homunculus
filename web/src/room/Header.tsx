@@ -6,13 +6,17 @@ import { VAULT } from "../../../src/adapters/web/protocol.ts";
  * inline on desktop, behind the 菜单 drawer on a phone (the caller decides).
  */
 export function Header({
-  lobby,
+  home = false,
+  lobby = false,
   campaign,
   scene,
   online,
   actions,
 }: {
-  lobby: boolean;
+  /** The home page (no way back — it IS home). */
+  home?: boolean;
+  /** 找一场团: the campaign list + the concierge. */
+  lobby?: boolean;
   campaign: string;
   scene: string;
   online: boolean;
@@ -21,8 +25,15 @@ export function Header({
   return (
     <header className="flex items-center gap-3 border-b border-line-subtle pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
       <h1 className="min-w-0 flex-1 truncate font-semibold tracking-wide">
-        {lobby ? (
+        {home ? (
           "Homunculus"
+        ) : lobby ? (
+          <>
+            <a href="/" className="mr-2 text-subtle hover:text-fg">
+              首页
+            </a>
+            找一场团
+          </>
         ) : (
           <>
             <a href="/" className="mr-2 text-subtle hover:text-fg">

@@ -1,4 +1,5 @@
 import { LOBBY } from "../../src/adapters/web/protocol.ts";
+import { Home } from "./Home.tsx";
 import { Scene } from "./Scene.tsx";
 
 // ponytail: one regex instead of a router lib — add one when there are >3 routes.
@@ -12,8 +13,10 @@ export default function App() {
     <main className="min-h-screen bg-canvas text-fg">
       {!home ? (
         <Scene campaign={decodeURIComponent(m![1]!)} scene={decodeURIComponent(m![2]!)} />
-      ) : (
+      ) : location.pathname === "/find" ? (
         <Scene campaign={LOBBY.campaign} scene={LOBBY.scene} lobby />
+      ) : (
+        <Home />
       )}
     </main>
   );

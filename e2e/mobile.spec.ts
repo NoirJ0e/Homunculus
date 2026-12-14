@@ -5,17 +5,25 @@ import { expect, test, type Page } from "@playwright/test";
 // in the card-room flow, which owns that room's state.)
 test.skip(({ isMobile }) => !isMobile, "phone layout only");
 
-async function fitsTheScreen(page: Page) {
+async function fitsTheScreen(page: Page, input = true) {
   const { scroll, client } = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
     client: document.documentElement.clientWidth,
   }));
   expect(scroll).toBeLessThanOrEqual(client);
-  await expect(page.getByLabel("你的行动")).toBeInViewport();
+  if (input) await expect(page.getByLabel("你的行动")).toBeInViewport();
 }
 
-test("phone: lobby and table fit the screen; the drawer opens and closes", async ({ page }) => {
+test("phone: home, 找一场团 and table fit the screen; the drawer opens and closes", async ({
+  page,
+}) => {
   await page.goto("/");
+  await expect(page.getByRole("button", { name: "开一张卡" })).toBeInViewport();
+  await expect(page.getByRole("link", { name: "找一场团" })).toBeInViewport();
+  await page.getByRole("button", { name: "开一张卡" }).click();
+  await fitsTheScreen(page, false); // home has no chat input
+
+  await page.goto("/find");
   await expect(page.getByRole("navigation", { name: "战役" })).toContainText("雾中矿坑");
   await fitsTheScreen(page);
 
