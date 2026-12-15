@@ -10,6 +10,7 @@ import {
   parseTruthPick,
   RED_TEAM_ROLES,
   REHEARSAL_TURNS,
+  spokenLine,
   buildInterrogatorPrompt,
   buildNpcActorPrompt,
   buildRehearsalJudgePrompt,
@@ -40,6 +41,9 @@ export function createFullPrep(
     /** Told when each stage starts (the table shows it). */
     readonly onStage?: (stage: PrepStage, index: number, of: number) => void;
     readonly onMessage?: (stage: PrepStage, message: unknown) => void;
+    /** #105 — the model the rehearsed NPCs (and their questioner) run on:
+     *  the table's agent model, so the rehearsal tests what play will meet. */
+    readonly rehearsalModel?: string;
     /** The truth judge's verdict and the merged red-team + rehearsal report. */
     readonly onReport?: (kind: "truth" | "review", text: string) => void;
   } = {},
@@ -87,45 +91,10 @@ export function createFullPrep(
     };
     const readOnly = { only: [], check: false, finish: false } as const;
 
-    /** One plain reply, no tools (a line of dialogue, a verdict). */
-    const chat = async (stage: PrepStage, systemPrompt: string, prompt: string) => {
-      let said = "";
-      for await (const message of query({
-        prompt,
-        options: {
-          ...ISOLATED,
-          systemPrompt,
-          maxTurns: 1,
-          ...(opts.model !== undefined && { model: opts.model }),
-        },
-      })) {
-        opts.onMessage?.(stage, message);
-        const m = message as {
-          type: string;
-          message?: { content?: Array<{ type: string; text?: string }> };
-        };
-        if (m.type === "assistant")
-          for (const b of m.message?.content ?? []) if (b.type === "text") said += b.text ?? "";
-      }
-      return said.trim();
-    };
-
-    /** #105 — a character played by an NPC agent, questioned, then judged. */
-    const rehearse = async (stage: PrepStage, s: Scenario, npcId: string): Promise<string> => {
-      const name = s.npcs.find((n) => n.id === npcId)!.name;
-      const lines: string[] = [];
-      const say = () => `${lines.join("\n") || "（对话刚开始）"}\n\n轮到你说。`;
-      for (let t = 0; t < REHEARSAL_TURNS; t++) {
-        lines.push(`调查员：${await chat(stage, buildInterrogatorPrompt(s, npcId), say())}`);
-        lines.push(`${name}：${await chat(stage, buildNpcActorPrompt(s, npcId), say())}`);
-      }
-      const verdict = await chat(
-        stage,
-        "你是挑刺的老 KP。",
-        buildRehearsalJudgePrompt(s, npcId, lines.join("\n")),
-      );
-      return verdict.startsWith("无问题") ? "" : `## ${name}（${npcId}）\n${verdict}`;
-    };
+    const { rehearse } = createRehearsal({
+      ...(opts.rehearsalModel !== undefined && { model: opts.rehearsalModel }),
+      ...(opts.model !== undefined && { judgeModel: opts.model }),
+    });
 
     for (const [i, stage] of FULL_PREP_STAGES.entries()) {
       opts.onStage?.(stage, i, FULL_PREP_STAGES.length);
@@ -170,7 +139,7 @@ export function createFullPrep(
         const found = (
           await Promise.all(
             s.npcs.map((n) =>
-              rehearse(stage, s, n.id).catch((e) => `## ${n.id}\n（自演出错：${String(e)}）`),
+              rehearse(s, n.id).catch((e) => `## ${n.id}\n（自演出错：${String(e)}）`),
             ),
           )
         ).filter(Boolean);
@@ -208,4 +177,80 @@ export function createFullPrep(
     }
     return done;
   };
+}
+
+/**
+ * #105 — the NPC rehearsal on its own (full prep runs it after the red team;
+ * scripts can run it on any scenario). The NPCs and their questioner run on
+ * `model` (the table's agent model); the judge on `judgeModel`.
+ */
+export function createRehearsal(
+  opts: { readonly model?: string; readonly judgeModel?: string } = {},
+) {
+  /** One plain reply, no tools; `resume` carries on a conversation. */
+  const chat = async (
+    systemPrompt: string,
+    prompt: string,
+    resume?: string,
+    model: string | undefined = opts.model,
+  ): Promise<{ text: string; session?: string }> => {
+    let text = "";
+    let session: string | undefined;
+    for await (const message of query({
+      prompt,
+      options: {
+        ...ISOLATED,
+        systemPrompt,
+        maxTurns: 1,
+        ...(resume !== undefined && { resume }),
+        ...(model !== undefined && { model }),
+      },
+    })) {
+      const m = message as {
+        type: string;
+        subtype?: string;
+        session_id?: string;
+        message?: { content?: Array<{ type: string; text?: string }> };
+      };
+      if (m.type === "system" && m.subtype === "init") session = m.session_id;
+      if (m.type === "assistant")
+        for (const b of m.message?.content ?? []) if (b.type === "text") text += b.text ?? "";
+    }
+    return { text: text.trim(), ...(session !== undefined && { session }) };
+  };
+
+  /**
+   * A character played by an NPC agent and questioned by another, as a real
+   * two-sided conversation: each side keeps its own session and only ever
+   * receives the other's last line (no pasted transcript — Opus's safeguards
+   * read that as a request for its reasoning). Then judged. Returns the
+   * problems found, or "" when none; `lines` gets the dialogue.
+   */
+  const rehearse = async (s: Scenario, npcId: string, lines: string[] = []): Promise<string> => {
+    const name = s.npcs.find((n) => n.id === npcId)!.name;
+    let asker: string | undefined;
+    let actor: string | undefined;
+    let heard = "（你走到他面前，开口吧。）";
+    for (let t = 0; t < REHEARSAL_TURNS; t++) {
+      const q = await chat(buildInterrogatorPrompt(s, npcId), heard, asker);
+      asker = q.session ?? asker;
+      const question = spokenLine(q.text);
+      lines.push(`调查员：${question}`);
+      const a = await chat(buildNpcActorPrompt(s, npcId), question, actor);
+      actor = a.session ?? actor;
+      heard = spokenLine(a.text);
+      lines.push(`${name}：${heard}`);
+    }
+    const verdict = (
+      await chat(
+        "你是挑刺的老 KP，在检查一份模组里的人物写得好不好。",
+        buildRehearsalJudgePrompt(s, npcId, lines.join("\n")),
+        undefined,
+        opts.judgeModel ?? opts.model,
+      )
+    ).text;
+    return verdict.startsWith("无问题") ? "" : `## ${name}（${npcId}）\n${verdict}`;
+  };
+
+  return { rehearse };
 }

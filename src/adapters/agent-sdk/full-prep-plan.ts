@@ -299,6 +299,7 @@ export function buildNpcActorPrompt(s: Scenario, npcId: string): string {
     ),
     ...n.reactsTo.map((r) => `遇到「${r.trigger}」时，你会：${r.action}`),
     "守住秘密，按你的动机行事；被证据逼到墙角就照上面说的松口，不要死扛到底，也不要一问就全说。",
+    "对方每说一句，你就回一句。只输出这句台词本身：不要旁白、不要解释、不要英文。",
   ].join("\n");
 }
 
@@ -314,6 +315,7 @@ export function buildInterrogatorPrompt(s: Scenario, npcId: string): string {
       ? `你手里有这些证据，可以在合适的时候拿出来对质：${exposing.join("；")}`
       : "你手里没有能对质的证据。",
     "先正常问，再试探、诈他，最后拿证据对质。",
+    "每次只输出你要说的这句话本身：不要旁白、不要解释、不要英文。",
   ].join("\n");
 }
 
@@ -332,4 +334,15 @@ export function buildRehearsalJudgePrompt(s: Scenario, npcId: string, transcript
     "检查：秘密是不是一问就漏了；出示拆穿证据后他有没有松口、证据是不是其实拆不穿；核心线索在正常问话和对质下能不能拿到；他的反应是不是符合动机；有没有说出和人物卡矛盾的话。",
     "只列问题，每条写清现象、涉及的 id、建议怎么改人物卡或线索。没有问题就只回答「无问题」。",
   ].join("\n");
+}
+
+/**
+ * The spoken line out of a model reply: a live rehearsal reply opened with an
+ * English note-to-self ("I need to stay in character…") before the line.
+ * Drop leading lines with no CJK in them; keep the rest.
+ */
+export function spokenLine(reply: string): string {
+  const lines = reply.trim().split("\n");
+  const first = lines.findIndex((l) => /[\u3400-\u9fff]/.test(l));
+  return (first < 0 ? "" : lines.slice(first).join("\n")).trim();
 }

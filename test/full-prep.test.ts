@@ -163,3 +163,14 @@ describe("#105 NPC rehearsal", () => {
     expect(judge).toContain("没有问题就只回答「无问题」");
   });
 });
+
+test("#105 only the spoken line is kept — an English note-to-self in front is dropped", async () => {
+  const { spokenLine } = await import("../src/adapters/agent-sdk/full-prep-plan.js");
+  expect(
+    spokenLine(
+      "I need to stay in character and reply in one or two lines.\n\n「账本？什么账本。」",
+    ),
+  ).toBe("「账本？什么账本。」");
+  expect(spokenLine("「我不知道。」\n他别过脸去。")).toBe("「我不知道。」\n他别过脸去。");
+  expect(spokenLine("OK.")).toBe("");
+});
