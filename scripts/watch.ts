@@ -29,6 +29,13 @@ export async function startWatch(campaign: string, scene: string) {
       new WebSubstrate(hub, campaignId(campaign), speakers),
     /** Posts that reached the room (the old "频道实际消息条数"). */
     postCount: () => hub.since(room, 0).filter((e) => e.event.kind === "post").length,
+    /** Every post so far as "speaker：prose" lines (for after-run review). */
+    transcript: () =>
+      hub
+        .since(room, 0)
+        .flatMap((e) =>
+          e.event.kind === "post" ? [`${e.event.speaker.name}：${e.event.prose}`] : [],
+        ),
     close: () => server.close(),
   };
 }

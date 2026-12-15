@@ -11,6 +11,7 @@ import {
   clockView,
   discoverClue,
   EMPTY_LEDGER,
+  endingView,
   gapView,
   loseCarrier,
   noteBeat,
@@ -18,6 +19,7 @@ import {
   npcCard,
   placeCard,
   proactiveView,
+  reachEnding,
   triggerProactive,
   worldNotes,
 } from "../../domain/scenario-ledger.js";
@@ -82,6 +84,8 @@ export function scenarioTools(
             proactiveView(r.s, r.ledger),
             "【即兴设定（world）】",
             worldNotes(r.ledger),
+            "【结局】",
+            endingView(r.s, r.ledger),
           ].join("\n"),
         );
       },
@@ -94,6 +98,18 @@ export function scenarioTools(
         const r = read();
         if (!r) return none;
         const d = advanceClock(r.s, r.ledger, a.id);
+        if (d.ok) store.setLedger(campaign, d.ledger);
+        return text(d.text, !d.ok);
+      },
+    ),
+    tool(
+      "reach_ending",
+      "玩家走到了一个结局（达成了它的条件，或者时钟走满）：记下它。之后照它主持收尾和余波，结局已定的事不再翻案。",
+      { id: z.string() },
+      async (a) => {
+        const r = read();
+        if (!r) return none;
+        const d = reachEnding(r.s, r.ledger, a.id);
         if (d.ok) store.setLedger(campaign, d.ledger);
         return text(d.text, !d.ok);
       },
@@ -172,6 +188,7 @@ export const SCENARIO_TOOLS = [
   "place_card",
   "gap_view",
   "advance_clock",
+  "reach_ending",
   "note_fact",
   "lose_carrier",
   "trigger_proactive",

@@ -114,3 +114,30 @@ describe("wired into the DM's tools", () => {
     expect(p).toContain("【引擎提示】");
   });
 });
+
+describe("endings — a win is a win (#101 bench finding)", () => {
+  test("the view shows which endings are in reach; reaching one is recorded once", async () => {
+    const { endingView, reachEnding } = await import("../src/domain/scenario-ledger.js");
+    expect(endingView(SCENARIO, EMPTY_LEDGER)).toContain(
+      "e1：救下会计，灯塔崩塌 ——还差结论 r1、r2",
+    );
+    const some: Ledger = { ...EMPTY_LEDGER, discovered: ["c1", "c5"] };
+    expect(endingView(SCENARIO, some)).toContain("e1：救下会计，灯塔崩塌 ——条件已具备");
+    expect(endingView(SCENARIO, some)).toContain("e2（坏结局，时钟 ritual 走满）");
+    const done = reachEnding(SCENARIO, some, "e1");
+    expect(done.ok && done.text).toContain("结局已定的事不再翻案");
+    expect(done.ok && endingView(SCENARIO, done.ledger)).toBe("已达成结局 e1：救下会计，灯塔崩塌");
+    expect(done.ok && reachEnding(SCENARIO, done.ledger, "e2")).toMatchObject({ ok: false });
+  });
+
+  test("the DM is told not to invent a rescue when the players win", () => {
+    const p = buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [], scenario: true });
+    expect(p).toContain("玩家赢了就是赢了");
+    expect(p).toContain("绝不为了让剧情继续而临时发明补救");
+    expect(p).toContain("reach_ending(id)");
+    expect(p).not.toContain("**不要主动收场**");
+    expect(buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [] })).toContain(
+      "**不要主动收场**",
+    );
+  });
+});

@@ -24,6 +24,8 @@ export interface Ledger {
   /** #98 — what the DM improvised, pinned to the npc / place it belongs to
    *  (or "world"), so it comes back with that entity next time. */
   readonly notes?: readonly { readonly on: string; readonly text: string }[];
+  /** The ending the table reached (#101: a win is a win). */
+  readonly ending?: string;
 }
 
 const notesOn = (ledger: Ledger, id: string) =>
@@ -378,4 +380,46 @@ export function noteFact(
 export function worldNotes(ledger: Ledger): string {
   const w = notesOn(ledger, "world");
   return w.length > 0 ? w.join("\n") : "（还没有）";
+}
+
+// ── endings ────────────────────────────────────────────────────────────────
+
+/** Each ending and whether the table has what it needs (a clue toward each
+ *  required conclusion), so the DM sees when an ending is in reach. */
+export function endingView(s: Scenario, ledger: Ledger): string {
+  if (ledger.ending) {
+    const e = s.endings.find((x) => x.id === ledger.ending);
+    return `已达成结局 ${ledger.ending}：${e?.text ?? ""}`;
+  }
+  const has = (r: string) =>
+    s.clues.some((c) => c.revelation === r && ledger.discovered.includes(c.id));
+  return s.endings
+    .map((e) => {
+      const need = e.requires.filter((r) => !has(r));
+      return (
+        `${e.id}${e.bad ? "（坏结局，时钟 " + (e.clock ?? "") + " 走满）" : ""}：${e.text}` +
+        (e.bad ? "" : need.length === 0 ? " ——条件已具备" : ` ——还差结论 ${need.join("、")}`)
+      );
+    })
+    .join("\n");
+}
+
+/** Record the ending the table reached. */
+export function reachEnding(
+  s: Scenario,
+  ledger: Ledger,
+  id: string,
+): { ok: true; ledger: Ledger; text: string } | { ok: false; text: string } {
+  const e = s.endings.find((x) => x.id === id);
+  if (!e)
+    return {
+      ok: false,
+      text: `没有结局「${id}」。可选：${s.endings.map((x) => x.id).join("、")}。`,
+    };
+  if (ledger.ending) return { ok: false, text: `已经达成过结局「${ledger.ending}」。` };
+  return {
+    ok: true,
+    ledger: { ...ledger, ending: id },
+    text: `已记下结局「${id}」：${e.text}\n照它主持收尾和余波；结局已定的事不再翻案。`,
+  };
 }
