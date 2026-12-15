@@ -140,6 +140,9 @@ describe("npc — every one worth talking to", () => {
 });
 
 describe("clock — the world moves, concretely, toward a doom", () => {
+  test("no clock at all", () => {
+    expect(messages({ ...SCENARIO, clocks: [] }).join()).toContain("没有时钟");
+  });
   test("a step with no consequence", () => {
     const s = {
       ...SCENARIO,

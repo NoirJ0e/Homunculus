@@ -11,7 +11,8 @@ import type { Clue, OnLost, Scenario } from "./scenario.js";
  *   single-point   lose any one NPC or location (its clues moved as written):
  *                  every core conclusion is still reachable
  *   npc            every NPC knows something; every lie can be exposed
- *   clock          every step has a consequence; every clock ends in a doom
+ *   clock          there is a clock; every step has a consequence; every
+ *                  clock ends in a doom
  *   proactive      every core conclusion has a proactive node that brings a clue
  *   grounded       every clue and conclusion rests on facts of the truth
  *   core-no-check  a core clue is never behind a roll
@@ -166,6 +167,10 @@ export function checkScenario(s: Scenario): Violation[] {
   }
 
   // ── clock ────────────────────────────────────────────────────────────────
+  // Without one the world waits for the players (a live import passed with
+  // none: only the clocks that existed were checked).
+  if (s.clocks.length === 0)
+    bad("clock", "没有时钟：没人行动时世界会怎样一步步变坏？至少写一个，走满连到坏结局。");
   for (const c of s.clocks) {
     if (c.segments.length === 0) bad("clock", `时钟「${c.id}」没有任何一格。`);
     c.segments.forEach((seg, i) => {
