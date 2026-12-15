@@ -23,6 +23,7 @@ import { startWatch } from "./watch.js";
 import { dmQueryStream, ISOLATED, useAgentModel } from "../src/adapters/agent-sdk/sdk-runner.js";
 import { messageToTraceEvents } from "../src/adapters/agent-sdk/trace-tap.js";
 import { assembleTable } from "../src/runtime/table-assembly.js";
+import { sessionIdOf } from "../src/runtime/dm-driver.js";
 import { BcdiceDice } from "../src/adapters/dice/bcdice-dice.js";
 import { LibBcdiceEvaluator } from "../src/adapters/dice/bcdice-evaluator.js";
 import { FakeCardStore } from "../src/adapters/memory/fake-card-store.js";
@@ -125,6 +126,7 @@ async function main(): Promise<void> {
   // Like production's runDmDriver: a DM query that ends its turn is started
   // again until the time is up.
   let queries = 0;
+  let session: string | undefined;
   while (Date.now() < deadline) {
     queries += 1;
     try {
@@ -133,7 +135,9 @@ async function main(): Promise<void> {
         table.systemPrompt,
         { system: "coc7", resolver: new ExactSkillResolver() },
         { server: createScenarioMcpServer(store, camp), onNarrate: scenarioBeat(store, camp) },
+        session,
       )) {
+        session = sessionIdOf(msg) ?? session;
         for (const ev of messageToTraceEvents("aidm", runId, msg)) {
           if (ev.kind === "tool-use") {
             const name = ev.tool.replace(/^mcp__\w+__/, "");

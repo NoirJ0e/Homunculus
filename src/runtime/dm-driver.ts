@@ -13,8 +13,11 @@
  * happen inside the SDK, against the shared referee.
  */
 export interface DmDriverDeps {
-  /** Start one DM query turn; the returned stream is drained until it ends. */
-  readonly runQuery: () => AsyncIterable<unknown>;
+  /** Start one DM query turn; the returned stream is drained until it ends.
+   *  `resume` is the session of the previous turn (absent on the first): a
+   *  restarted DM must carry on from where it was, not open the game again —
+   *  a #101 bench run opened the same scene fourteen times without it. */
+  readonly runQuery: (resume?: string) => AsyncIterable<unknown>;
   /** Whether the table is still live — gates each (re)start. */
   readonly isSessionActive: () => boolean;
   /** Observe a query that threw; the loop then re-checks `isSessionActive`. */
@@ -24,10 +27,18 @@ export interface DmDriverDeps {
   readonly onMessage?: (message: unknown) => void;
 }
 
+/** The SDK session id a stream announces (its init message), if any. */
+export function sessionIdOf(message: unknown): string | undefined {
+  const m = message as { type?: string; subtype?: string; session_id?: string };
+  return m?.type === "system" && m.subtype === "init" ? m.session_id : undefined;
+}
+
 export async function runDmDriver(deps: DmDriverDeps): Promise<void> {
+  let session: string | undefined;
   while (deps.isSessionActive()) {
     try {
-      for await (const message of deps.runQuery()) {
+      for await (const message of deps.runQuery(session)) {
+        session = sessionIdOf(message) ?? session;
         // The model's tool calls drive the table via the in-process MCP server;
         // we tap each message for the trace (or drop it if no observer).
         deps.onMessage?.(message);

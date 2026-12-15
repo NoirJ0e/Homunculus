@@ -148,3 +148,19 @@ describe("#20 buildDmSystemPrompt — pure prompt assembly", () => {
     expect(prompt).toContain("这不是错误");
   });
 });
+
+test("#101 a restarted DM resumes the session it was in, instead of opening the game again", async () => {
+  const seen: (string | undefined)[] = [];
+  let turns = 0;
+  await runDmDriver({
+    isSessionActive: () => turns < 3,
+    runQuery: async function* (resume?: string) {
+      seen.push(resume);
+      turns += 1;
+      yield { type: "system", subtype: "init", session_id: `s-${turns === 1 ? "first" : "later"}` };
+      yield { type: "assistant" };
+    },
+  });
+  // First turn opens (no resume); every restart resumes the latest session.
+  expect(seen).toEqual([undefined, "s-first", "s-later"]);
+});

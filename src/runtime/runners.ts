@@ -258,7 +258,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
     if (ctx.firstMessage) inbox.deliverTurn(ctx.firstMessage.turn);
 
     void runDmDriver({
-      runQuery: () =>
+      runQuery: (resume) =>
         dmQueryStream(
           referee,
           systemPrompt,
@@ -272,6 +272,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
                 onNarrate: scenarioBeat(deps.scenarios, campaign),
               }
             : undefined,
+          resume,
         ),
       // #55 — the session stops when globally inactive OR this room is paused.
       isSessionActive: () => deps.isSessionActive() && !(deps.isPaused?.(ctx.room) ?? false),
