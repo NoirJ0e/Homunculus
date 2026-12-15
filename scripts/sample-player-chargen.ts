@@ -19,6 +19,9 @@ import {
 import { createChargenDiceHandler } from "../src/runtime/commands/chargen-dice-handler.js";
 import { createCardVerifierLlm } from "../src/adapters/agent-sdk/card-llm-seams.js";
 import { renderCard } from "../src/adapters/agent-sdk/card-verifier-prompt.js";
+import { useAgentModel } from "../src/adapters/agent-sdk/sdk-runner.js";
+
+useAgentModel(process.env.AGENT_MODEL || "claude-sonnet-5-5");
 
 const ROOM = "sample/card-player";
 const bible = { system: "coc7", tone: "1920 年代上海租界，克系悬疑" } as CampaignBible;

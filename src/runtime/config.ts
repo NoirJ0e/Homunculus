@@ -19,9 +19,12 @@ export interface RuntimeConfig {
   readonly defaultArchetype: string;
   /** #81 OpenRouter key for the Jev skill judge; absent → exact names only. */
   readonly openrouterKey?: string;
-  /** ADR-0017 the scenario-prep agent's model. The SDK's own default
-   *  (claude-sonnet-4-6) wrote look-alike-character typos into long Chinese
-   *  scenarios (泊位 → 泸位); Sonnet 5 didn't. */
+  /** The model every agent runs on (DM, NPCs, assistants, verifier). The
+   *  SDK's own default is claude-sonnet-4-6, which wrote look-alike-character
+   *  typos into long Chinese text (泊位 → 泸位). Full ids only: the `sonnet`
+   *  alias still means 4.6. */
+  readonly agentModel: string;
+  /** ADR-0017 the scenario-prep agent's model; defaults to the agent model. */
   readonly prepModel: string;
   /** #53 一次 NPC 生成尝试的超时上限 (ms) — wraps AgentNpc.generate. */
   readonly npcGenTimeoutMs: number;
@@ -49,7 +52,8 @@ export function buildRuntimeConfig(env: NodeJS.ProcessEnv): RuntimeConfig {
     humanName: env.HUMAN_NAME || "玩家",
     defaultArchetype: env.HOMUNCULUS_DEFAULT_ARCHETYPE ?? "战士",
     ...(env.OPENROUTER_KEY?.trim() && { openrouterKey: env.OPENROUTER_KEY.trim() }),
-    prepModel: env.PREP_MODEL?.trim() || "claude-sonnet-5",
+    agentModel: env.AGENT_MODEL?.trim() || "claude-sonnet-5-5",
+    prepModel: env.PREP_MODEL?.trim() || env.AGENT_MODEL?.trim() || "claude-sonnet-5-5",
     npcGenTimeoutMs: intEnv(env, "NPC_GEN_TIMEOUT_MS", 30_000),
     npcGenMaxAttempts: intEnv(env, "NPC_GEN_MAX_ATTEMPTS", 3),
     npcGenTotalBudgetMs: intEnv(env, "NPC_GEN_TOTAL_BUDGET_MS", 90_000),

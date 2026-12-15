@@ -10,6 +10,9 @@ import { createAiChargen } from "../src/adapters/agent-sdk/chargen-agent.js";
 import { createCardVerifierLlm } from "../src/adapters/agent-sdk/card-llm-seams.js";
 import { renderCard } from "../src/adapters/agent-sdk/card-verifier-prompt.js";
 import type { CampaignLegality } from "../src/runtime/card-verifier.js";
+import { useAgentModel } from "../src/adapters/agent-sdk/sdk-runner.js";
+
+useAgentModel(process.env.AGENT_MODEL || "claude-sonnet-5-5");
 
 const SAMPLES: { request?: string; era: string; tone: string }[] = [
   { request: "我想要个战士", era: "1920 年代 美国阿卡姆", tone: "克系恐怖" },

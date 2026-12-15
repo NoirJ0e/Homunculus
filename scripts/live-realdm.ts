@@ -32,6 +32,9 @@ import type { CharacterSheet } from "../src/ports/card-store.js";
 import type { CampaignBible } from "../src/domain/campaign.js";
 import type { TraceEvent } from "../src/ports/trace-sink.js";
 import { ExactSkillResolver, JevSkillResolver } from "../src/adapters/skills/skill-resolvers.js";
+import { useAgentModel } from "../src/adapters/agent-sdk/sdk-runner.js";
+
+useAgentModel(process.env.AGENT_MODEL || "claude-sonnet-5-5");
 
 const ZHOU = A("npc-zhoushen");
 const TIE = A("npc-tiequan");

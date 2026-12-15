@@ -16,10 +16,20 @@ import { createDmMcpServer, type DmSkillOptions } from "./engine-mcp.js";
  * would let any agent run Bash; allowedTools does NOT restrict under bypass). Only
  * the MCP servers a call passes are reachable.
  */
-export const ISOLATED: Pick<Options, "settingSources" | "tools"> = {
+export const ISOLATED: Pick<Options, "settingSources" | "tools" | "model"> = {
   settingSources: [],
   tools: [],
 };
+
+/**
+ * The model every agent runs on (set once at startup from config). Unset, the
+ * SDK picks its own default — claude-sonnet-4-6, an older model that wrote
+ * look-alike-character typos into long Chinese text (ADR-0017 prep runs). A
+ * call that passes its own `model` after spreading ISOLATED still wins.
+ */
+export function useAgentModel(model: string): void {
+  ISOLATED.model = model;
+}
 
 /** Collect the assistant text from a finished one-shot query stream. `onMessage`
  *  (optional) taps each raw message for the trace before text extraction. */

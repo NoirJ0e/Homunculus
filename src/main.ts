@@ -88,12 +88,15 @@ import { BcdiceDice } from "./adapters/dice/bcdice-dice.js";
 import { LibBcdiceEvaluator } from "./adapters/dice/bcdice-evaluator.js";
 import { createCardVerifierLlm, createAiReviser } from "./adapters/agent-sdk/card-llm-seams.js";
 import { createAiChargen } from "./adapters/agent-sdk/chargen-agent.js";
+import { useAgentModel } from "./adapters/agent-sdk/sdk-runner.js";
 import { randomUUID } from "node:crypto";
 
 const auth = resolveAuth(process.env);
 console.log(`[auth] ${auth.kind}`);
 
 const cfg = buildRuntimeConfig(process.env);
+// Every agent's model (the SDK default is the older claude-sonnet-4-6).
+useAgentModel(cfg.agentModel);
 const dataDir = process.env.DATA_DIR ?? "data";
 
 // ── the local player + the table's own voices ──────────────────────────────
