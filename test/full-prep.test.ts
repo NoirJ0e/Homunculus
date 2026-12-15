@@ -63,3 +63,42 @@ test("the concierge offers quick or full", () => {
   expect(p).toContain("「快速」还是「完整」");
   expect(p).toContain("prepMode");
 });
+
+describe("#103 the red team as a swarm", () => {
+  test("one agent per 刁民 playstyle", async () => {
+    const { RED_TEAM_ROLES } = await import("../src/adapters/agent-sdk/full-prep-plan.js");
+    expect(RED_TEAM_ROLES.map((r) => r.label)).toEqual([
+      "杀人者",
+      "纵火者",
+      "分头行动",
+      "死磕无关处",
+      "无视引子",
+      "提前破坏",
+      "投靠反派",
+    ]);
+  });
+
+  test("each plays one style to the end and reports with ids", async () => {
+    const { RED_TEAM_ROLES, buildRedTeamPrompt } =
+      await import("../src/adapters/agent-sdk/full-prep-plan.js");
+    const p = buildRedTeamPrompt(seed, RED_TEAM_ROLES[0]!);
+    expect(p).toContain("【你是刁民红队里的「杀人者」】");
+    expect(p).toContain("一上来就把看起来最可疑的人杀了");
+    expect(p).toContain("一步一步推演你这种玩法");
+    expect(p).toContain("涉及哪些 id");
+    expect(p).toContain("没有问题就说没有，不要编");
+  });
+
+  test("the reports merge into one list for the reviser", async () => {
+    const { RED_TEAM_ROLES, mergeRedTeam } =
+      await import("../src/adapters/agent-sdk/full-prep-plan.js");
+    const merged = mergeRedTeam([
+      { role: RED_TEAM_ROLES[0]!, report: "1. 杀了管家后 r1 只剩一条路（c3）" },
+      { role: RED_TEAM_ROLES[1]!, report: "  " },
+    ]);
+    expect(merged).toContain("## 杀人者（");
+    expect(merged).toContain("1. 杀了管家后 r1 只剩一条路（c3）");
+    expect(merged).toContain("## 纵火者（");
+    expect(merged).toContain("（没有提出问题）");
+  });
+});

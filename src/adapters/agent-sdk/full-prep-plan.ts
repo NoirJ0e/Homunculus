@@ -162,3 +162,75 @@ export function buildStagePrompt(seed: PrepSeed, stage: PrepStage, redTeam?: str
       (stage.sections.length === 0 ? "，最后输出问题清单。" : "。"),
   ].join("\n");
 }
+
+// ── #103 the red team as a swarm ────────────────────────────────────────────
+
+/** One 刁民 playstyle, pushed all the way by its own agent. */
+export interface RedTeamRole {
+  readonly id: string;
+  readonly label: string;
+  readonly play: string;
+}
+
+export const RED_TEAM_ROLES: readonly RedTeamRole[] = [
+  {
+    id: "killer",
+    label: "杀人者",
+    play: "一上来就把看起来最可疑的人杀了；之后谁再可疑就再杀谁。",
+  },
+  {
+    id: "arsonist",
+    label: "纵火者",
+    play: "直接烧掉看起来最关键的地点；之后哪里邪门就烧哪里。",
+  },
+  {
+    id: "splitter",
+    label: "分头行动",
+    play: "三个人从一开始就分三路，各查各的，很少碰头。",
+  },
+  {
+    id: "fixated",
+    label: "死磕无关处",
+    play: "认定一个和案子无关的人或地方有问题，死磕到底，不肯离开。",
+  },
+  {
+    id: "ignorer",
+    label: "无视引子",
+    play: "完全不理开场引子和委托，自己找乐子，等世界来找他。",
+  },
+  {
+    id: "spoiler",
+    label: "提前破坏",
+    play: "尽早找到并毁掉反派计划需要的关键人或物（祭品、乐谱、仪式地点），看结局会不会被提前触发或者卡死。",
+  },
+  {
+    id: "turncoat",
+    label: "投靠反派",
+    play: "找机会和反派做交易，甚至投靠反派，看故事还能不能走下去。",
+  },
+];
+
+/** One red-team agent: plays one style all the way through the map. */
+export function buildRedTeamPrompt(seed: PrepSeed, role: RedTeamRole): string {
+  return [
+    ...prepPrinciples(seed),
+    `【你是刁民红队里的「${role.label}」】`,
+    `你只玩一种方式，并且玩到底：${role.play}`,
+    "你不改稿，只找问题。先 read_draft 通读全本，然后从开场开始，一步一步推演你这种玩法：每一步你做了什么、按团本 DM 手里有什么（人物的反应、线索的迁移、主动节点、时钟）、局面变成什么样。推演到结局，或者推演到卡死为止。",
+    "找这些问题：",
+    "- 卡死：某条结论再也拿不到了，或者只剩一条路；",
+    "- DM 被逼硬拽或临时编补救：团本里没写这种情况会怎样；",
+    "- 后果不成比例、胜负条件模糊、前后矛盾；",
+    "- 这种玩法让故事变得无聊：没有后果、没有张力。",
+    "最后只输出问题清单，每条写清：推演到哪一步、会出什么事、涉及哪些 id、建议怎么改。没有问题就说没有，不要编。",
+  ].join("\n");
+}
+
+/** The swarm's reports, as one list for the reviser. */
+export function mergeRedTeam(
+  reports: readonly { readonly role: RedTeamRole; readonly report: string }[],
+): string {
+  return reports
+    .map((r) => `## ${r.role.label}（${r.role.play}）\n${r.report.trim() || "（没有提出问题）"}`)
+    .join("\n\n");
+}
