@@ -9,6 +9,10 @@ import {
   mergeRedTeam,
   parseTruthPick,
   RED_TEAM_ROLES,
+  REHEARSAL_TURNS,
+  buildInterrogatorPrompt,
+  buildNpcActorPrompt,
+  buildRehearsalJudgePrompt,
   TRUTH_ANGLES,
   TRUTH_DRAFTS,
   type PrepStage,
@@ -81,6 +85,46 @@ export function createFullPrep(
     };
     const readOnly = { only: [], check: false, finish: false } as const;
 
+    /** One plain reply, no tools (a line of dialogue, a verdict). */
+    const chat = async (stage: PrepStage, systemPrompt: string, prompt: string) => {
+      let said = "";
+      for await (const message of query({
+        prompt,
+        options: {
+          ...ISOLATED,
+          systemPrompt,
+          maxTurns: 1,
+          ...(opts.model !== undefined && { model: opts.model }),
+        },
+      })) {
+        opts.onMessage?.(stage, message);
+        const m = message as {
+          type: string;
+          message?: { content?: Array<{ type: string; text?: string }> };
+        };
+        if (m.type === "assistant")
+          for (const b of m.message?.content ?? []) if (b.type === "text") said += b.text ?? "";
+      }
+      return said.trim();
+    };
+
+    /** #105 — a character played by an NPC agent, questioned, then judged. */
+    const rehearse = async (stage: PrepStage, s: Scenario, npcId: string): Promise<string> => {
+      const name = s.npcs.find((n) => n.id === npcId)!.name;
+      const lines: string[] = [];
+      const say = () => `${lines.join("\n") || "（对话刚开始）"}\n\n轮到你说。`;
+      for (let t = 0; t < REHEARSAL_TURNS; t++) {
+        lines.push(`调查员：${await chat(stage, buildInterrogatorPrompt(s, npcId), say())}`);
+        lines.push(`${name}：${await chat(stage, buildNpcActorPrompt(s, npcId), say())}`);
+      }
+      const verdict = await chat(
+        stage,
+        "你是挑刺的老 KP。",
+        buildRehearsalJudgePrompt(s, npcId, lines.join("\n")),
+      );
+      return verdict.startsWith("无问题") ? "" : `## ${name}（${npcId}）\n${verdict}`;
+    };
+
     for (const [i, stage] of FULL_PREP_STAGES.entries()) {
       opts.onStage?.(stage, i, FULL_PREP_STAGES.length);
       onStage?.(stage.label, i + 1, FULL_PREP_STAGES.length);
@@ -117,6 +161,20 @@ export function createFullPrep(
         continue;
       }
 
+      if (stage.id === "rehearsal") {
+        const s = prep.scenario();
+        if (!s) continue;
+        const found = (
+          await Promise.all(
+            s.npcs.map((n) =>
+              rehearse(stage, s, n.id).catch((e) => `## ${n.id}\n（自演出错：${String(e)}）`),
+            ),
+          )
+        ).filter(Boolean);
+        if (found.length > 0) redTeam += `\n\n# 人物自演检验\n${found.join("\n\n")}`;
+        continue;
+      }
+
       if (stage.id === "redteam") {
         // #103 — one agent per 刁民 playstyle, in parallel, each to the end.
         const reports = await Promise.all(
@@ -132,7 +190,7 @@ export function createFullPrep(
             ).catch((e) => `（推演出错：${String(e)}）`),
           })),
         );
-        redTeam = mergeRedTeam(reports);
+        redTeam = `# 刁民红队推演\n${mergeRedTeam(reports)}`;
         continue;
       }
 

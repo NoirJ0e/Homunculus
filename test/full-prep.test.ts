@@ -17,7 +17,7 @@ const toolsOf = (i: number) => {
 };
 
 describe("the relay", () => {
-  test("truth → cast → places → clues → assemble → red team → revise → editor", () => {
+  test("truth → cast → places → clues → assemble → red team → rehearsal → revise → editor", () => {
     expect(FULL_PREP_STAGES.map((s) => s.label)).toEqual([
       "真相与反派",
       "人物与派系",
@@ -25,6 +25,7 @@ describe("the relay", () => {
       "线索设计",
       "组装与校验",
       "刁民红队推演",
+      "人物自演检验",
       "按红队意见修订",
       "主编统稿",
     ]);
@@ -134,5 +135,31 @@ describe("#104 the truth tournament", () => {
     shared.adopt(winner);
     expect(shared.render()).toContain("胜出稿");
     expect(shared.render()).not.toContain("旧基调");
+  });
+});
+
+describe("#105 NPC rehearsal", () => {
+  test("the actor knows its secret and lies and when to give way; the questioner holds the evidence", async () => {
+    const { buildNpcActorPrompt, buildInterrogatorPrompt, buildRehearsalJudgePrompt } =
+      await import("../src/adapters/agent-sdk/full-prep-plan.js");
+    const { SCENARIO } = await import("./fixtures/scenario.js");
+    const actor = buildNpcActorPrompt(SCENARIO, "butler");
+    expect(actor).toContain("你在扮演「沈管家」");
+    expect(actor).toContain("秘密：收了教团的钱");
+    expect(actor).toContain(
+      "你会在这件事上撒谎：沈管家收了教团的钱——因为怕丢命。只有对方拿出这些证据时才松口：管家袖口里的银元",
+    );
+    expect(actor).toContain("遇到「被问到账本」时，你会：去灯塔报信");
+    const asker = buildInterrogatorPrompt(SCENARIO, "butler");
+    expect(asker).toContain("你想从他那里得到的：管家说漏嘴提到账本；管家袖口里的银元");
+    expect(asker).toContain("可以在合适的时候拿出来对质：管家袖口里的银元");
+    const judge = buildRehearsalJudgePrompt(
+      SCENARIO,
+      "butler",
+      "调查员：账本呢？\n沈管家：什么账本。",
+    );
+    expect(judge).toContain("c2（core）管家说漏嘴提到账本");
+    expect(judge).toContain("沈管家：什么账本。");
+    expect(judge).toContain("没有问题就只回答「无问题」");
   });
 });

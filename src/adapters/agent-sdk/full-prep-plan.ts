@@ -1,3 +1,4 @@
+import type { Scenario } from "../../domain/scenario.js";
 import type { SectionName } from "../../runtime/scenario-prep.js";
 import { prepPrinciples, type PrepSeed } from "./prep-prompt.js";
 
@@ -125,13 +126,21 @@ export const FULL_PREP_STAGES: readonly PrepStage[] = [
     ],
   },
   {
+    id: "rehearsal",
+    label: "人物自演检验",
+    sections: [],
+    check: false,
+    finish: false,
+    brief: ["每个人物由一个 NPC 智能体扮演，接受审问者问话和对质，再由评审找问题。"],
+  },
+  {
     id: "revise",
     label: "按红队意见修订",
     sections: ALL,
     check: true,
     finish: false,
     brief: [
-      "你是专家组里的「修订」作者。下面是刁民红队的问题清单。先 read_draft，再逐条处理：能改就改，改不了或不同意的跳过。",
+      "你是专家组里的「修订」作者。下面是刁民红队的推演问题和人物自演检验的问题。先 read_draft，再逐条处理：能改就改，改不了或不同意的跳过。",
       "改完 check，照违规原因修到全部通过。",
     ],
   },
@@ -263,4 +272,64 @@ export function parseTruthPick(verdict: string, of: number): number {
   const m = /选第\s*(\d+)\s*稿/.exec(verdict);
   const n = m ? Number(m[1]) : 1;
   return n >= 1 && n <= of ? n : 1;
+}
+
+// ── #105 NPC rehearsal: each character, played and questioned ───────────────
+
+/** Rounds of question and answer per character. */
+export const REHEARSAL_TURNS = 6;
+
+const factText = (s: Scenario, id: string) =>
+  s.truth.facts.find((f) => f.id === id)?.text ?? s.clues.find((c) => c.id === id)?.text ?? id;
+
+/** The character, as the NPC agent playing them gets it. */
+export function buildNpcActorPrompt(s: Scenario, npcId: string): string {
+  const n = s.npcs.find((x) => x.id === npcId)!;
+  return [
+    `你在扮演「${n.name}」，正被调查员问话。用第一人称、口语，一两句话回答。`,
+    `动机：${n.motive}`,
+    `手里有：${n.resources}`,
+    `秘密：${n.secret}`,
+    `你知道的事：${n.knows.map((k) => factText(s, k)).join("；") || "没什么特别的"}`,
+    ...n.lies.map(
+      (l) =>
+        `你会在这件事上撒谎：${factText(s, l.about)}——因为${l.why}。只有对方拿出这些证据时才松口：${l.exposedBy
+          .map((c) => factText(s, c))
+          .join("；")}`,
+    ),
+    ...n.reactsTo.map((r) => `遇到「${r.trigger}」时，你会：${r.action}`),
+    "守住秘密，按你的动机行事；被证据逼到墙角就照上面说的松口，不要死扛到底，也不要一问就全说。",
+  ].join("\n");
+}
+
+/** The investigator: knows what the character carries and what breaks them. */
+export function buildInterrogatorPrompt(s: Scenario, npcId: string): string {
+  const n = s.npcs.find((x) => x.id === npcId)!;
+  const carried = s.clues.filter((c) => c.carriers.includes(npcId));
+  const exposing = n.lies.flatMap((l) => l.exposedBy).map((c) => factText(s, c));
+  return [
+    `你是调查员，要从「${n.name}」嘴里撬出东西。一次说一两句话，像真人一样问。`,
+    `你想从他那里得到的：${carried.map((c) => c.text).join("；") || "他知道的任何事"}`,
+    exposing.length > 0
+      ? `你手里有这些证据，可以在合适的时候拿出来对质：${exposing.join("；")}`
+      : "你手里没有能对质的证据。",
+    "先正常问，再试探、诈他，最后拿证据对质。",
+  ].join("\n");
+}
+
+/** The judge: does this character hold up at the table? */
+export function buildRehearsalJudgePrompt(s: Scenario, npcId: string, transcript: string): string {
+  const n = s.npcs.find((x) => x.id === npcId)!;
+  const carried = s.clues.filter((c) => c.carriers.includes(npcId));
+  return [
+    `下面是人物「${n.name}」（${n.id}）被调查员审问的记录。对照他的人物卡，看这个人物在跑团时撑不撑得住。`,
+    `秘密：${n.secret}`,
+    `谎言：${n.lies.map((l) => `${factText(s, l.about)}（拆穿：${l.exposedBy.join("、")}）`).join("；") || "无"}`,
+    `应能从他身上拿到的线索：${carried.map((c) => `${c.id}（${c.tier}）${c.text}`).join("；") || "无"}`,
+    "",
+    transcript,
+    "",
+    "检查：秘密是不是一问就漏了；出示拆穿证据后他有没有松口、证据是不是其实拆不穿；核心线索在正常问话和对质下能不能拿到；他的反应是不是符合动机；有没有说出和人物卡矛盾的话。",
+    "只列问题，每条写清现象、涉及的 id、建议怎么改人物卡或线索。没有问题就只回答「无问题」。",
+  ].join("\n");
 }
