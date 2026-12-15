@@ -11,7 +11,16 @@ import type { Clue, Scenario } from "./scenario.js";
 export interface Ledger {
   /** Clue ids the players have found, in order. */
   readonly discovered: readonly string[];
+  /** #96 — how many steps of each clock have fired. */
+  readonly clocks?: Readonly<Record<string, number>>;
+  /** #96 — proactive nodes already set in motion. */
+  readonly triggered?: readonly string[];
+  /** #96 — DM narrations since the last clue was found (the stall signal). */
+  readonly quietBeats?: number;
 }
+
+/** This many narrations without a new clue = the table is stuck (#96). */
+export const STALL_BEATS = 3;
 
 export const EMPTY_LEDGER: Ledger = { discovered: [] };
 
@@ -127,7 +136,7 @@ export function discoverClue(
     return { ok: false, text: `没有线索「${id}」。用 place_card / npc_card / gap_view 查准 id。` };
   if (ledger.discovered.includes(id))
     return { ok: true, ledger, text: `线索「${id}」之前已经记过了。` };
-  const next: Ledger = { ...ledger, discovered: [...ledger.discovered, id] };
+  const next: Ledger = { ...ledger, discovered: [...ledger.discovered, id], quietBeats: 0 };
   const own = s.clues.filter((x) => x.revelation === c.revelation);
   const found = own.filter((x) => next.discovered.includes(x.id)).length;
   return {
@@ -138,5 +147,116 @@ export function discoverClue(
       (c.leadsTo.length > 0
         ? `它把调查引向：${c.leadsTo.map((n) => `${nameOf(s, n)}(${n})`).join("、")}。`
         : ""),
+  };
+}
+
+// ── #96 the world moves ────────────────────────────────────────────────────
+
+/** Each clock's next step and what it will do — the DM's view of pressure. */
+export function clockView(s: Scenario, ledger: Ledger): string {
+  return s.clocks
+    .map((c) => {
+      const fired = ledger.clocks?.[c.id] ?? 0;
+      const next = c.segments[fired];
+      return next
+        ? `${c.name}(${c.id})：已走 ${fired}/${c.segments.length} 格；下一格「${next.text}」→ ${next.consequence}`
+        : `${c.name}(${c.id})：已走满。`;
+    })
+    .join("\n");
+}
+
+/** Fire a clock's next step: its written consequence, the clues it puts into
+ *  the world, and — on the last step — the doom it brings. */
+export function advanceClock(
+  s: Scenario,
+  ledger: Ledger,
+  id: string,
+): { ok: true; ledger: Ledger; text: string } | { ok: false; text: string } {
+  const c = s.clocks.find((x) => x.id === id);
+  if (!c)
+    return {
+      ok: false,
+      text: `没有时钟「${id}」。可选：${s.clocks.map((x) => x.id).join("、")}。`,
+    };
+  const fired = ledger.clocks?.[id] ?? 0;
+  const seg = c.segments[fired];
+  if (!seg) return { ok: false, text: `时钟「${c.name}」已经走满了。` };
+  const next: Ledger = { ...ledger, clocks: { ...ledger.clocks, [id]: fired + 1 } };
+  const last = fired + 1 === c.segments.length;
+  const doom = last ? s.endings.find((e) => e.bad && e.clock === id) : undefined;
+  return {
+    ok: true,
+    ledger: next,
+    text: [
+      `时钟「${c.name}」走到第 ${fired + 1}/${c.segments.length} 格：${seg.text}`,
+      `后果（在叙事里让玩家感受到，不报刻度）：${seg.consequence}`,
+      ...(seg.clues.length > 0
+        ? [`这一格把这些线索放进了世界（玩家碰到时用 discover_clue 记）：${seg.clues.join("、")}`]
+        : []),
+      ...(doom ? [`时钟走满——坏结局：${doom.text}`] : []),
+    ].join("\n"),
+  };
+}
+
+/** The proactive nodes still to come, with what each brings. */
+export function proactiveView(s: Scenario, ledger: Ledger): string {
+  const open = s.proactive.filter((p) => !(ledger.triggered ?? []).includes(p.id));
+  if (open.length === 0) return "主动节点都已经用过了。";
+  return open
+    .map((p) => {
+      const fresh = p.delivers.filter((c) => !ledger.discovered.includes(c));
+      return `${p.id}［${p.trigger}］${p.when} → ${p.who}，带来 ${fresh.join("、") || "（线索都已发现）"}`;
+    })
+    .join("\n");
+}
+
+/** Set a proactive node in motion: who turns up and which clues they bring. */
+export function triggerProactive(
+  s: Scenario,
+  ledger: Ledger,
+  id: string,
+): { ok: true; ledger: Ledger; text: string } | { ok: false; text: string } {
+  const p = s.proactive.find((x) => x.id === id);
+  if (!p) return { ok: false, text: `没有主动节点「${id}」。用 proactive_view 查。` };
+  if ((ledger.triggered ?? []).includes(id))
+    return { ok: false, text: `主动节点「${id}」已经用过了。` };
+  const clues = p.delivers
+    .map((c) => s.clues.find((x) => x.id === c))
+    .filter((c) => c !== undefined);
+  return {
+    ok: true,
+    ledger: { ...ledger, triggered: [...(ledger.triggered ?? []), id], quietBeats: 0 },
+    text: [
+      `主动节点「${id}」：${p.who}`,
+      "把这些线索带到玩家面前（他们拿到后用 discover_clue 记）：",
+      ...clues.map((c) => `- ${c.id}：${c.text}`),
+    ].join("\n"),
+  };
+}
+
+/**
+ * One DM narration happened (#96). Counts the quiet beats; once the table has
+ * gone {@link STALL_BEATS} narrations without a new clue, returns a nudge
+ * naming an unused stall/gap proactive node that still brings something new.
+ */
+export function noteBeat(s: Scenario, ledger: Ledger): { ledger: Ledger; hint?: string } {
+  const quiet = (ledger.quietBeats ?? 0) + 1;
+  const next: Ledger = { ...ledger, quietBeats: quiet };
+  if (quiet < STALL_BEATS) return { ledger: next };
+  const candidate = s.proactive.find(
+    (p) =>
+      (p.trigger === "stall" || p.trigger === "gap") &&
+      !(ledger.triggered ?? []).includes(p.id) &&
+      p.delivers.some((c) => !ledger.discovered.includes(c)),
+  );
+  const clock = s.clocks.find((c) => (ledger.clocks?.[c.id] ?? 0) < c.segments.length);
+  return {
+    ledger: next,
+    hint:
+      `【引擎提示】已经 ${quiet} 拍没有新线索了。` +
+      (candidate
+        ? `可以触发主动节点 ${candidate.id}（${candidate.when} → ${candidate.who}）：trigger_proactive。`
+        : "") +
+      (clock ? `也可以推进时钟 ${clock.id}：advance_clock。` : ""),
   };
 }

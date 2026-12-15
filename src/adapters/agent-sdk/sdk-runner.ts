@@ -92,10 +92,14 @@ export function dmQueryStream(
   /** ADR-0017 #94 — the campaign has a scenario: the DM reads it through the
    *  scenario tools and records clues by id; the template spine tools
    *  (advance_milestone, free-text discover_lead) are off. */
-  scenario?: McpSdkServerConfigWithInstance,
+  scenario?: {
+    readonly server: McpSdkServerConfigWithInstance;
+    /** #96 — counts beats; returns the engine's stall nudge. */
+    readonly onNarrate: () => string | undefined;
+  },
 ): AsyncIterable<unknown> {
   const spine = scenario
-    ? "按团本推进：玩家接触人物或地点前先用 npc_card / place_card 查；玩家拿到线索就用 discover_clue 记下 id；觉得卡住时 gap_view 看缺口。玩家拖延/原地打转时 advance_clock 让世界时钟走。"
+    ? "按团本推进：玩家接触人物或地点前先用 npc_card / place_card 查；玩家拿到线索就用 discover_clue 记下 id；觉得卡住时 gap_view 看局势。玩家拖延/原地打转时 advance_clock 让世界时钟走（它会给你写好的后果），或者 trigger_proactive 让世界找上门来。"
     : "循着剧情脊柱推进：抵达一个里程碑就 advance_milestone，撒线索时 discover_lead；玩家拖延/原地打转时 advance_clock 让世界时钟走，并用越来越明显的软引力（线索→NPC→世界自走）隐形把大方向拽回。";
   return query({
     prompt:
@@ -109,8 +113,8 @@ export function dmQueryStream(
       ...ISOLATED,
       systemPrompt,
       mcpServers: {
-        engine: createDmMcpServer(referee, skills),
-        ...(scenario && { scenario }),
+        engine: createDmMcpServer(referee, skills, scenario?.onNarrate),
+        ...(scenario && { scenario: scenario.server }),
       },
       allowedTools: [
         "mcp__engine__narrate",
@@ -122,10 +126,15 @@ export function dmQueryStream(
         // #45 — the plot spine (ADR-0007). The AIDM steers toward the next
         // milestone, drops leads, and on player delay advances the hidden world
         // clock (soft gravity) — all in-fiction; players never see clock digits.
+        // A scenario's clocks have written consequences: its own advance_clock
+        // replaces the engine's bare tick.
         ...(scenario
           ? SCENARIO_TOOLS
-          : ["mcp__engine__advance_milestone", "mcp__engine__discover_lead"]),
-        "mcp__engine__advance_clock",
+          : [
+              "mcp__engine__advance_milestone",
+              "mcp__engine__discover_lead",
+              "mcp__engine__advance_clock",
+            ]),
       ],
       permissionMode: "bypassPermissions",
       // Extended thinking on, so the trace captures the AIDM's methodology and —

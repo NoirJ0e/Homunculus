@@ -33,7 +33,12 @@ export interface DmSkillOptions {
  * (ADR-0002): the DM server carries `narrate` (and, in later slices, the state
  * writes); the NPC server never will. This slice (#15) ships the DM `narrate`.
  */
-export function dmTools(referee: Referee, skills?: DmSkillOptions): SdkMcpToolDefinition<any>[] {
+export function dmTools(
+  referee: Referee,
+  skills?: DmSkillOptions,
+  /** #96 — told of every narration; may return an engine nudge to append. */
+  onNarrate?: () => string | undefined,
+): SdkMcpToolDefinition<any>[] {
   return [
     tool(
       "narrate",
@@ -41,7 +46,10 @@ export function dmTools(referee: Referee, skills?: DmSkillOptions): SdkMcpToolDe
       { sceneId: z.string(), prose: z.string() },
       async (args) => {
         await referee.narrate(sceneId(args.sceneId), args.prose);
-        return { content: [{ type: "text", text: `narrated → ${args.sceneId}` }] };
+        const hint = onNarrate?.();
+        return {
+          content: [{ type: "text", text: `narrated → ${args.sceneId}${hint ? `\n${hint}` : ""}` }],
+        };
       },
     ),
     tool(
@@ -174,8 +182,13 @@ export function npcTools(referee: Referee): SdkMcpToolDefinition<any>[] {
 export function createDmMcpServer(
   referee: Referee,
   skills?: DmSkillOptions,
+  onNarrate?: () => string | undefined,
 ): McpSdkServerConfigWithInstance {
-  return createSdkMcpServer({ name: "engine", version: "0.1.0", tools: dmTools(referee, skills) });
+  return createSdkMcpServer({
+    name: "engine",
+    version: "0.1.0",
+    tools: dmTools(referee, skills, onNarrate),
+  });
 }
 
 /** Build the NPC's in-process MCP tool server — the `roll`-only partition. */

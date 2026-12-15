@@ -12,7 +12,7 @@ import type { SubstratePort } from "../ports/substrate.js";
 import type { TimeoutRetryOptions } from "../adapters/agent-sdk/timeout-npc.js";
 import type { Referee } from "../engine/referee.js";
 import { ISOLATED, dmQueryStream } from "../adapters/agent-sdk/sdk-runner.js";
-import { createScenarioMcpServer } from "../adapters/agent-sdk/scenario-mcp.js";
+import { createScenarioMcpServer, scenarioBeat } from "../adapters/agent-sdk/scenario-mcp.js";
 import type { CampaignScenarioStore } from "../ports/scenario-store.js";
 import { buildConciergePrompt } from "../adapters/agent-sdk/concierge-prompt.js";
 import { createCardMcpServer, type CardDraftTarget } from "../adapters/agent-sdk/card-mcp.js";
@@ -267,7 +267,10 @@ export function makeRunners(deps: RunnerDeps): Runners {
             resolver: deps.skillResolver,
           },
           scenario && deps.scenarios
-            ? createScenarioMcpServer(deps.scenarios, campaign)
+            ? {
+                server: createScenarioMcpServer(deps.scenarios, campaign),
+                onNarrate: scenarioBeat(deps.scenarios, campaign),
+              }
             : undefined,
         ),
       // #55 — the session stops when globally inactive OR this room is paused.

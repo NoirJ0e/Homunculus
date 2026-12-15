@@ -7,11 +7,16 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import type { CampaignId } from "../../domain/ids.js";
 import {
+  advanceClock,
+  clockView,
   discoverClue,
   EMPTY_LEDGER,
   gapView,
+  noteBeat,
   npcCard,
   placeCard,
+  proactiveView,
+  triggerProactive,
 } from "../../domain/scenario-ledger.js";
 import type { CampaignScenarioStore } from "../../ports/scenario-store.js";
 
@@ -59,11 +64,45 @@ export function scenarioTools(
     ),
     tool(
       "gap_view",
-      "缺口视图：每个核心结论玩家已经拿到几条线索、还没拿到的在哪。觉得玩家卡住时查。",
+      "看局势：每个核心结论玩家已经拿到几条线索、还没拿到的在哪；每个时钟下一格会发生什么；还没用过的主动节点。觉得玩家卡住、或想给牌桌加压时查。",
       {},
       async () => {
         const r = read();
-        return r ? text(gapView(r.s, r.ledger)) : none;
+        if (!r) return none;
+        return text(
+          [
+            "【缺口】",
+            gapView(r.s, r.ledger),
+            "【时钟】",
+            clockView(r.s, r.ledger),
+            "【主动节点】",
+            proactiveView(r.s, r.ledger),
+          ].join("\n"),
+        );
+      },
+    ),
+    tool(
+      "advance_clock",
+      "推进一个世界时钟一格：返回这一格写好的后果（在叙事里让玩家感受到，不报刻度）和它放进世界的线索；走满即坏结局。玩家拖延、原地打转、闹得太大时用。",
+      { id: z.string() },
+      async (a) => {
+        const r = read();
+        if (!r) return none;
+        const d = advanceClock(r.s, r.ledger, a.id);
+        if (d.ok) store.setLedger(campaign, d.ledger);
+        return text(d.text, !d.ok);
+      },
+    ),
+    tool(
+      "trigger_proactive",
+      "让一个主动节点发生：谁上门、带来哪些线索。玩家卡住、迟迟拿不到某个结论、杀了人、闹大时用（每个只能用一次）。",
+      { id: z.string() },
+      async (a) => {
+        const r = read();
+        if (!r) return none;
+        const d = triggerProactive(r.s, r.ledger, a.id);
+        if (d.ok) store.setLedger(campaign, d.ledger);
+        return text(d.text, !d.ok);
       },
     ),
     tool(
@@ -81,9 +120,32 @@ export function scenarioTools(
   ];
 }
 
-export const SCENARIO_TOOLS = ["npc_card", "place_card", "gap_view", "discover_clue"].map(
-  (t) => `mcp__scenario__${t}`,
-);
+/**
+ * #96 — called on every DM narration: counts quiet beats in the ledger and,
+ * once the table is stuck, returns the engine's nudge to append to the
+ * narrate result.
+ */
+export function scenarioBeat(
+  store: CampaignScenarioStore,
+  campaign: CampaignId,
+): () => string | undefined {
+  return () => {
+    const s = store.scenario(campaign);
+    if (!s) return undefined;
+    const b = noteBeat(s, store.ledger(campaign) ?? EMPTY_LEDGER);
+    store.setLedger(campaign, b.ledger);
+    return b.hint;
+  };
+}
+
+export const SCENARIO_TOOLS = [
+  "npc_card",
+  "place_card",
+  "gap_view",
+  "advance_clock",
+  "trigger_proactive",
+  "discover_clue",
+].map((t) => `mcp__scenario__${t}`);
 
 export function createScenarioMcpServer(
   store: CampaignScenarioStore,
