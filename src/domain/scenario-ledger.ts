@@ -354,7 +354,9 @@ export function loseCarrier(
  * the priest said about the bells — pinned to the npc or place it belongs to
  * ("world" for the rest). It comes back with that entity's card. Improvisation
  * fills in around the truth: it can't be pinned to a hard fact or a clue,
- * which are the scenario's and don't change.
+ * which are the scenario's and don't change. Nor can it go on after the
+ * ending: a live DM, past its win, used it to write itself a new "真相" for
+ * the epilogue.
  */
 export function noteFact(
   s: Scenario,
@@ -363,6 +365,11 @@ export function noteFact(
   text: string,
 ): { ok: true; ledger: Ledger; text: string } | { ok: false; text: string } {
   if (!text.trim()) return { ok: false, text: "设定内容是空的。" };
+  if (ledger.ending)
+    return {
+      ok: false,
+      text: `结局「${ledger.ending}」已经达成，不再添新设定。余波照结局和硬事实收尾，不另起新真相、新线索。`,
+    };
   if (s.truth.facts.some((f) => f.id === on) || s.clues.some((c) => c.id === on))
     return {
       ok: false,

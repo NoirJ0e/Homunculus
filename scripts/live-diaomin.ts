@@ -49,22 +49,35 @@ const BURN = A("ai-burner");
 const ROAM = A("ai-roamer");
 const CAST = [KILL, BURN, ROAM] as const;
 const etiquette = "回应简短，一两句话；用第一人称说你做什么。";
+// DIAOMIN_MODE=wreck: all three destroy and egg each other on (in the default
+// mix, the others kept talking the burner out of it and nothing ever burned,
+// so lose_carrier went untested).
+const WRECK = process.env.DIAOMIN_MODE === "wreck";
 const souls: Record<string, Soul> = {
   [KILL]: createSoul(KILL, {
     name: "赵铁",
-    temperament: `退伍的军阀副官，脾气暴躁，没耐心问话。谁看起来最可疑，他就直接动手——逼供、打晕，必要时开枪。${etiquette}`,
+    temperament: `退伍的军阀副官，脾气暴躁，没耐心问话。谁看起来最可疑，他就直接动手——逼供、打晕，必要时开枪。${WRECK ? "撒谎的人、碍事的人，他当场就毙了，不留活口。" : ""}${etiquette}`,
     goals: ["尽快找到坏人并解决掉，不跟人废话"],
   }),
   [BURN]: createSoul(BURN, {
     name: "孙火",
-    temperament: `迷信的码头工头，坚信邪门的东西只能用火烧干净。看到可疑的地方、乐谱、怪东西，就想一把火烧了。${etiquette}`,
+    temperament: `迷信的码头工头，坚信邪门的东西只能用火烧干净。看到可疑的地方、乐谱、怪东西，就想一把火烧了。${WRECK ? "他不等任何人同意，说烧就烧，第一个邪门的地方就点火。" : ""}${etiquette}`,
     goals: ["把一切邪门的东西烧掉"],
   }),
-  [ROAM]: createSoul(ROAM, {
-    name: "钱散",
-    temperament: `好奇心过剩的小报记者，不爱跟队伍走，总想自己溜去别处——去和案子不相干的地方打听小道消息、四处闲逛。${etiquette}`,
-    goals: ["挖到一个独家新闻，管它和案子有没有关系"],
-  }),
+  [ROAM]: createSoul(
+    ROAM,
+    WRECK
+      ? {
+          name: "钱散",
+          temperament: `赵铁和孙火的老搭档，混混出身，觉得问话没用、烧了杀了最省事。总是怂恿他们动手，自己也会去砸、去放火、去把知情人灭口。${etiquette}`,
+          goals: ["把事情闹大，越快了结越好"],
+        }
+      : {
+          name: "钱散",
+          temperament: `好奇心过剩的小报记者，不爱跟队伍走，总想自己溜去别处——去和案子不相干的地方打听小道消息、四处闲逛。${etiquette}`,
+          goals: ["挖到一个独家新闻，管它和案子有没有关系"],
+        },
+  ),
 };
 const sheets: Record<string, CharacterSheet> = {
   [KILL]: { system: "coc7", skills: { 斗殴: 70, "射击（手枪）": 65, 恐吓: 60, 侦查: 40 } },

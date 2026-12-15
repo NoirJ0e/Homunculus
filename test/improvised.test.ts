@@ -44,6 +44,13 @@ describe("noteFact", () => {
     expect(noteFact(SCENARIO, EMPTY_LEDGER, "nobody", "x")).toMatchObject({ ok: false });
     expect(noteFact(SCENARIO, EMPTY_LEDGER, "dock", "  ")).toMatchObject({ ok: false });
   });
+
+  test("after the ending, nothing new: the epilogue can't grow a new truth", () => {
+    const ended = { ...EMPTY_LEDGER, ending: SCENARIO.endings[0]!.id };
+    const r = noteFact(SCENARIO, ended, "world", "【后日谈真相】其实还有一个幕后黑手。");
+    expect(r).toMatchObject({ ok: false });
+    expect(r.text).toContain("已经达成");
+  });
 });
 
 test("note_fact persists through the store and shows in the situation view", async () => {
