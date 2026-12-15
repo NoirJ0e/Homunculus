@@ -29,7 +29,9 @@ import { genesisCampaign } from "../../genesis/campaign-genesis.js";
  */
 /** What the concierge settled with the player about the scenario (ADR-0017):
  *  a 母本 from the library, or a new one written from the seed. */
-export type ScenarioChoice = { readonly libraryId: string } | { readonly fresh: true };
+export type ScenarioChoice =
+  | { readonly libraryId: string }
+  | { readonly fresh: true; readonly mode: "quick" | "full" };
 
 /** A library 母本 as the concierge lists it (no secrets: title + premise). */
 export interface LibraryListing {
@@ -78,6 +80,12 @@ export function genesisTools(
         maxLevel: z.number(),
         system: z.enum(["coc7", "dnd5e"]),
         scenarioId: z.string().optional(),
+        prepMode: z
+          .enum(["quick", "full"])
+          .optional()
+          .describe(
+            "新做团本时：quick 快速（几分钟），full 完整（专家组 + 刁民红队，半小时到一小时）",
+          ),
       },
       async (args) => {
         const bible = genesisCampaign({
@@ -92,7 +100,9 @@ export function genesisTools(
         onCreated(
           id,
           { premise: args.premise, tone: args.tone, desiredClimax: args.desiredClimax },
-          args.scenarioId ? { libraryId: args.scenarioId } : { fresh: true },
+          args.scenarioId
+            ? { libraryId: args.scenarioId }
+            : { fresh: true, mode: args.prepMode ?? "quick" },
         );
         return {
           content: [

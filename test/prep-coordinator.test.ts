@@ -128,9 +128,11 @@ describe("the concierge's side", () => {
     const base = { ...seed, minLevel: 1, maxLevel: 1, system: "coc7" };
     await call("genesis_campaign", base);
     await call("genesis_campaign", { ...base, scenarioId: "old" });
+    await call("genesis_campaign", { ...base, prepMode: "full" });
     expect(created).toEqual([
-      ["钢琴师失踪", { fresh: true }],
+      ["钢琴师失踪", { fresh: true, mode: "quick" }],
       ["钢琴师失踪", { libraryId: "old" }],
+      ["钢琴师失踪", { fresh: true, mode: "full" }],
     ]);
   });
 
@@ -138,5 +140,34 @@ describe("the concierge's side", () => {
     const p = buildConciergePrompt();
     expect(p).toContain("list_scenarios");
     expect(p).toContain("库是空的就直接新做");
+  });
+});
+
+describe("#99 full prep through the coordinator", () => {
+  test("runs the relay, shows each stage on the campaign, files it as a full 母本", async () => {
+    const library = new MemoryScenarioLibrary();
+    const store = new MemoryCampaignScenarioStore();
+    const stages: unknown[] = [];
+    const told: string[] = [];
+    const prep = createPrepCoordinator({
+      library,
+      store,
+      quickPrep: async () => undefined,
+      fullPrep: async (_seed, onStage) => {
+        onStage("线索设计", 4, 8);
+        stages.push(store.status(camp));
+        return SCENARIO;
+      },
+      announce: (_c, t) => void told.push(t),
+      newId: () => "s9",
+      now: () => new Date("2026-12-15T00:00:00.000Z"),
+    });
+    await prep.start(camp, { seed, mode: "full" });
+    expect(stages).toEqual([
+      { state: "prepping", mode: "full", since: "2026-12-15T00:00:00.000Z", stage: "线索设计 4/8" },
+    ]);
+    expect(told[0]).toContain("正在完整备团");
+    expect(library.get("s9")?.mode).toBe("full");
+    expect(store.status(camp)).toMatchObject({ state: "ready" });
   });
 });

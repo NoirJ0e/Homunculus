@@ -147,12 +147,24 @@ const WHOLE = SECTIONS.filter(
 /** List sections a tool set writes: hooks only when adapting (#95). */
 const listsFor = (hooks: boolean) => LIST_SECTIONS.filter((s) => hooks || s !== "hooks");
 
+/** Which tools a prep agent gets. Defaults: every section (hooks only when
+ *  adapting), check and finish. Full prep's specialists (#99) each get only
+ *  their sections — registered, not just allowed: allowedTools doesn't
+ *  restrict under bypassPermissions. */
+export interface PrepToolOptions {
+  readonly hooks?: boolean;
+  readonly only?: readonly SectionName[];
+  readonly check?: boolean;
+  readonly finish?: boolean;
+}
+
 export function prepTools(
   prep: ScenarioPrep,
   onFinish: (scenario: Scenario) => void,
-  opts: { readonly hooks?: boolean } = {},
+  opts: PrepToolOptions = {},
 ): SdkMcpToolDefinition<any>[] {
-  const writers = WHOLE.map((section) =>
+  const mine = (s: SectionName) => !opts.only || opts.only.includes(s);
+  const writers = WHOLE.filter(mine).map((section) =>
     tool(
       `write_${section}`,
       `写入（或整段改写）${HINT[section]}`,
@@ -161,36 +173,46 @@ export function prepTools(
         text(prep.write(section, a.value as Scenario[typeof section])),
     ),
   );
-  const lists = listsFor(opts.hooks ?? false).flatMap((section) => [
-    tool(
-      `put_${section}`,
-      `加入一条（同 id 则替换）。一次只写一条。${HINT[section]}`,
-      { item: (SCHEMAS[section] as z.ZodArray<z.ZodType>).element },
-      async (a: { item: unknown }) => text(prep.put(section, a.item as ListItem<typeof section>)),
-    ),
-    tool(
-      `remove_${section}`,
-      `删除一条${HINT[section].split("：")[0]}。`,
-      { id: z.string() },
-      async (a: { id: string }) => text(prep.remove(section, a.id)),
-    ),
-  ]);
+  const lists = listsFor(opts.hooks ?? false)
+    .filter(mine)
+    .flatMap((section) => [
+      tool(
+        `put_${section}`,
+        `加入一条（同 id 则替换）。一次只写一条。${HINT[section]}`,
+        { item: (SCHEMAS[section] as z.ZodArray<z.ZodType>).element },
+        async (a: { item: unknown }) => text(prep.put(section, a.item as ListItem<typeof section>)),
+      ),
+      tool(
+        `remove_${section}`,
+        `删除一条${HINT[section].split("：")[0]}。`,
+        { id: z.string() },
+        async (a: { id: string }) => text(prep.remove(section, a.id)),
+      ),
+    ]);
   return [
     ...writers,
     ...lists,
     tool("read_draft", "读回整本草稿（交稿前通读一遍，找错别字、前后矛盾的地方）。", {}, async () =>
       text(prep.render()),
     ),
-    tool("check", "让引擎校验整本模组，返回每处违规的原因。", {}, async () => {
-      const r = prep.check();
-      return text(r.text, !r.ok);
-    }),
-    tool("finish", "交稿：只有校验全部通过才会成功。", {}, async () => {
-      const r = prep.finish();
-      if (!r.ok) return text(r.text, true);
-      onFinish(r.scenario);
-      return text("已交稿。");
-    }),
+    ...(opts.check === false
+      ? []
+      : [
+          tool("check", "让引擎校验整本模组，返回每处违规的原因。", {}, async () => {
+            const r = prep.check();
+            return text(r.text, !r.ok);
+          }),
+        ]),
+    ...(opts.finish === false
+      ? []
+      : [
+          tool("finish", "交稿：只有校验全部通过才会成功。", {}, async () => {
+            const r = prep.finish();
+            if (!r.ok) return text(r.text, true);
+            onFinish(r.scenario);
+            return text("已交稿。");
+          }),
+        ]),
   ];
 }
 
@@ -206,7 +228,7 @@ export const PREP_TOOLS = prepToolNames();
 export function createPrepMcpServer(
   prep: ScenarioPrep,
   onFinish: (scenario: Scenario) => void,
-  opts: { readonly hooks?: boolean } = {},
+  opts: PrepToolOptions = {},
 ): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({
     name: "prep",

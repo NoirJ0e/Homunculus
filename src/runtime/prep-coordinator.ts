@@ -34,6 +34,11 @@ export interface PrepCoordinatorDeps {
   readonly library: ScenarioLibrary;
   readonly store: CampaignScenarioStore;
   readonly quickPrep: (seed: PrepSeed) => Promise<Scenario | undefined>;
+  /** #99 — the specialists' relay; reports each stage. */
+  readonly fullPrep?: (
+    seed: PrepSeed,
+    onStage: (label: string, index: number, of: number) => void,
+  ) => Promise<Scenario | undefined>;
   /** #95 — tailor a 母本 to the table (live: the adaptation agent). */
   readonly adapt?: (
     master: Scenario,
@@ -64,7 +69,9 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
   /** Start the campaign's prep. Resolves when it is done (callers needn't wait). */
   const start = async (
     campaign: CampaignId,
-    choice: { readonly libraryId: string } | { readonly seed: PrepSeed },
+    choice:
+      | { readonly libraryId: string }
+      | { readonly seed: PrepSeed; readonly mode?: "quick" | "full" },
   ): Promise<void> => {
     if ("libraryId" in choice) {
       if (!copyIn(campaign, choice.libraryId))
@@ -74,18 +81,28 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
         });
       return;
     }
-    deps.store.setStatus(campaign, {
-      state: "prepping",
-      mode: "quick",
-      since: deps.now().toISOString(),
-    });
+    const full = "mode" in choice && choice.mode === "full" && deps.fullPrep !== undefined;
+    const mode = full ? "full" : "quick";
+    const since = deps.now().toISOString();
+    deps.store.setStatus(campaign, { state: "prepping", mode, since });
     deps.announce(
       campaign,
-      "📝 正在备团（快速模式，需要几分钟）。好了会在这里说一声；这期间可以先开卡。",
+      full
+        ? "📝 正在完整备团：专家组逐步写、刁民红队推演、主编统稿，大约半小时到一小时。好了会在这里说一声；这期间可以先开卡。"
+        : "📝 正在备团（快速模式，需要几分钟）。好了会在这里说一声；这期间可以先开卡。",
     );
     let scenario: Scenario | undefined;
     try {
-      scenario = await deps.quickPrep(choice.seed);
+      scenario = full
+        ? await deps.fullPrep!(choice.seed, (label, i, of) =>
+            deps.store.setStatus(campaign, {
+              state: "prepping",
+              mode,
+              since,
+              stage: `${label} ${i}/${of}`,
+            }),
+          )
+        : await deps.quickPrep(choice.seed);
     } catch (e) {
       deps.onError?.(campaign, e);
     }
@@ -102,7 +119,7 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
       id,
       title: scenario.title,
       createdAt: deps.now().toISOString(),
-      mode: "quick",
+      mode,
       premise: choice.seed.premise,
       scenario,
     });

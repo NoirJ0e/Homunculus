@@ -80,7 +80,9 @@ export function TablePanel({
           <p aria-label="团本" className="mt-2">
             {state.prep.state === "prepping" ? (
               <span className="text-warning">
-                团本：备团中<span className="animate-pulse">…</span>（几分钟，可以先开卡）
+                团本：{state.prep.mode === "full" ? "完整备团" : "备团"}中
+                {state.prep.stage && `——${state.prep.stage}`}
+                <span className="animate-pulse">…</span>（可以先开卡）
               </span>
             ) : state.prep.state === "adapting" ? (
               <span className="text-warning">

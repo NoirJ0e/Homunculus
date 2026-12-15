@@ -43,6 +43,7 @@ import {
 import { createPrepCoordinator, partyKey, type AdaptMember } from "./runtime/prep-coordinator.js";
 import { createQuickPrep } from "./adapters/agent-sdk/prep-agent.js";
 import { createAdapt } from "./adapters/agent-sdk/adapt-agent.js";
+import { createFullPrep } from "./adapters/agent-sdk/full-prep-agent.js";
 import { createSeatCardHandler } from "./runtime/commands/seat-card-handler.js";
 import {
   createNewCardHandler,
@@ -244,6 +245,7 @@ const prep = createPrepCoordinator({
   library,
   store: scenarios,
   quickPrep: createQuickPrep({ model: cfg.prepModel }),
+  fullPrep: createFullPrep({ model: cfg.prepModel }),
   adapt: createAdapt({ model: cfg.prepModel }),
   announce: (campaign, text) => say(roomOf(campaign, "main"), SYSTEM, text),
   newId: () => randomUUID().slice(0, 8),
@@ -276,7 +278,7 @@ const runners = makeRunners({
     // ADR-0017 — the campaign's scenario: a library 母本, or written now in the
     // background. CoC7 only for now; other systems keep the template bible.
     if (campaignStore.get(campaign)?.system === "coc7")
-      void prep.start(campaign, "libraryId" in choice ? choice : { seed });
+      void prep.start(campaign, "libraryId" in choice ? choice : { seed, mode: choice.mode });
   },
   scenarios,
   listLibrary: () => library.list().map((e) => ({ id: e.id, title: e.title, premise: e.premise })),

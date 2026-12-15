@@ -28,7 +28,13 @@ export interface ScenarioLibrary {
 
 /** Where a campaign's prep stands (the start gate and the page read it). */
 export type PrepStatus =
-  | { readonly state: "prepping"; readonly mode: string; readonly since: string }
+  | {
+      readonly state: "prepping";
+      readonly mode: string;
+      readonly since: string;
+      /** #99 — full prep's current stage ("线索设计 4/8"). */
+      readonly stage?: string;
+    }
   /** #95 — being tailored to the table's cards. */
   | { readonly state: "adapting"; readonly title: string; readonly from: string }
   | {

@@ -11,7 +11,9 @@ export interface PrepSeed {
   readonly desiredClimax: string;
 }
 
-export function buildPrepPrompt(seed: PrepSeed): string {
+/** The seed and the craft — shared by quick prep and every specialist of
+ *  full prep (#99). */
+export function prepPrinciples(seed: PrepSeed): string[] {
   return [
     "你是克苏鲁的呼唤第 7 版（CoC7）的模组作者，要写一本调查模组的「母本」。",
     "母本和任何一桌玩家都无关：不要写具体的调查员，也不要假设队伍里有谁。开团后会有人针对那一桌再改编。",
@@ -36,6 +38,12 @@ export function buildPrepPrompt(seed: PrepSeed): string {
     "- 公开部分只写开场引子和玩家本来就能知道的背景，不能泄露真相。",
     "- 规模：一个晚上到两个晚上能跑完。大约 2–3 个核心结论、4–5 个人物、4–5 个地点、1–2 个时钟。",
     "",
+  ];
+}
+
+export function buildPrepPrompt(seed: PrepSeed): string {
+  return [
+    ...prepPrinciples(seed),
     "【流程】",
     "1. 先在心里想清楚真相、反派要什么、没人管会怎样，再动笔。",
     "2. 标题、基调、真相、公开部分、开场节点用 write_* 整段写入；结论、人物、地点、线索、时钟、主动节点、恐怖时刻、结局用 put_* 一次写一条（同 id 再写一次就是替换，remove_* 删除）。建议顺序：标题、基调、真相、结论、人物、地点、线索、时钟、主动节点、恐怖时刻、结局、公开部分、开场节点。",

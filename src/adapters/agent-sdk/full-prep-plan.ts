@@ -1,0 +1,164 @@
+import type { SectionName } from "../../runtime/scenario-prep.js";
+import { prepPrinciples, type PrepSeed } from "./prep-prompt.js";
+
+/**
+ * full-prep-plan.ts — full prep as a relay of specialists (ADR-0017, #99).
+ * One shared draft; each stage is its own query() that may write only its
+ * sections (the tools are registered per stage). The red team reads and
+ * reports; the reviser fixes what it found; the editor proofreads and is the
+ * only one who can hand the scenario in. Pure: the live relay is
+ * `full-prep-agent.ts`.
+ */
+export interface PrepStage {
+  readonly id: string;
+  /** Shown to the table while it runs ("完整备团：线索设计中…"). */
+  readonly label: string;
+  /** Sections it may write; empty = reads only. */
+  readonly sections: readonly SectionName[];
+  readonly check: boolean;
+  readonly finish: boolean;
+  /** What this specialist does. */
+  readonly brief: readonly string[];
+}
+
+const ALL: readonly SectionName[] = [
+  "title",
+  "tone",
+  "truth",
+  "revelations",
+  "npcs",
+  "locations",
+  "clues",
+  "clocks",
+  "proactive",
+  "horror",
+  "endings",
+  "public",
+  "opening",
+];
+
+export const FULL_PREP_STAGES: readonly PrepStage[] = [
+  {
+    id: "truth",
+    label: "真相与反派",
+    sections: ["title", "tone", "truth", "revelations", "clocks"],
+    check: false,
+    finish: false,
+    brief: [
+      "你是专家组里的「真相与反派」作者，第一个动笔。",
+      "- 定下真相：发生了什么、谁、为什么，写成摘要和一张硬事实表。真相要能在几句话里讲清，但要有让人倒吸一口凉气的地方。",
+      "- 想清楚反派要什么、手里有什么、为什么非现在不可。",
+      "- 写下玩家要得出的结论（2–3 个核心）。",
+      "- 写时钟：没人管的话，事情一步步会怎样发展，每一格写具体后果。线索还没写，时钟格里的 clues 先留空，后面的人会补。",
+      "- 也写标题和基调。",
+    ],
+  },
+  {
+    id: "cast",
+    label: "人物与派系",
+    sections: ["npcs"],
+    check: false,
+    finish: false,
+    brief: [
+      "你是专家组里的「人物与派系」作者。先 read_draft 读真相与反派写好的部分。",
+      "- 写 4–5 个人物：动机、资源、秘密、知道什么（引用事实 id）、撒什么谎（及什么能拆穿——线索还没写，exposedBy 先填你打算让线索作者写的线索 id，如 c_x）、遇到什么会做出什么反应、死了留下什么。",
+      "- 人物之间要有矛盾：至少两个人在争同一样东西；至少一个第三方，既可能是盟友也可能是威胁。",
+      "- 每个人物都要有一个让人记得住的具体细节。",
+      "- 死后迁移（onDeath.moves）先留空，线索作者会补。",
+    ],
+  },
+  {
+    id: "places",
+    label: "地点与恐怖时刻",
+    sections: ["locations", "horror"],
+    check: false,
+    finish: false,
+    brief: [
+      "你是专家组里的「地点与恐怖时刻」作者。先 read_draft 读前面写好的部分。",
+      "- 写 4–5 个地点：每个都要有可感的氛围（气味、声音、光线）和一个能让玩家动手做点什么的东西。",
+      "- 被毁后残留什么（onDestroyed.remains）；迁移先留空，线索作者会补。",
+      "- 埋 3–4 个难忘的恐怖时刻，挂在具体的人物或地点上；写清理智损失（如 0/1D3）。恐惧来自「明知危险也得去」，不靠突然惊吓。",
+    ],
+  },
+  {
+    id: "clues",
+    label: "线索设计",
+    sections: ["clues", "npcs", "locations", "clocks", "proactive", "opening"],
+    check: false,
+    finish: false,
+    brief: [
+      "你是专家组里的「线索设计」作者，负责把这张局面图连起来。先 read_draft 通读。",
+      "- 每个核心结论至少 3 条线索，分在不同的人物和地点、不同的类型；尽量让一条线索挂在多个载体上。核心线索不设检定。",
+      "- 线索之间要连成图：找到一条线索会通向别的人物或地点（leadsTo）。不要连成一条独木桥。",
+      "- 补上人物的谎言能被哪些线索拆穿（exposedBy 用你写的线索 id），补上每个人物的死后迁移和每个地点的被毁迁移（onDeath.moves / onDestroyed.moves）：失去它，它的线索转去哪里。",
+      "- 补上时钟每一格放出的线索。",
+      "- 写主动节点：卡住、迟迟拿不到某个结论、杀了人、闹大、时钟推进时，谁上门、带来什么。每个核心结论至少一个。",
+      "- 定开场节点（至少两个）。",
+      "- 改人物和地点时，用 put 整条替换，保留前面作者写的内容，只补你负责的字段。",
+    ],
+  },
+  {
+    id: "assemble",
+    label: "组装与校验",
+    sections: ALL,
+    check: true,
+    finish: false,
+    brief: [
+      "你是专家组里的「组装」作者。先 read_draft 通读。",
+      "- 写结局：至少一个好结局、一个代价沉重的结局，以及每个时钟走满的坏结局（bad=true，写清是哪个时钟）。胜负条件要写得具体，DM 一看就知道玩家有没有做到。",
+      "- 写公开部分：开场引子和玩家本来就能知道的背景，不能泄露真相。",
+      "- 然后 check，照违规原因只改涉及的条目，直到全部通过。",
+    ],
+  },
+  {
+    id: "redteam",
+    label: "刁民红队推演",
+    sections: [],
+    check: false,
+    finish: false,
+    brief: [
+      "你是「刁民红队」：三个专心捣乱的玩家，加一个挑刺的老 KP。你不改稿，只找问题。先 read_draft 通读全本。",
+      "然后推演这些玩法，看这本模组会不会卡死、会不会逼 DM 硬拽或者临时编补救：",
+      "1. 一上来就把看起来最可疑的人杀了；2. 直接烧掉看起来最关键的地点；3. 三个人分三路；4. 死磕一个和案子无关的地方；5. 完全不理开场引子；6. 提前毁掉反派计划需要的关键东西；7. 和反派做交易或者投靠反派。",
+      "也挑这些毛病：隐性的独木桥（看似多条线索，其实都要先过同一个人或地方）、模糊的胜负条件、不成比例的后果、前后矛盾、恐怖时刻不吓人、人物没有让人记得住的地方。",
+      "输出一份问题清单：每条写清哪种玩法/哪处、会出什么事、涉及哪些 id、建议怎么改。只输出清单，不要客套。",
+    ],
+  },
+  {
+    id: "revise",
+    label: "按红队意见修订",
+    sections: ALL,
+    check: true,
+    finish: false,
+    brief: [
+      "你是专家组里的「修订」作者。下面是刁民红队的问题清单。先 read_draft，再逐条处理：能改就改，改不了或不同意的跳过。",
+      "改完 check，照违规原因修到全部通过。",
+    ],
+  },
+  {
+    id: "editor",
+    label: "主编统稿",
+    sections: ALL,
+    check: true,
+    finish: true,
+    brief: [
+      "你是主编，最后一道关。read_draft 通读全本：",
+      "- 改错别字（尤其是形近字）、混进来的外文字符；",
+      "- 统一人名、地名、日期的写法，修掉前后矛盾；",
+      "- 确认公开部分没有泄露真相。",
+      "改完 check，通过后 finish 交稿。",
+    ],
+  },
+];
+
+export function buildStagePrompt(seed: PrepSeed, stage: PrepStage, redTeam?: string): string {
+  return [
+    ...prepPrinciples(seed),
+    "【你在专家组里的这一步】",
+    ...stage.brief,
+    ...(redTeam ? ["", "【刁民红队的问题清单】", redTeam] : []),
+    "",
+    "所有 id 用简短的英文小写，引用要和已有的一致。用 put_* 一次写一条（同 id 就是替换）。全程只用工具推进，不需要输出别的文字" +
+      (stage.sections.length === 0 ? "，最后输出问题清单。" : "。"),
+  ].join("\n");
+}
