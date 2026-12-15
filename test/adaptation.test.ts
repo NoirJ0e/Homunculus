@@ -144,6 +144,8 @@ test("the adaptation prompt reads every card and states the limits", () => {
   expect(p).toContain("给每位调查员至少一个钩子");
   expect(p).toContain("母本的硬事实一字不改");
   expect(p).toContain("这桌 2 个人");
+  // A human player's open mysteries are tied in, never answered for them.
+  expect(p).toContain("不要替他给出答案");
 });
 
 describe("coordinator — adapt the campaign's copy", () => {
