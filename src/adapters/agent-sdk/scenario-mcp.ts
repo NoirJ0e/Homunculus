@@ -14,10 +14,12 @@ import {
   gapView,
   loseCarrier,
   noteBeat,
+  noteFact,
   npcCard,
   placeCard,
   proactiveView,
   triggerProactive,
+  worldNotes,
 } from "../../domain/scenario-ledger.js";
 import type { CampaignScenarioStore } from "../../ports/scenario-store.js";
 
@@ -78,6 +80,8 @@ export function scenarioTools(
             clockView(r.s, r.ledger),
             "【主动节点】",
             proactiveView(r.s, r.ledger),
+            "【即兴设定（world）】",
+            worldNotes(r.ledger),
           ].join("\n"),
         );
       },
@@ -90,6 +94,18 @@ export function scenarioTools(
         const r = read();
         if (!r) return none;
         const d = advanceClock(r.s, r.ledger, a.id);
+        if (d.ok) store.setLedger(campaign, d.ledger);
+        return text(d.text, !d.ok);
+      },
+    ),
+    tool(
+      "note_fact",
+      "记下你现场编出来的东西（新路人的名字和样子、某人说过的话、某处的陈设），挂在它所属的人物或地点 id 上，新角色和其他挂在 world 上。下次查那张卡时会一起带回来，保证前后一致。不能用来改写硬事实或线索。",
+      { on: z.string(), text: z.string() },
+      async (a) => {
+        const r = read();
+        if (!r) return none;
+        const d = noteFact(r.s, r.ledger, a.on, a.text);
         if (d.ok) store.setLedger(campaign, d.ledger);
         return text(d.text, !d.ok);
       },
@@ -156,6 +172,7 @@ export const SCENARIO_TOOLS = [
   "place_card",
   "gap_view",
   "advance_clock",
+  "note_fact",
   "lose_carrier",
   "trigger_proactive",
   "discover_clue",

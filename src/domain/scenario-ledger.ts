@@ -21,7 +21,13 @@ export interface Ledger {
   readonly lost?: readonly string[];
   /** #97 — clue id → carriers it moved to when its carrier was lost. */
   readonly moved?: Readonly<Record<string, readonly string[]>>;
+  /** #98 — what the DM improvised, pinned to the npc / place it belongs to
+   *  (or "world"), so it comes back with that entity next time. */
+  readonly notes?: readonly { readonly on: string; readonly text: string }[];
 }
+
+const notesOn = (ledger: Ledger, id: string) =>
+  (ledger.notes ?? []).filter((n) => n.on === id).map((n) => `即兴设定：${n.text}`);
 
 /** Where a clue can be found NOW: its written carriers minus the lost ones,
  *  plus wherever it moved (#97). */
@@ -95,6 +101,7 @@ export function npcCard(s: Scenario, id: string, ledger: Ledger): string | undef
     ...n.lies.map((l) => `谎言：关于 ${l.about}——${l.why}（能拆穿：${l.exposedBy.join("、")}）`),
     ...n.reactsTo.map((r) => `反应：${r.trigger} → ${r.action}`),
     `死后：${n.onDeath.remains}`,
+    ...notesOn(ledger, id),
     "能从这个人身上得到的线索：",
     ...(carried.length > 0
       ? carried.map((c) => clueLine(s, c, ledger.discovered.includes(c.id)))
@@ -113,6 +120,7 @@ export function placeCard(s: Scenario, id: string, ledger: Ledger): string | und
     l.description,
     ...horror.map((h) => `恐怖时刻：${h.text}`),
     `被毁后：${l.onDestroyed.remains}`,
+    ...notesOn(ledger, id),
     "这里能找到的线索：",
     ...(carried.length > 0
       ? carried.map((c) => clueLine(s, c, ledger.discovered.includes(c.id)))
@@ -332,4 +340,42 @@ export function loseCarrier(
         : []),
     ].join("\n"),
   };
+}
+
+// ── #98 the improvisation ledger ────────────────────────────────────────────
+
+/**
+ * Write down something the DM made up at the table — a bartender's name, what
+ * the priest said about the bells — pinned to the npc or place it belongs to
+ * ("world" for the rest). It comes back with that entity's card. Improvisation
+ * fills in around the truth: it can't be pinned to a hard fact or a clue,
+ * which are the scenario's and don't change.
+ */
+export function noteFact(
+  s: Scenario,
+  ledger: Ledger,
+  on: string,
+  text: string,
+): { ok: true; ledger: Ledger; text: string } | { ok: false; text: string } {
+  if (!text.trim()) return { ok: false, text: "设定内容是空的。" };
+  if (s.truth.facts.some((f) => f.id === on) || s.clues.some((c) => c.id === on))
+    return {
+      ok: false,
+      text: `「${on}」是团本的硬事实或线索，不能即兴改写。即兴设定挂在人物、地点或 world 上。`,
+    };
+  const known =
+    on === "world" || s.npcs.some((n) => n.id === on) || s.locations.some((l) => l.id === on);
+  if (!known)
+    return { ok: false, text: `没有人物或地点「${on}」。即兴出来的新角色、新地方挂在 world 上。` };
+  return {
+    ok: true,
+    ledger: { ...ledger, notes: [...(ledger.notes ?? []), { on, text: text.trim() }] },
+    text: `已记下（${on === "world" ? "world" : nameOf(s, on)}）：${text.trim()}`,
+  };
+}
+
+/** Improvised world details, for the situation view. */
+export function worldNotes(ledger: Ledger): string {
+  const w = notesOn(ledger, "world");
+  return w.length > 0 ? w.join("\n") : "（还没有）";
 }
