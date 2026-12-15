@@ -46,6 +46,7 @@ export function genesisTools(
     campaign: CampaignId,
     seed: { premise: string; tone: string; desiredClimax: string },
     choice: ScenarioChoice,
+    spoiler: boolean,
   ) => void = () => {},
   listLibrary: () => readonly LibraryListing[] = () => [],
 ): SdkMcpToolDefinition<any>[] {
@@ -86,6 +87,10 @@ export function genesisTools(
           .describe(
             "新做团本时：quick 快速（几分钟），full 完整（专家组 + 刁民红队，半小时到一小时）",
           ),
+        spoiler: z
+          .boolean()
+          .optional()
+          .describe("团主要看全本（剧透）；默认 false，团主和队友一起当玩家"),
       },
       async (args) => {
         const bible = genesisCampaign({
@@ -103,6 +108,7 @@ export function genesisTools(
           args.scenarioId
             ? { libraryId: args.scenarioId }
             : { fresh: true, mode: args.prepMode ?? "quick" },
+          args.spoiler ?? false,
         );
         return {
           content: [

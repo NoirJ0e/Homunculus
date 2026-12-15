@@ -8,6 +8,7 @@ import type {
   CampaignState,
   CampaignSummary,
   Inbound,
+  ScenarioView,
   Speaker,
   VaultCardView,
 } from "./protocol.js";
@@ -23,6 +24,7 @@ export type { Inbound } from "./protocol.js";
  *   GET  /api/campaigns                      the lobby's campaign list
  *   GET  /api/campaigns/:id                  one campaign's table state (404 if unknown)
  *   GET  /api/cards                          the player's card vault (ADR-0016)
+ *   GET  /api/campaigns/:id/scenario         the whole scenario — spoiler owners only (#100)
  *   GET  anything else                       the built SPA (index.html fallback)
  *
  * Single-user local v1: binds loopback only, no auth. Multi-user MUST add both.
@@ -47,6 +49,9 @@ export interface WebServerDeps {
   readonly listCampaigns?: () => readonly CampaignSummary[];
   /** One campaign's table state; undefined → 404. */
   readonly campaignState?: (campaign: CampaignId) => CampaignState | undefined;
+  /** #100 — the whole scenario for a spoiler owner; "blind" = not theirs to
+   *  see (403); undefined = none (404). */
+  readonly scenarioView?: (campaign: CampaignId) => ScenarioView | "blind" | undefined;
   /** The player's card vault, newest first. Absent → empty. */
   readonly listCards?: () => readonly VaultCardView[];
   /** Built SPA directory (web/dist). Absent → API only (dev uses Vite's proxy). */
@@ -131,6 +136,15 @@ export function startWebServer(
     if (rawPath === "/api/cards" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json" });
       return void res.end(JSON.stringify(deps.listCards?.() ?? []));
+    }
+    const scn = /^\/api\/campaigns\/([^/]+)\/scenario$/.exec(rawPath);
+    if (scn && req.method === "GET") {
+      const id = decodeURIComponentSafe(scn[1]!);
+      const view = id === undefined ? undefined : deps.scenarioView?.(campaignId(id));
+      if (view === undefined) return void res.writeHead(404).end();
+      if (view === "blind") return void res.writeHead(403).end();
+      res.writeHead(200, { "content-type": "application/json" });
+      return void res.end(JSON.stringify(view));
     }
     const one = /^\/api\/campaigns\/([^/]+)$/.exec(rawPath);
     if (one && req.method === "GET") {

@@ -7,6 +7,15 @@ import type { Speaker } from "../../domain/post.js";
 import type { CardDrafts } from "../../runtime/card-creation-session.js";
 import type { CharacterSheet } from "../../ports/card-store.js";
 import type { PrepStatus } from "../../ports/scenario-store.js";
+import type { Scenario } from "../../domain/scenario.js";
+import type { Ledger } from "../../domain/scenario-ledger.js";
+
+/** #100 — the whole scenario and how far the table has got, for an owner who
+ *  chose spoilers (GET /api/campaigns/:id/scenario). */
+export interface ScenarioView {
+  readonly scenario: Scenario;
+  readonly ledger: Ledger;
+}
 
 export type { Speaker } from "../../domain/post.js";
 
@@ -68,6 +77,8 @@ export interface CampaignState {
   readonly system: string;
   /** Where the campaign's scenario prep stands (ADR-0017); absent = none. */
   readonly prep?: PrepStatus;
+  /** #100 — the owner chose to see the whole scenario. */
+  readonly spoiler: boolean;
   readonly isOwner: boolean;
   /** The local player has a seat on the roster. */
   readonly seated: boolean;

@@ -96,6 +96,14 @@ export function TablePanel({
             ) : (
               <span className="text-danger">团本：备团失败——{state.prep.reason}</span>
             )}
+            {state.spoiler && state.prep.state === "ready" && (
+              <a
+                href={`/c/${encodeURIComponent(state.id)}/scenario`}
+                className="ml-2 text-accent-text underline"
+              >
+                查看全本
+              </a>
+            )}
           </p>
         )}
         <ul aria-label="名单" className="mt-2 flex flex-wrap gap-2">

@@ -41,6 +41,7 @@ import {
   FileScenarioLibrary,
 } from "./adapters/store/file-scenario-store.js";
 import { createPrepCoordinator, partyKey, type AdaptMember } from "./runtime/prep-coordinator.js";
+import { EMPTY_LEDGER } from "./domain/scenario-ledger.js";
 import { createQuickPrep } from "./adapters/agent-sdk/prep-agent.js";
 import { createAdapt } from "./adapters/agent-sdk/adapt-agent.js";
 import { createFullPrep } from "./adapters/agent-sdk/full-prep-agent.js";
@@ -270,8 +271,12 @@ const runners = makeRunners({
   campaignStore,
   // The local player opened it → they own it (the owner capture ADR-0012 left
   // for provisioning); then send the lobby page to the new campaign.
-  onCampaignCreated: (campaign, seed, choice) => {
-    metaStore.set(campaign, { ownerId: cfg.humanId, title: seed.premise });
+  onCampaignCreated: (campaign, seed, choice, spoiler) => {
+    metaStore.set(campaign, {
+      ownerId: cfg.humanId,
+      title: seed.premise,
+      ...(spoiler && { spoiler: true }),
+    });
     // The opener is seated (to 开卡, a player must be on the roster).
     rosterStore.set(campaign, [{ actorId: human.actorId, kind: "human", approved: false }]);
     hub.publish(lobbyRoom, { kind: "goto", campaign, scene: "main" });
@@ -622,6 +627,7 @@ const server = await startWebServer(
         title: meta?.title ?? campaign,
         system: bible.system,
         ...(scenarios.status(campaign) && { prep: scenarios.status(campaign)! }),
+        spoiler: meta?.spoiler === true,
         isOwner: meta?.ownerId === cfg.humanId,
         seated: (rosterStore.get(campaign) ?? []).some((e) => e.actorId === human.actorId),
         started: dispatcher.isActive(roomOf(campaign, "main")),
@@ -638,6 +644,14 @@ const server = await startWebServer(
         })),
         exceptions: exceptionStore.list(campaign),
       };
+    },
+    // #100 — blindbox by default: only an owner who chose spoilers sees it.
+    scenarioView: (campaign) => {
+      const scenario = scenarios.scenario(campaign);
+      if (!scenario) return undefined;
+      const meta = metaStore.get(campaign);
+      if (meta?.ownerId !== cfg.humanId || !meta.spoiler) return "blind";
+      return { scenario, ledger: scenarios.ledger(campaign) ?? EMPTY_LEDGER };
     },
     listCards: () =>
       vault.list().map((c): VaultCardView => ({

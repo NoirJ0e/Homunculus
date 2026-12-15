@@ -37,6 +37,7 @@ import {
 import { MemoryCardVault } from "../src/adapters/store/file-card-vault.js";
 import { createSeatCardHandler } from "../src/runtime/commands/seat-card-handler.js";
 import { VAULT } from "../src/adapters/web/protocol.js";
+import { SCENARIO } from "../test/fixtures/scenario.js";
 
 const camp = campaignId("demo");
 const scene = sceneId("main");
@@ -183,6 +184,11 @@ const server = await startWebServer(
       inbox.deliverTurn(turn.kind === "pass" ? turn : { kind: "prose", prose: turn.text });
     },
     listCampaigns: () => [{ id: camp, title: "雾中矿坑" }],
+    // #100 — the demo owner chose spoilers: the fixture scenario, one clue found.
+    scenarioView: (c) =>
+      c === camp
+        ? { scenario: SCENARIO, ledger: { discovered: ["c1"], lost: ["dock"] } }
+        : undefined,
     listCards: () =>
       vault.list().map((c) => ({
         id: c.id,
@@ -198,6 +204,7 @@ const server = await startWebServer(
             title: "雾中矿坑",
             system: "coc7",
             prep: { state: "ready" as const, title: "雾港账本", from: "s1" },
+            spoiler: true,
             isOwner: true,
             seated: true,
             started,

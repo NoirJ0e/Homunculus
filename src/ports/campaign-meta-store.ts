@@ -12,6 +12,9 @@ export interface CampaignMeta {
   readonly ownerId: string;
   /** Display name for the lobby list (the premise, set at genesis). */
   readonly title?: string;
+  /** ADR-0017 #100 — the owner chose to see the whole scenario (default:
+   *  blindbox — they play with the rest of the table). */
+  readonly spoiler?: boolean;
 }
 
 export interface CampaignMetaStore {

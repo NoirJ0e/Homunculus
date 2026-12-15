@@ -118,7 +118,7 @@ describe("the concierge's side", () => {
     const created: unknown[] = [];
     const tools = genesisTools(
       { get: () => undefined, set: () => {}, list: () => [] } as never,
-      (_id, s, choice) => void created.push([s.premise, choice]),
+      (_id, s, choice, spoiler) => void created.push([s.premise, choice, spoiler]),
       () => [{ id: "old", title: "旧本", premise: "会计失踪" }],
     );
     const call = (name: string, args: unknown = {}) =>
@@ -128,11 +128,11 @@ describe("the concierge's side", () => {
     const base = { ...seed, minLevel: 1, maxLevel: 1, system: "coc7" };
     await call("genesis_campaign", base);
     await call("genesis_campaign", { ...base, scenarioId: "old" });
-    await call("genesis_campaign", { ...base, prepMode: "full" });
+    await call("genesis_campaign", { ...base, prepMode: "full", spoiler: true });
     expect(created).toEqual([
-      ["钢琴师失踪", { fresh: true, mode: "quick" }],
-      ["钢琴师失踪", { libraryId: "old" }],
-      ["钢琴师失踪", { fresh: true, mode: "full" }],
+      ["钢琴师失踪", { fresh: true, mode: "quick" }, false],
+      ["钢琴师失踪", { libraryId: "old" }, false],
+      ["钢琴师失踪", { fresh: true, mode: "full" }, true],
     ]);
   });
 

@@ -312,6 +312,21 @@ describe("Web substrate — lobby (#65)", () => {
     expect(await (await fetch(`${url}/api/campaigns`)).json()).toEqual([]);
   });
 
+  test("#100 the whole scenario: spoiler owner 200, blindbox 403, none 404", async () => {
+    const view = { scenario: { title: "雾港账本" }, ledger: { discovered: [] } } as never;
+    server = await startWebServer({
+      hub: new SceneHub(),
+      humanFor: () => me,
+      onInbound: () => {},
+      scenarioView: (c) => (c === "open" ? view : c === "blind" ? "blind" : undefined),
+    });
+    const get = (c: string) => fetch(`${server!.url}/api/campaigns/${c}/scenario`);
+    expect((await get("open")).status).toBe(200);
+    expect(await (await get("open")).json()).toEqual(view);
+    expect((await get("blind")).status).toBe(403);
+    expect((await get("nope")).status).toBe(404);
+  });
+
   test("#86 the card vault is listed; none wired → an empty list", async () => {
     const { url } = await boot();
     expect(await (await fetch(`${url}/api/cards`)).json()).toEqual([]);
