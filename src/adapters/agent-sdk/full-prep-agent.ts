@@ -29,6 +29,12 @@ import { ISOLATED } from "./sdk-runner.js";
  * like `prep-agent.ts`. Resolves `undefined` if the editor never handed a
  * scenario past the checker.
  */
+/** Per-call deadlines (a stalled call must not hold the whole relay). */
+const STAGE_TIMEOUT_MS = 15 * 60_000;
+const DRAFT_TIMEOUT_MS = 10 * 60_000;
+const JUDGE_TIMEOUT_MS = 3 * 60_000;
+const LINE_TIMEOUT_MS = 3 * 60_000;
+
 export type FullPrep = (
   seed: PrepSeed,
   /** Told when each stage starts (the table shows it). */
@@ -59,33 +65,48 @@ export function createFullPrep(
       on: ScenarioPrep,
       systemPrompt: string,
       prompt: string,
-      toolOpts: PrepToolOptions,
+      toolOpts: PrepToolOptions | "none",
       maxTurns = 80,
+      timeoutMs = STAGE_TIMEOUT_MS,
     ): Promise<string> => {
-      const names = prepTools(on, () => {}, toolOpts).map((t) => `mcp__prep__${t.name}`);
+      const names =
+        toolOpts === "none"
+          ? []
+          : prepTools(on, () => {}, toolOpts).map((t) => `mcp__prep__${t.name}`);
       let said = "";
-      for await (const message of query({
-        prompt,
-        options: {
-          ...ISOLATED,
-          systemPrompt,
-          ...(names.length > 0 && {
-            mcpServers: { prep: createPrepMcpServer(on, (s) => (done = s), toolOpts) },
-          }),
-          allowedTools: names,
-          permissionMode: "bypassPermissions",
-          maxTurns,
-          ...(opts.model !== undefined && { model: opts.model }),
-        },
-      })) {
-        opts.onMessage?.(stage, message);
-        const m = message as {
-          type: string;
-          message?: { content?: Array<{ type: string; text?: string }> };
-        };
-        if (m.type === "assistant")
-          for (const b of m.message?.content ?? []) if (b.type === "text") said += b.text ?? "";
-        if (done) break;
+      // A stalled API call held a live run's truth stage for over an hour:
+      // every call gets a deadline, and the relay goes on with what it has.
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), timeoutMs);
+      try {
+        for await (const message of query({
+          prompt,
+          options: {
+            ...ISOLATED,
+            systemPrompt,
+            ...(toolOpts !== "none" && {
+              mcpServers: { prep: createPrepMcpServer(on, (s) => (done = s), toolOpts) },
+            }),
+            allowedTools: names,
+            permissionMode: "bypassPermissions",
+            maxTurns,
+            abortController: abort,
+            ...(opts.model !== undefined && { model: opts.model }),
+          },
+        })) {
+          opts.onMessage?.(stage, message);
+          const m = message as {
+            type: string;
+            message?: { content?: Array<{ type: string; text?: string }> };
+          };
+          if (m.type === "assistant")
+            for (const b of m.message?.content ?? []) if (b.type === "text") said += b.text ?? "";
+          if (done) break;
+        }
+      } catch (e) {
+        if (!abort.signal.aborted) throw e;
+      } finally {
+        clearTimeout(timer);
       }
       return said;
     };
@@ -112,6 +133,8 @@ export function createFullPrep(
               `${buildStagePrompt(seed, stage)}\n${TRUTH_ANGLES[k % TRUTH_ANGLES.length]}`,
               "开始这一步。",
               toolOpts,
+              80,
+              DRAFT_TIMEOUT_MS,
             ).catch(() => ""),
           ),
         );
@@ -125,8 +148,11 @@ export function createFullPrep(
             written.map((d) => d.render()),
           ),
           "请评审。",
-          { only: [], check: false, finish: false },
+          // No tools: with one turn and read_draft on offer, a live judge spent
+          // its only turn reading and never gave a verdict.
+          "none",
           1,
+          JUDGE_TIMEOUT_MS,
         ).catch(() => "");
         opts.onReport?.("truth", verdict);
         prep.adopt(written[parseTruthPick(verdict, written.length) - 1]!);
@@ -196,25 +222,34 @@ export function createRehearsal(
   ): Promise<{ text: string; session?: string }> => {
     let text = "";
     let session: string | undefined;
-    for await (const message of query({
-      prompt,
-      options: {
-        ...ISOLATED,
-        systemPrompt,
-        maxTurns: 1,
-        ...(resume !== undefined && { resume }),
-        ...(model !== undefined && { model }),
-      },
-    })) {
-      const m = message as {
-        type: string;
-        subtype?: string;
-        session_id?: string;
-        message?: { content?: Array<{ type: string; text?: string }> };
-      };
-      if (m.type === "system" && m.subtype === "init") session = m.session_id;
-      if (m.type === "assistant")
-        for (const b of m.message?.content ?? []) if (b.type === "text") text += b.text ?? "";
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), LINE_TIMEOUT_MS);
+    try {
+      for await (const message of query({
+        prompt,
+        options: {
+          ...ISOLATED,
+          systemPrompt,
+          maxTurns: 1,
+          abortController: abort,
+          ...(resume !== undefined && { resume }),
+          ...(model !== undefined && { model }),
+        },
+      })) {
+        const m = message as {
+          type: string;
+          subtype?: string;
+          session_id?: string;
+          message?: { content?: Array<{ type: string; text?: string }> };
+        };
+        if (m.type === "system" && m.subtype === "init") session = m.session_id;
+        if (m.type === "assistant")
+          for (const b of m.message?.content ?? []) if (b.type === "text") text += b.text ?? "";
+      }
+    } catch (e) {
+      if (!abort.signal.aborted) throw e;
+    } finally {
+      clearTimeout(timer);
     }
     return { text: text.trim(), ...(session !== undefined && { session }) };
   };
