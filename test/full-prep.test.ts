@@ -102,3 +102,37 @@ describe("#103 the red team as a swarm", () => {
     expect(merged).toContain("（没有提出问题）");
   });
 });
+
+describe("#104 the truth tournament", () => {
+  test("three angles; the judge sees every draft and names its pick", async () => {
+    const { TRUTH_DRAFTS, TRUTH_ANGLES, buildTruthJudgePrompt } =
+      await import("../src/adapters/agent-sdk/full-prep-plan.js");
+    expect(TRUTH_DRAFTS).toBe(3);
+    expect(TRUTH_ANGLES).toHaveLength(3);
+    const p = buildTruthJudgePrompt(seed, ["稿一", "稿二"]);
+    expect(p).toContain("===== 第 1 稿 =====\n稿一");
+    expect(p).toContain("===== 第 2 稿 =====\n稿二");
+    expect(p).toContain("「选第 N 稿」（N 为 1–2）");
+  });
+
+  test("the pick is read off the verdict; anything unreadable falls back to the first", async () => {
+    const { parseTruthPick } = await import("../src/adapters/agent-sdk/full-prep-plan.js");
+    expect(parseTruthPick("选第 2 稿\n因为……", 3)).toBe(2);
+    expect(parseTruthPick("选第3稿", 3)).toBe(3);
+    expect(parseTruthPick("选第 9 稿", 3)).toBe(1);
+    expect(parseTruthPick("都不错", 3)).toBe(1);
+  });
+
+  test("the winning draft becomes the shared one", async () => {
+    const { SCENARIO } = await import("./fixtures/scenario.js");
+    const winner = new ScenarioPrep();
+    winner.write("title", "胜出稿");
+    winner.write("truth", SCENARIO.truth);
+    const shared = new ScenarioPrep();
+    shared.write("title", "旧稿");
+    shared.write("tone", "旧基调");
+    shared.adopt(winner);
+    expect(shared.render()).toContain("胜出稿");
+    expect(shared.render()).not.toContain("旧基调");
+  });
+});

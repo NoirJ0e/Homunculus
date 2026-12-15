@@ -94,6 +94,13 @@ export class ScenarioPrep {
     }
   }
 
+  /** #104 — take over everything another draft has written (the truth
+   *  tournament's winner becomes the shared draft). */
+  adopt(other: ScenarioPrep): void {
+    for (const k of Object.keys(this.draft) as SectionName[]) delete this.draft[k];
+    Object.assign(this.draft, other.draft);
+  }
+
   /** Write (or rewrite) one section. */
   write<K extends SectionName>(section: K, value: Scenario[K]): string {
     this.draft[section] = value;

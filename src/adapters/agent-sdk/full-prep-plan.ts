@@ -234,3 +234,33 @@ export function mergeRedTeam(
     .map((r) => `## ${r.role.label}（${r.role.play}）\n${r.report.trim() || "（没有提出问题）"}`)
     .join("\n\n");
 }
+
+// ── #104 the truth tournament ───────────────────────────────────────────────
+
+/** How many truth drafts compete. */
+export const TRUTH_DRAFTS = 3;
+
+/** Nudge each competing draft somewhere different. */
+export const TRUTH_ANGLES: readonly string[] = [
+  "这一稿：反派的动机要有让人同情、甚至认同的地方。",
+  "这一稿：真相里要藏一个玩家后期才会意识到的反转。",
+  "这一稿：把恐怖落在最日常、最贴身的东西上。",
+];
+
+export function buildTruthJudgePrompt(seed: PrepSeed, drafts: readonly string[]): string {
+  return [
+    ...prepPrinciples(seed),
+    "【你是评审】下面是几位作者各写的一版「真相与反派」初稿（真相、硬事实、结论、时钟）。挑出最适合继续往下写的一版。",
+    "看这几点：真相是否让人倒吸一口凉气又能几句话讲清；反派是否有自己的道理、手里有牌、为什么非现在不可；结论是否清楚、能被多条路得出；时钟每一格是否有具体后果；是否给刁民留了真实的胜负条件。",
+    "",
+    ...drafts.flatMap((d, i) => [`===== 第 ${i + 1} 稿 =====`, d, ""]),
+    `第一行只写「选第 N 稿」（N 为 1–${drafts.length}），之后用几句话说明理由，以及其它稿里值得后面的作者借用的点子。`,
+  ].join("\n");
+}
+
+/** The judge's pick (1-based), or 1 when it can't be read. */
+export function parseTruthPick(verdict: string, of: number): number {
+  const m = /选第\s*(\d+)\s*稿/.exec(verdict);
+  const n = m ? Number(m[1]) : 1;
+  return n >= 1 && n <= of ? n : 1;
+}

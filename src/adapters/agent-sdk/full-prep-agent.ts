@@ -4,12 +4,16 @@ import { ScenarioPrep } from "../../runtime/scenario-prep.js";
 import {
   buildRedTeamPrompt,
   buildStagePrompt,
+  buildTruthJudgePrompt,
   FULL_PREP_STAGES,
   mergeRedTeam,
+  parseTruthPick,
   RED_TEAM_ROLES,
+  TRUTH_ANGLES,
+  TRUTH_DRAFTS,
   type PrepStage,
 } from "./full-prep-plan.js";
-import { createPrepMcpServer, prepTools } from "./prep-mcp.js";
+import { createPrepMcpServer, prepTools, type PrepToolOptions } from "./prep-mcp.js";
 import type { PrepSeed } from "./prep-prompt.js";
 import { ISOLATED } from "./sdk-runner.js";
 
@@ -38,19 +42,29 @@ export function createFullPrep(
     const prep = new ScenarioPrep();
     let done: Scenario | undefined;
     let redTeam = "";
-    /** One read-only query; returns what it said (a red-team report). */
-    const readOnly = async (stage: PrepStage, systemPrompt: string): Promise<string> => {
+
+    /** One query on a draft with a tool set; returns what it said. */
+    const run = async (
+      stage: PrepStage,
+      on: ScenarioPrep,
+      systemPrompt: string,
+      prompt: string,
+      toolOpts: PrepToolOptions,
+      maxTurns = 80,
+    ): Promise<string> => {
+      const names = prepTools(on, () => {}, toolOpts).map((t) => `mcp__prep__${t.name}`);
       let said = "";
-      const toolOpts = { only: [], check: false, finish: false } as const;
       for await (const message of query({
-        prompt: "开始推演。",
+        prompt,
         options: {
           ...ISOLATED,
           systemPrompt,
-          mcpServers: { prep: createPrepMcpServer(prep, () => {}, toolOpts) },
-          allowedTools: ["mcp__prep__read_draft"],
+          ...(names.length > 0 && {
+            mcpServers: { prep: createPrepMcpServer(on, (s) => (done = s), toolOpts) },
+          }),
+          allowedTools: names,
           permissionMode: "bypassPermissions",
-          maxTurns: 20,
+          maxTurns,
           ...(opts.model !== undefined && { model: opts.model }),
         },
       })) {
@@ -61,52 +75,74 @@ export function createFullPrep(
         };
         if (m.type === "assistant")
           for (const b of m.message?.content ?? []) if (b.type === "text") said += b.text ?? "";
+        if (done) break;
       }
       return said;
     };
+    const readOnly = { only: [], check: false, finish: false } as const;
 
     for (const [i, stage] of FULL_PREP_STAGES.entries()) {
       opts.onStage?.(stage, i, FULL_PREP_STAGES.length);
       onStage?.(stage.label, i + 1, FULL_PREP_STAGES.length);
+      const toolOpts = { only: stage.sections, check: stage.check, finish: stage.finish };
+
+      if (stage.id === "truth") {
+        // #104 — several authors draft the truth independently; a judge picks.
+        const drafts = Array.from({ length: TRUTH_DRAFTS }, () => new ScenarioPrep());
+        await Promise.all(
+          drafts.map((d, k) =>
+            run(
+              stage,
+              d,
+              `${buildStagePrompt(seed, stage)}\n${TRUTH_ANGLES[k % TRUTH_ANGLES.length]}`,
+              "开始这一步。",
+              toolOpts,
+            ).catch(() => ""),
+          ),
+        );
+        const written = drafts.filter((d) => d.render().trim());
+        if (written.length === 0) return undefined;
+        const verdict = await run(
+          stage,
+          prep,
+          buildTruthJudgePrompt(
+            seed,
+            written.map((d) => d.render()),
+          ),
+          "请评审。",
+          { only: [], check: false, finish: false },
+          1,
+        ).catch(() => "");
+        prep.adopt(written[parseTruthPick(verdict, written.length) - 1]!);
+        continue;
+      }
+
       if (stage.id === "redteam") {
         // #103 — one agent per 刁民 playstyle, in parallel, each to the end.
         const reports = await Promise.all(
           RED_TEAM_ROLES.map(async (role) => ({
             role,
-            report: await readOnly(stage, buildRedTeamPrompt(seed, role)).catch(
-              (e) => `（推演出错：${String(e)}）`,
-            ),
+            report: await run(
+              stage,
+              prep,
+              buildRedTeamPrompt(seed, role),
+              "开始推演。",
+              readOnly,
+              20,
+            ).catch((e) => `（推演出错：${String(e)}）`),
           })),
         );
         redTeam = mergeRedTeam(reports);
         continue;
       }
-      const toolOpts = { only: stage.sections, check: stage.check, finish: stage.finish };
-      const names = prepTools(prep, () => {}, toolOpts).map((t) => `mcp__prep__${t.name}`);
-      let said = "";
-      const stream = query({
-        prompt: stage.id === "revise" ? "处理红队清单。" : "开始这一步。",
-        options: {
-          ...ISOLATED,
-          systemPrompt: buildStagePrompt(seed, stage, stage.id === "revise" ? redTeam : undefined),
-          mcpServers: { prep: createPrepMcpServer(prep, (s) => (done = s), toolOpts) },
-          allowedTools: names,
-          permissionMode: "bypassPermissions",
-          maxTurns: 80,
-          ...(opts.model !== undefined && { model: opts.model }),
-        },
-      });
-      for await (const message of stream) {
-        opts.onMessage?.(stage, message);
-        const m = message as {
-          type: string;
-          message?: { content?: Array<{ type: string; text?: string }> };
-        };
-        if (m.type === "assistant")
-          for (const b of m.message?.content ?? []) if (b.type === "text") said += b.text ?? "";
-        if (done) break;
-      }
-      if (stage.id === "redteam") redTeam = said.trim() || "（红队没有提出问题）";
+
+      await run(
+        stage,
+        prep,
+        buildStagePrompt(seed, stage, stage.id === "revise" ? redTeam : undefined),
+        stage.id === "revise" ? "处理红队清单。" : "开始这一步。",
+        toolOpts,
+      );
     }
     return done;
   };
