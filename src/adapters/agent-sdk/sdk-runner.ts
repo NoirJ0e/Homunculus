@@ -1,6 +1,11 @@
-import { query, type Options } from "@anthropic-ai/claude-agent-sdk";
+import {
+  query,
+  type McpSdkServerConfigWithInstance,
+  type Options,
+} from "@anthropic-ai/claude-agent-sdk";
 import type { Referee } from "../../engine/referee.js";
 import { createDmMcpServer, type DmSkillOptions } from "./engine-mcp.js";
+import { SCENARIO_TOOLS } from "./scenario-mcp.js";
 
 /**
  * sdk-runner.ts — the live Agent-SDK glue (ADR-0010). NOT unit-tested: it is the
@@ -84,7 +89,14 @@ export function dmQueryStream(
   referee: Referee,
   systemPrompt: string,
   skills?: DmSkillOptions,
+  /** ADR-0017 #94 — the campaign has a scenario: the DM reads it through the
+   *  scenario tools and records clues by id; the template spine tools
+   *  (advance_milestone, free-text discover_lead) are off. */
+  scenario?: McpSdkServerConfigWithInstance,
 ): AsyncIterable<unknown> {
+  const spine = scenario
+    ? "按团本推进：玩家接触人物或地点前先用 npc_card / place_card 查；玩家拿到线索就用 discover_clue 记下 id；觉得卡住时 gap_view 看缺口。玩家拖延/原地打转时 advance_clock 让世界时钟走。"
+    : "循着剧情脊柱推进：抵达一个里程碑就 advance_milestone，撒线索时 discover_lead；玩家拖延/原地打转时 advance_clock 让世界时钟走，并用越来越明显的软引力（线索→NPC→世界自走）隐形把大方向拽回。";
   return query({
     prompt:
       "【准备】如果 narrate / nominate / call_check / advance_milestone 等 engine 工具没有直接列在你的可用工具里（它们可能是延迟加载的），先调用一次 ToolSearch 用 `select:mcp__engine__narrate,mcp__engine__nominate,mcp__engine__call_check,mcp__engine__advance_milestone,mcp__engine__discover_lead,mcp__engine__advance_clock` 把它们加载进来，再开始。" +
@@ -92,11 +104,14 @@ export function dmQueryStream(
       "每点一个就看它返回的「这一拍做了什么 + 还剩谁没点」，据此推进；把本轮在场的人都点完后再 narrate 收尾、进下一轮。" +
       "当你从 nominate 的返回里看见某个角色的行动需要机械结算（检定/攻击）时，用 call_check 对该角色喊检定（声明技能、难度=DC、mode），" +
       "然后再 nominate 那个角色——由它自己掷骰（真人在页面的检定卡片上掷），你不要替它掷。" +
-      "循着剧情脊柱推进：抵达一个里程碑就 advance_milestone，撒线索时 discover_lead；玩家拖延/原地打转时 advance_clock 让世界时钟走，并用越来越明显的软引力（线索→NPC→世界自走）隐形把大方向拽回。",
+      spine,
     options: {
       ...ISOLATED,
       systemPrompt,
-      mcpServers: { engine: createDmMcpServer(referee, skills) },
+      mcpServers: {
+        engine: createDmMcpServer(referee, skills),
+        ...(scenario && { scenario }),
+      },
       allowedTools: [
         "mcp__engine__narrate",
         "mcp__engine__nominate",
@@ -107,8 +122,9 @@ export function dmQueryStream(
         // #45 — the plot spine (ADR-0007). The AIDM steers toward the next
         // milestone, drops leads, and on player delay advances the hidden world
         // clock (soft gravity) — all in-fiction; players never see clock digits.
-        "mcp__engine__advance_milestone",
-        "mcp__engine__discover_lead",
+        ...(scenario
+          ? SCENARIO_TOOLS
+          : ["mcp__engine__advance_milestone", "mcp__engine__discover_lead"]),
         "mcp__engine__advance_clock",
       ],
       permissionMode: "bypassPermissions",

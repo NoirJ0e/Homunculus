@@ -1,5 +1,6 @@
 import type { CampaignId } from "../domain/ids.js";
 import type { Scenario } from "../domain/scenario.js";
+import type { Ledger } from "../domain/scenario-ledger.js";
 
 /**
  * Scenario stores (ADR-0017). The LIBRARY holds 母本 — campaign-agnostic,
@@ -36,4 +37,7 @@ export interface CampaignScenarioStore {
   setStatus(campaign: CampaignId, status: PrepStatus): void;
   scenario(campaign: CampaignId): Scenario | undefined;
   setScenario(campaign: CampaignId, scenario: Scenario): void;
+  /** What the table has uncovered so far (#94); absent = nothing yet. */
+  ledger(campaign: CampaignId): Ledger | undefined;
+  setLedger(campaign: CampaignId, ledger: Ledger): void;
 }

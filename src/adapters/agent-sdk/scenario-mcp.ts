@@ -1,0 +1,98 @@
+import { z } from "zod";
+import {
+  createSdkMcpServer,
+  tool,
+  type McpSdkServerConfigWithInstance,
+  type SdkMcpToolDefinition,
+} from "@anthropic-ai/claude-agent-sdk";
+import type { CampaignId } from "../../domain/ids.js";
+import {
+  discoverClue,
+  EMPTY_LEDGER,
+  gapView,
+  npcCard,
+  placeCard,
+} from "../../domain/scenario-ledger.js";
+import type { CampaignScenarioStore } from "../../ports/scenario-store.js";
+
+/**
+ * scenario-mcp.ts — the DM's window onto its campaign's scenario (ADR-0017,
+ * #94): read a person, a place, the gaps; record a found clue by id. The
+ * scenario and the ledger live in the store (they survive a restart and a
+ * pause); each call reads them fresh.
+ */
+export function scenarioTools(
+  store: CampaignScenarioStore,
+  campaign: CampaignId,
+): SdkMcpToolDefinition<any>[] {
+  const text = (t: string, error = false) => ({
+    content: [{ type: "text" as const, text: t }],
+    ...(error && { isError: true }),
+  });
+  const read = () => {
+    const s = store.scenario(campaign);
+    return s && { s, ledger: store.ledger(campaign) ?? EMPTY_LEDGER };
+  };
+  const none = text("这个团没有团本。", true);
+  return [
+    tool(
+      "npc_card",
+      "查一个人物：动机、资源、秘密、知道什么、撒什么谎、遇到什么会怎样反应、能从他身上得到哪些线索。玩家和他打交道前先查。",
+      { id: z.string() },
+      async (a) => {
+        const r = read();
+        if (!r) return none;
+        const card = npcCard(r.s, a.id, r.ledger);
+        return text(card ?? `没有人物「${a.id}」。`, card === undefined);
+      },
+    ),
+    tool(
+      "place_card",
+      "查一个地点：描述、恐怖时刻、这里能找到哪些线索。玩家到一个地方时先查。",
+      { id: z.string() },
+      async (a) => {
+        const r = read();
+        if (!r) return none;
+        const card = placeCard(r.s, a.id, r.ledger);
+        return text(card ?? `没有地点「${a.id}」。`, card === undefined);
+      },
+    ),
+    tool(
+      "gap_view",
+      "缺口视图：每个核心结论玩家已经拿到几条线索、还没拿到的在哪。觉得玩家卡住时查。",
+      {},
+      async () => {
+        const r = read();
+        return r ? text(gapView(r.s, r.ledger)) : none;
+      },
+    ),
+    tool(
+      "discover_clue",
+      "玩家拿到了一条线索：按 id 记下来（用 place_card / npc_card / gap_view 查 id）。返回它指向的结论进度和它把调查引向哪里。",
+      { id: z.string() },
+      async (a) => {
+        const r = read();
+        if (!r) return none;
+        const d = discoverClue(r.s, r.ledger, a.id);
+        if (d.ok) store.setLedger(campaign, d.ledger);
+        return text(d.text, !d.ok);
+      },
+    ),
+  ];
+}
+
+export const SCENARIO_TOOLS = ["npc_card", "place_card", "gap_view", "discover_clue"].map(
+  (t) => `mcp__scenario__${t}`,
+);
+
+export function createScenarioMcpServer(
+  store: CampaignScenarioStore,
+  campaign: CampaignId,
+): McpSdkServerConfigWithInstance {
+  return createSdkMcpServer({
+    name: "scenario",
+    version: "0.1.0",
+    alwaysLoad: true,
+    tools: scenarioTools(store, campaign),
+  });
+}

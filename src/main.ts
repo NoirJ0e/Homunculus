@@ -248,6 +248,7 @@ const runners = makeRunners({
     if (campaignStore.get(campaign)?.system === "coc7")
       void prep.start(campaign, "libraryId" in choice ? choice : { seed });
   },
+  scenarios,
   listLibrary: () => library.list().map((e) => ({ id: e.id, title: e.title, premise: e.premise })),
   soulStoreFor,
   rosterStore,
@@ -498,6 +499,12 @@ const commandSet = createCommandSet({
     resolveCampaign,
     spawnAidm: (room) => dispatcher.startAidm(room, aidmRouting(room)),
     reply,
+    scenarioNotReady: (event) => {
+      const st = scenarios.status(resolveCampaign(event));
+      if (st?.state === "prepping") return "团本还在备，好了会在牌桌上说一声，到时再开场。";
+      if (st?.state === "failed") return `团本没备成（${st.reason}），暂不能开场。`;
+      return undefined;
+    },
   }),
 });
 const commandRouter = createCommandRouter(commandSet, authority);

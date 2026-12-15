@@ -27,6 +27,9 @@ export interface StartGameDeps {
   readonly spawnAidm: (channelId: string) => void;
   /** Reply to the invoker (live: interaction reply; tests: recording stub). */
   readonly reply: (text: string) => Promise<void>;
+  /** ADR-0017 #94 — why the scenario isn't ready to play (still being
+   *  prepped, or failed), or undefined. */
+  readonly scenarioNotReady?: (event: CommandEvent) => string | undefined;
 }
 
 /** A roster entry's display label for the "still missing" report. */
@@ -46,6 +49,12 @@ export function createStartGameHandler(deps: StartGameDeps): CommandHandler {
     const missing = roster.filter((e) => !e.approved);
     if (missing.length > 0) {
       await deps.reply(`还差这些席位过审，暂不能开场：${missing.map(label).join("、")}`);
+      return;
+    }
+
+    const notReady = deps.scenarioNotReady?.(event);
+    if (notReady !== undefined) {
+      await deps.reply(notReady);
       return;
     }
 

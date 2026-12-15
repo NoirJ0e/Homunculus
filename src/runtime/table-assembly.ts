@@ -26,6 +26,8 @@ import { mapRoster } from "../engine/roster.js";
 import { assembleAidmCast } from "./aidm-cast.js";
 import { PushInbox } from "./push-inbox.js";
 import { buildCampaignBrief } from "../domain/campaign.js";
+import type { Scenario } from "../domain/scenario.js";
+import { scenarioBrief } from "../domain/scenario-ledger.js";
 
 /**
  * table-assembly.ts — the ONE recipe for opening a table (arch-C1).
@@ -86,6 +88,8 @@ export interface TableDeps {
   readonly cards?: CardStore;
   /** The registered bible (plot spine #45 + brief + rule system). */
   readonly bible?: CampaignBible;
+  /** ADR-0017 #94 — the campaign's prepared scenario; its brief replaces the bible's. */
+  readonly scenario?: Scenario;
 
   // ── NPC agents ───────────────────────────────────────────────────────────
   /** One NPC generation turn (DI seam). Defaults to the live Agent-SDK
@@ -225,9 +229,12 @@ export function assembleTable(deps: TableDeps): AssembledTable {
   });
   hold.ref = referee;
 
-  const campaignBrief = deps.bible
-    ? buildCampaignBrief(deps.bible)
-    : `战役 ${deps.campaign}：未登记战役语境，按通用开场处理。`;
+  // ADR-0017 #94 — a prepared scenario replaces the template bible's brief.
+  const campaignBrief = deps.scenario
+    ? scenarioBrief(deps.scenario)
+    : deps.bible
+      ? buildCampaignBrief(deps.bible)
+      : `战役 ${deps.campaign}：未登记战役语境，按通用开场处理。`;
   const teammateNames = cast.teammates.map((t) => t.personaCore.name).join("、");
   const opening =
     cast.teammates.length > 0
@@ -247,6 +254,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
       ...(humanId !== undefined ? [{ actorId: humanId, role: "human" as const }] : []),
     ],
     ...(deps.bible?.system && { system: deps.bible.system }),
+    ...(deps.scenario && { scenario: true }),
   });
 
   return {

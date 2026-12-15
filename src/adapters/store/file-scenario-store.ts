@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { CampaignId } from "../../domain/ids.js";
 import type { Scenario } from "../../domain/scenario.js";
+import type { Ledger } from "../../domain/scenario-ledger.js";
 import type {
   CampaignScenarioStore,
   LibraryEntry,
@@ -65,6 +66,13 @@ export class FileCampaignScenarioStore implements CampaignScenarioStore {
   setScenario(campaign: CampaignId, scenario: Scenario): void {
     writeFileEnsuringDir(this.path(campaign, "scenario.json"), JSON.stringify(scenario));
   }
+  ledger(campaign: CampaignId): Ledger | undefined {
+    const json = readJsonFile(this.path(campaign, "ledger.json"));
+    return json === undefined ? undefined : (JSON.parse(json) as Ledger);
+  }
+  setLedger(campaign: CampaignId, ledger: Ledger): void {
+    writeFileEnsuringDir(this.path(campaign, "ledger.json"), JSON.stringify(ledger));
+  }
 }
 
 /** In-memory twins (tests, the echo fake). */
@@ -94,5 +102,12 @@ export class MemoryCampaignScenarioStore implements CampaignScenarioStore {
   }
   setScenario(c: CampaignId, s: Scenario) {
     this.sc.set(c, s);
+  }
+  private readonly lg = new Map<string, Ledger>();
+  ledger(c: CampaignId) {
+    return this.lg.get(c);
+  }
+  setLedger(c: CampaignId, l: Ledger) {
+    this.lg.set(c, l);
   }
 }

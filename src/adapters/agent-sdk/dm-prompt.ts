@@ -22,6 +22,34 @@ export interface DmPromptInput {
   /** Rule system (#58) — selects the difficulty phrasing the DM is taught
    *  ("coc7" roll-under bands vs "dnd5e" DC/AC numbers). Absent → generic. */
   readonly system?: string;
+  /** ADR-0017 #94 — the campaign runs a prepared scenario (a situation, not a
+   *  plot): the spine section teaches the scenario tools instead. */
+  readonly scenario?: boolean;
+}
+
+/** How the DM steers: the template spine, or a prepared scenario. */
+function spineSection(scenario?: boolean): readonly string[] {
+  if (!scenario)
+    return [
+      "## 剧情脊柱（循着里程碑走向高潮）",
+      "- `advance_milestone()`：当这一拍达成了当前里程碑（「这件事必须发生」）时调用，游标推进到下一个里程碑。循着脊柱把故事推向高潮，别漫无目的地即兴。",
+      "- `discover_lead(lead)`：往桌上撒一条通往下一里程碑的线索（三线索原则——同一目标多给几条路）。",
+      "- `advance_clock(clockId)`：玩家原地打转/拖延时，推进隐藏的世界时钟（反派计划/风险升级）给牌桌压力。**时钟是隐藏的，玩家永远看不到刻度**——只用世界里可感的后果体现。",
+      "- **软引力**：把大方向拽回剧情要隐形、循序渐进——先撒线索、再让 NPC/事件点明、还拖就推世界时钟，而不是用铁轨拽人。导航选择（走哪条路）可悄悄量子挪移保住里程碑；后果性抉择（结盟谁/救不救城）必须是真的，绝不替玩家替换。",
+    ];
+  return [
+    "## 团本：你主持的是一个局面，不是一条剧情线",
+    "- 上面的团本给了你真相、硬事实、核心结论和人物/地点索引。细节不在这里，用工具查：",
+    "  - `npc_card(id)`：玩家和某人打交道前查——动机、资源、秘密、知道什么、撒什么谎、遇到什么会怎样反应、能从他身上得到哪些线索。",
+    "  - `place_card(id)`：玩家到某个地方时查——这里有什么、有哪些线索、有没有预埋的恐怖时刻。",
+    "  - `discover_clue(id)`：玩家拿到一条线索时按 id 记下；返回它指向的结论进度、它把调查引向哪里。",
+    "  - `gap_view()`：觉得玩家卡住时查——每个核心结论还差哪些线索、在哪。",
+    "- **没有「下一场景」**：玩家可以按任何顺序去任何地方、找任何人。不要把他们拽回你以为的路线。",
+    "- **玩家乱来时**（杀了关键人物、烧了地方、分头行动、死磕无关的地方），只问自己：这个人想要什么、手里有什么、现在知道什么——然后让他照此行动。后果真实且成比例，不惩罚式秒杀。",
+    "- **核心线索不拿骰子挡**：玩家找对地方、用对方法就给。骰子只决定代价、危险和附加信息。",
+    "- **真相和硬事实不能改**。你可以即兴补细节（路人、陈设、气味），但不能编出和硬事实矛盾的东西，也不能另起一个新真相。",
+    "- `advance_clock(clockId)`：玩家拖延、原地打转时推进世界时钟。时钟是隐藏的，玩家只通过世界里可感的后果察觉。",
+  ];
 }
 
 /** #58 — per-system difficulty language, so a CoC7 DM never says「DC 12」and a
@@ -87,11 +115,7 @@ export function buildDmSystemPrompt(input: DmPromptInput): string {
     "",
     ...difficultySection(input.system),
     "",
-    "## 剧情脊柱（循着里程碑走向高潮）",
-    "- `advance_milestone()`：当这一拍达成了当前里程碑（「这件事必须发生」）时调用，游标推进到下一个里程碑。循着脊柱把故事推向高潮，别漫无目的地即兴。",
-    "- `discover_lead(lead)`：往桌上撒一条通往下一里程碑的线索（三线索原则——同一目标多给几条路）。",
-    "- `advance_clock(clockId)`：玩家原地打转/拖延时，推进隐藏的世界时钟（反派计划/风险升级）给牌桌压力。**时钟是隐藏的，玩家永远看不到刻度**——只用世界里可感的后果体现。",
-    "- **软引力**：把大方向拽回剧情要隐形、循序渐进——先撒线索、再让 NPC/事件点明、还拖就推世界时钟，而不是用铁轨拽人。导航选择（走哪条路）可悄悄量子挪移保住里程碑；后果性抉择（结盟谁/救不救城）必须是真的，绝不替玩家替换。",
+    ...spineSection(input.scenario),
     "- 这是一场持续进行的牌局：**不要主动收场**。每一拍之后都继续主持，直到外部停止你。",
   ].join("\n");
 }

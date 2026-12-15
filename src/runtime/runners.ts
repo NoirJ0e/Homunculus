@@ -12,6 +12,8 @@ import type { SubstratePort } from "../ports/substrate.js";
 import type { TimeoutRetryOptions } from "../adapters/agent-sdk/timeout-npc.js";
 import type { Referee } from "../engine/referee.js";
 import { ISOLATED, dmQueryStream } from "../adapters/agent-sdk/sdk-runner.js";
+import { createScenarioMcpServer } from "../adapters/agent-sdk/scenario-mcp.js";
+import type { CampaignScenarioStore } from "../ports/scenario-store.js";
 import { buildConciergePrompt } from "../adapters/agent-sdk/concierge-prompt.js";
 import { createCardMcpServer, type CardDraftTarget } from "../adapters/agent-sdk/card-mcp.js";
 import {
@@ -89,6 +91,8 @@ export interface RunnerDeps {
   readonly campaignStore: CampaignStore;
   /** The concierge just registered a campaign (owner/title + navigate the page). */
   readonly onCampaignCreated?: Parameters<typeof genesisTools>[1];
+  /** Each campaign's prepared scenario + ledger (ADR-0017 #94). */
+  readonly scenarios?: CampaignScenarioStore;
   /** The 母本 library, as the concierge may list it (ADR-0017). */
   readonly listLibrary?: () => readonly LibraryListing[];
   /** A campaign's table came up — its referee (scene membership for the page). */
@@ -215,6 +219,8 @@ export function makeRunners(deps: RunnerDeps): Runners {
     const dice = deps.makeDice?.(campaign);
     const cards = deps.makeCards?.(campaign);
     const bible = campaignStore.get(campaign);
+    // ADR-0017 #94 — a prepared scenario: the DM reads it through its tools.
+    const scenario = deps.scenarios?.scenario(campaign);
 
     const table = assembleTable({
       scene,
@@ -231,6 +237,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
       ...(dice !== undefined && { dice }),
       ...(cards !== undefined && { cards }),
       ...(bible !== undefined && { bible }),
+      ...(scenario !== undefined && { scenario }),
       ...(deps.npcTimeout !== undefined && { npcTimeout: deps.npcTimeout }),
       ...(sink !== undefined && { traceSink: sink, runId }),
       onError,
@@ -259,6 +266,9 @@ export function makeRunners(deps: RunnerDeps): Runners {
             system: bible?.system ?? "coc7",
             resolver: deps.skillResolver,
           },
+          scenario && deps.scenarios
+            ? createScenarioMcpServer(deps.scenarios, campaign)
+            : undefined,
         ),
       // #55 — the session stops when globally inactive OR this room is paused.
       isSessionActive: () => deps.isSessionActive() && !(deps.isPaused?.(ctx.room) ?? false),
