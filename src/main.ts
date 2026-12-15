@@ -40,8 +40,9 @@ import {
   FileCampaignScenarioStore,
   FileScenarioLibrary,
 } from "./adapters/store/file-scenario-store.js";
-import { createPrepCoordinator } from "./runtime/prep-coordinator.js";
+import { createPrepCoordinator, partyKey, type AdaptMember } from "./runtime/prep-coordinator.js";
 import { createQuickPrep } from "./adapters/agent-sdk/prep-agent.js";
+import { createAdapt } from "./adapters/agent-sdk/adapt-agent.js";
 import { createSeatCardHandler } from "./runtime/commands/seat-card-handler.js";
 import {
   createNewCardHandler,
@@ -209,12 +210,41 @@ const skillResolver = cfg.openrouterKey
   : new ExactSkillResolver();
 console.log(`[skills] check names: ${cfg.openrouterKey ? "exact + Jev judge" : "exact only"}`);
 
+/** #95 — the table as the adaptation reads it: every approved seat's card. */
+const partyOf = (campaign: CampaignId): AdaptMember[] => {
+  const souls = soulStoreFor(campaign);
+  const cards = makeCards(campaign);
+  return (rosterStore.get(campaign) ?? [])
+    .filter((e) => e.approved)
+    .flatMap((e) => {
+      const soul = souls.load(e.actorId);
+      if (!soul) return [];
+      const sheet = cards.read(e.actorId);
+      const p = soul.personaCore;
+      return [
+        {
+          actorId: e.actorId,
+          name: p.name,
+          human: e.kind === "human",
+          ...(sheet?.occupation && { occupation: sheet.occupation }),
+          ...(p.background && { background: p.background }),
+          temperament: p.temperament,
+          goals: p.goals,
+          skills: Object.fromEntries(
+            Object.entries(sheet?.skills ?? {}).filter(([, v]) => v >= 50),
+          ),
+        },
+      ];
+    });
+};
+
 // ADR-0017 / #93 — gets each new campaign its scenario (library copy, or a
 // quick prep in the background); the table hears when it lands.
 const prep = createPrepCoordinator({
   library,
   store: scenarios,
   quickPrep: createQuickPrep({ model: cfg.prepModel }),
+  adapt: createAdapt({ model: cfg.prepModel }),
   announce: (campaign, text) => say(roomOf(campaign, "main"), SYSTEM, text),
   newId: () => randomUUID().slice(0, 8),
   now: () => new Date(),
@@ -500,10 +530,18 @@ const commandSet = createCommandSet({
     spawnAidm: (room) => dispatcher.startAidm(room, aidmRouting(room)),
     reply,
     scenarioNotReady: (event) => {
-      const st = scenarios.status(resolveCampaign(event));
+      const campaign = resolveCampaign(event);
+      const st = scenarios.status(campaign);
       if (st?.state === "prepping") return "团本还在备，好了会在牌桌上说一声，到时再开场。";
       if (st?.state === "failed") return `团本没备成（${st.reason}），暂不能开场。`;
-      return undefined;
+      if (st?.state === "adapting")
+        return "团本正在按这桌的卡改编，好了会在牌桌上说一声，到时再开场。";
+      if (st?.state !== "ready") return undefined;
+      // #95 — tailor it to THIS table first (again if the table changed).
+      const party = partyOf(campaign);
+      if (st.adaptedFor?.join() === partyKey(party).join()) return undefined;
+      void prep.adapt(campaign, party);
+      return "开场前先按这桌的卡改编团本（几分钟），好了会在牌桌上说一声，再点开场。";
     },
   }),
 });

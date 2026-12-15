@@ -106,6 +106,15 @@ const SCHEMAS = {
   ),
   public: z.object({ hook: z.string(), background: z.string() }),
   opening: ids.describe("开场就能接触到的人物/地点 id（至少两个）"),
+  hooks: z.array(
+    z.object({
+      id: z.string(),
+      investigator: z.string().describe("调查员的 actorId"),
+      name: z.string().describe("调查员的名字"),
+      text: z.string().describe("这个调查员和故事的联系，用他卡上已有的背景/职业/目标"),
+      ties: ids.describe("牵涉的人物/地点/线索/事实 id"),
+    }),
+  ),
 } satisfies Record<SectionName, z.ZodType>;
 
 const HINT: Record<SectionName, string> = {
@@ -122,6 +131,7 @@ const HINT: Record<SectionName, string> = {
   endings: "结局：需要哪些结论；坏结局标 bad 并写是哪个时钟走满。",
   public: "公开部分：开场引子和玩家可知的背景，不能泄露真相。",
   opening: "开场节点。",
+  hooks: "钩子：把这桌的某位调查员和故事连起来（旧交、专业、过去、私人利害）。",
 };
 
 const text = (t: string, error = false) => ({
@@ -134,9 +144,13 @@ const WHOLE = SECTIONS.filter(
   (k): k is Exclude<SectionName, ListSection> => !(LIST_SECTIONS as readonly string[]).includes(k),
 );
 
+/** List sections a tool set writes: hooks only when adapting (#95). */
+const listsFor = (hooks: boolean) => LIST_SECTIONS.filter((s) => hooks || s !== "hooks");
+
 export function prepTools(
   prep: ScenarioPrep,
   onFinish: (scenario: Scenario) => void,
+  opts: { readonly hooks?: boolean } = {},
 ): SdkMcpToolDefinition<any>[] {
   const writers = WHOLE.map((section) =>
     tool(
@@ -147,7 +161,7 @@ export function prepTools(
         text(prep.write(section, a.value as Scenario[typeof section])),
     ),
   );
-  const lists = LIST_SECTIONS.flatMap((section) => [
+  const lists = listsFor(opts.hooks ?? false).flatMap((section) => [
     tool(
       `put_${section}`,
       `加入一条（同 id 则替换）。一次只写一条。${HINT[section]}`,
@@ -180,22 +194,24 @@ export function prepTools(
   ];
 }
 
-export const PREP_TOOLS = [
+export const prepToolNames = (hooks = false) => [
   ...WHOLE.map((s) => `mcp__prep__write_${s}`),
-  ...LIST_SECTIONS.flatMap((s) => [`mcp__prep__put_${s}`, `mcp__prep__remove_${s}`]),
+  ...listsFor(hooks).flatMap((s) => [`mcp__prep__put_${s}`, `mcp__prep__remove_${s}`]),
   "mcp__prep__read_draft",
   "mcp__prep__check",
   "mcp__prep__finish",
 ];
+export const PREP_TOOLS = prepToolNames();
 
 export function createPrepMcpServer(
   prep: ScenarioPrep,
   onFinish: (scenario: Scenario) => void,
+  opts: { readonly hooks?: boolean } = {},
 ): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({
     name: "prep",
     version: "0.1.0",
     alwaysLoad: true,
-    tools: prepTools(prep, onFinish),
+    tools: prepTools(prep, onFinish, opts),
   });
 }

@@ -152,6 +152,19 @@ export interface PublicPart {
   readonly background: string;
 }
 
+/** A tie between this table's investigator and the story (#95, the
+ *  adaptation layer — a 母本 has none). Built from what is already on their
+ *  card; it doesn't rewrite them. */
+export interface Hook {
+  readonly id: string;
+  /** The investigator's actor id. */
+  readonly investigator: string;
+  readonly name: string;
+  readonly text: string;
+  /** The npc / location / clue / fact ids it ties into. */
+  readonly ties: readonly string[];
+}
+
 export interface Scenario {
   readonly title: string;
   readonly system: "coc7";
@@ -168,4 +181,6 @@ export interface Scenario {
   readonly endings: readonly Ending[];
   /** The nodes open from the first scene. */
   readonly opening: readonly string[];
+  /** The adaptation's ties to this table's investigators (campaign copy only). */
+  readonly hooks?: readonly Hook[];
 }

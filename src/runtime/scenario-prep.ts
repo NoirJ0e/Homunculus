@@ -48,6 +48,7 @@ const LABEL: Record<SectionName, string> = {
   endings: "结局",
   public: "公开部分",
   opening: "开场节点",
+  hooks: "钩子",
 };
 
 /** Sections that are lists of id'd items, written one item at a time. */
@@ -60,9 +61,12 @@ export const LIST_SECTIONS = [
   "proactive",
   "horror",
   "endings",
+  // #95 — only the adaptation writes hooks (a 母本 has none, and they are not
+  // required to finish one).
+  "hooks",
 ] as const;
 export type ListSection = (typeof LIST_SECTIONS)[number];
-export type ListItem<K extends ListSection> = Scenario[K][number];
+export type ListItem<K extends ListSection> = NonNullable<Scenario[K]>[number];
 
 export type CheckReply =
   | { readonly ok: true; readonly text: string }
@@ -71,6 +75,24 @@ export type CheckReply =
 export class ScenarioPrep {
   private readonly draft: Partial<Record<SectionName, unknown>> = {};
   private checks = 0;
+
+  /**
+   * @param from start from an existing scenario (#95: the campaign's copy of a
+   *   母本, to adapt) instead of a blank draft.
+   * @param extraCheck more rules than {@link checkScenario} (#95: the
+   *   adaptation's limits — it runs checkScenario itself).
+   */
+  constructor(
+    private readonly opts: {
+      readonly from?: Scenario;
+      readonly check?: (s: Scenario) => Violation[];
+    } = {},
+  ) {
+    if (opts.from) {
+      const { system: _system, ...sections } = opts.from;
+      Object.assign(this.draft, sections);
+    }
+  }
 
   /** Write (or rewrite) one section. */
   write<K extends SectionName>(section: K, value: Scenario[K]): string {
@@ -104,7 +126,8 @@ export class ScenarioPrep {
 
   /** The whole draft as readable text, for the agent to proofread. */
   render(): string {
-    return SECTIONS.filter((k) => this.draft[k] !== undefined)
+    return [...SECTIONS, "hooks" as const]
+      .filter((k) => this.draft[k] !== undefined)
       .map((k) => `## ${LABEL[k]}\n${JSON.stringify(this.draft[k], null, 1)}`)
       .join("\n\n");
   }
@@ -135,7 +158,7 @@ export class ScenarioPrep {
           .join("、")}。`,
         violations: [],
       };
-    const violations = checkScenario(s);
+    const violations = (this.opts.check ?? checkScenario)(s);
     if (violations.length === 0) return { ok: true, text: "校验全部通过，可以 finish。" };
     return {
       ok: false,

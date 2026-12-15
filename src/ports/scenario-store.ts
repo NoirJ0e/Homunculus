@@ -29,7 +29,19 @@ export interface ScenarioLibrary {
 /** Where a campaign's prep stands (the start gate and the page read it). */
 export type PrepStatus =
   | { readonly state: "prepping"; readonly mode: string; readonly since: string }
-  | { readonly state: "ready"; readonly title: string; readonly from: string }
+  /** #95 — being tailored to the table's cards. */
+  | { readonly state: "adapting"; readonly title: string; readonly from: string }
+  | {
+      readonly state: "ready";
+      readonly title: string;
+      /** The library 母本 it was copied from. */
+      readonly from: string;
+      /** #95 — the investigators (actor ids, sorted) it was adapted for;
+       *  absent = not adapted yet. */
+      readonly adaptedFor?: readonly string[];
+      /** #95 — set when adaptation failed and the 母本 runs as is. */
+      readonly unadapted?: true;
+    }
   | { readonly state: "failed"; readonly reason: string };
 
 export interface CampaignScenarioStore {

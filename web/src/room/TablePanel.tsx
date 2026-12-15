@@ -82,8 +82,15 @@ export function TablePanel({
               <span className="text-warning">
                 团本：备团中<span className="animate-pulse">…</span>（几分钟，可以先开卡）
               </span>
+            ) : state.prep.state === "adapting" ? (
+              <span className="text-warning">
+                团本：《{state.prep.title}》按这桌的卡改编中<span className="animate-pulse">…</span>
+              </span>
             ) : state.prep.state === "ready" ? (
-              <span className="text-success">团本：《{state.prep.title}》已就绪</span>
+              <span className="text-success">
+                团本：《{state.prep.title}》已就绪
+                {state.prep.adaptedFor && !state.prep.unadapted && "（已按这桌改编）"}
+              </span>
             ) : (
               <span className="text-danger">团本：备团失败——{state.prep.reason}</span>
             )}

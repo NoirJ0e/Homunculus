@@ -32,7 +32,8 @@ export type ScenarioRule =
   | "proactive"
   | "grounded"
   | "core-no-check"
-  | "reachable";
+  | "reachable"
+  | "adapt";
 
 export interface Violation {
   readonly rule: ScenarioRule;
@@ -68,6 +69,7 @@ export function checkScenario(s: Scenario): Violation[] {
     ...carriers,
     ...s.horror.map((h) => h.id),
     ...s.endings.map((e) => e.id),
+    ...(s.hooks ?? []).map((h) => h.id),
   ];
   const seen = new Set<string>();
   for (const id of allIds) {
@@ -113,6 +115,9 @@ export function checkScenario(s: Scenario): Violation[] {
       ref(`结局「${e.id}」`, e.clock, new Set(s.clocks.map((c) => c.id)), "时钟");
   }
   for (const o of s.opening) ref("开场", o, nodes, "人物或地点");
+  const anything = { has: (id: string) => seen.has(id) };
+  for (const h of s.hooks ?? [])
+    for (const t of h.ties) ref(`钩子「${h.id}」`, t, anything, "实体");
 
   // ── three-clues ──────────────────────────────────────────────────────────
   for (const r of core) {
@@ -218,4 +223,48 @@ export function reachableRevelations(s: Scenario, lost?: string): Set<string> {
     }
   }
   return new Set(s.clues.filter((c) => found.has(c.id)).map((c) => c.revelation));
+}
+
+/** One investigator at the table, as the adaptation sees them (#95). */
+export interface PartyMember {
+  readonly actorId: string;
+  readonly name: string;
+}
+
+/**
+ * The adaptation's limits (#95, ADR-0017): the table may get hooks, new
+ * people, places, clues and facts, and clues may change carriers — but the
+ * 母本's truth stands (every fact, word for word), every core conclusion
+ * stays core, every core clue stays a core clue to the same conclusion, and
+ * every investigator gets at least one hook. The adapted copy must also pass
+ * {@link checkScenario} on its own.
+ */
+export function checkAdaptation(
+  master: Scenario,
+  adapted: Scenario,
+  party: readonly PartyMember[],
+): Violation[] {
+  const out: Violation[] = [];
+  const bad = (message: string) => out.push({ rule: "adapt", message });
+  const facts = new Map(adapted.truth.facts.map((f) => [f.id, f.text]));
+  for (const f of master.truth.facts)
+    if (facts.get(f.id) !== f.text)
+      bad(`母本的硬事实「${f.id}」被删改了；改编只能新增事实，原有的一字不改。`);
+  const revelations = new Map(adapted.revelations.map((r) => [r.id, r]));
+  for (const r of master.revelations.filter((x) => x.core))
+    if (!revelations.get(r.id)?.core) bad(`母本的核心结论「${r.id}」被删掉或降成了非核心。`);
+  const clues = new Map(adapted.clues.map((c) => [c.id, c]));
+  for (const c of master.clues.filter((x) => x.tier === "core")) {
+    const now = clues.get(c.id);
+    if (!now || now.tier !== "core" || now.revelation !== c.revelation)
+      bad(`母本的核心线索「${c.id}」被删掉、降级或改指了别的结论；只能换载体。`);
+  }
+  const hooks = adapted.hooks ?? [];
+  for (const m of party)
+    if (!hooks.some((h) => h.investigator === m.actorId))
+      bad(`调查员「${m.name}」（${m.actorId}）还没有钩子。`);
+  for (const h of hooks)
+    if (!party.some((m) => m.actorId === h.investigator))
+      bad(`钩子「${h.id}」挂在了不在这桌的「${h.investigator}」身上。`);
+  return [...out, ...checkScenario(adapted)];
 }

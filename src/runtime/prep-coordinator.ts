@@ -14,10 +14,31 @@ export interface PrepSeed {
   readonly desiredClimax: string;
 }
 
+/** One investigator at the table, as the adaptation reads them. */
+export interface AdaptMember {
+  readonly actorId: string;
+  readonly name: string;
+  readonly human: boolean;
+  readonly occupation?: string;
+  readonly background?: string;
+  readonly temperament: string;
+  readonly goals: readonly string[];
+  readonly skills: Readonly<Record<string, number>>;
+}
+
+/** The table's identity for "adapted for this table?" — sorted actor ids. */
+export const partyKey = (party: readonly { readonly actorId: string }[]): string[] =>
+  party.map((m) => m.actorId).sort();
+
 export interface PrepCoordinatorDeps {
   readonly library: ScenarioLibrary;
   readonly store: CampaignScenarioStore;
   readonly quickPrep: (seed: PrepSeed) => Promise<Scenario | undefined>;
+  /** #95 — tailor a 母本 to the table (live: the adaptation agent). */
+  readonly adapt?: (
+    master: Scenario,
+    party: readonly AdaptMember[],
+  ) => Promise<Scenario | undefined>;
   /** Tell the campaign's table (a system post). */
   readonly announce: (campaign: CampaignId, text: string) => void;
   readonly newId: () => string;
@@ -88,5 +109,43 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
     copyIn(campaign, id, true);
   };
 
-  return { start };
+  /**
+   * #95 — tailor the campaign's scenario to this table. Always from the
+   * library 母本 (a re-adaptation after the table changed starts clean). A
+   * failure keeps the 母本, so the table can still play.
+   */
+  const adapt = async (campaign: CampaignId, party: readonly AdaptMember[]): Promise<void> => {
+    const st = deps.store.status(campaign);
+    if (st?.state !== "ready" || !deps.adapt) return;
+    const master = deps.library.get(st.from)?.scenario ?? deps.store.scenario(campaign);
+    if (!master) return;
+    const base = { title: st.title, from: st.from };
+    deps.store.setStatus(campaign, { state: "adapting", ...base });
+    deps.announce(
+      campaign,
+      `🪡 正在根据这桌的卡改编《${st.title}》（几分钟）。好了会在这里说一声，再开场。`,
+    );
+    let adapted: Scenario | undefined;
+    try {
+      adapted = await deps.adapt(master, party);
+    } catch (e) {
+      deps.onError?.(campaign, e);
+    }
+    const key = partyKey(party);
+    if (!adapted) {
+      deps.store.setScenario(campaign, master);
+      deps.store.setStatus(campaign, { state: "ready", ...base, adaptedFor: key, unadapted: true });
+      deps.announce(campaign, "⚠️ 改编没成，这一团按母本原样跑。可以开场了。");
+      return;
+    }
+    deps.store.setScenario(campaign, adapted);
+    deps.store.setStatus(campaign, { state: "ready", ...base, adaptedFor: key });
+    const names = (adapted.hooks ?? []).map((h) => h.name);
+    deps.announce(
+      campaign,
+      `🪡 改编完成：${[...new Set(names)].join("、")} 都和这个故事有了牵连。可以开场了。`,
+    );
+  };
+
+  return { start, adapt };
 }

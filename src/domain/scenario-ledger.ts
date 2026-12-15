@@ -47,6 +47,13 @@ export function scenarioBrief(s: Scenario): string {
     "【地点】" + s.locations.map((l) => `${l.name}(${l.id})`).join("、"),
     `【开场就能接触】${s.opening.map((o) => `${nameOf(s, o)}(${o})`).join("、")}`,
     `【世界时钟】${s.clocks.map((c) => `${c.name}(${c.id})`).join("、")}`,
+    ...((s.hooks ?? []).length > 0
+      ? [
+          "",
+          "【这桌调查员和故事的牵连——在合适的时候让它们浮出水面】",
+          ...(s.hooks ?? []).map((h) => `- ${h.name}：${h.text}`),
+        ]
+      : []),
     "",
     "人物的动机、秘密、所知与谎言用 npc_card 查；地点的线索用 place_card 查；还差哪些线索用 gap_view 查。玩家拿到一条线索时用 discover_clue 记下它的 id。",
   ].join("\n");

@@ -63,12 +63,13 @@ describe("prep tools", () => {
 
   test("short sections are written whole, lists item by item, plus read_draft/check/finish", () => {
     const names = prepTools(new ScenarioPrep(), () => {}).map((t) => t.name);
-    for (const s of LIST_SECTIONS) {
+    for (const s of LIST_SECTIONS.filter((x) => x !== "hooks")) {
       expect(names).toContain(`put_${s}`);
       expect(names).toContain(`remove_${s}`);
       expect(names).not.toContain(`write_${s}`);
     }
     expect(names).toContain("write_truth");
+    expect(names).not.toContain("put_hooks"); // only an adaptation writes hooks
     expect(names.slice(-3)).toEqual(["read_draft", "check", "finish"]);
     expect(PREP_TOOLS.map((t) => t.replace("mcp__prep__", ""))).toEqual(names);
   });
@@ -79,7 +80,7 @@ describe("prep tools", () => {
     const tools = prepTools(prep, (s) => (finished = s));
     expect(await call(tools, "finish")).toMatchObject({ isError: true });
     for (const k of SECTIONS)
-      if ((LIST_SECTIONS as readonly string[]).includes(k))
+      if (k !== "hooks" && (LIST_SECTIONS as readonly string[]).includes(k))
         for (const item of SCENARIO[k] as unknown[]) await call(tools, `put_${k}`, { item });
       else await call(tools, `write_${k}`, { value: SCENARIO[k] });
     expect(await call(tools, "check")).not.toHaveProperty("isError");
