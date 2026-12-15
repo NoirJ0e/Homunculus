@@ -17,6 +17,19 @@ export interface Ledger {
   readonly triggered?: readonly string[];
   /** #96 — DM narrations since the last clue was found (the stall signal). */
   readonly quietBeats?: number;
+  /** #97 — NPCs dead / places destroyed. */
+  readonly lost?: readonly string[];
+  /** #97 — clue id → carriers it moved to when its carrier was lost. */
+  readonly moved?: Readonly<Record<string, readonly string[]>>;
+}
+
+/** Where a clue can be found NOW: its written carriers minus the lost ones,
+ *  plus wherever it moved (#97). */
+export function liveCarriers(c: Clue, ledger: Ledger): string[] {
+  const lost = ledger.lost ?? [];
+  return [...new Set([...c.carriers, ...(ledger.moved?.[c.id] ?? [])])].filter(
+    (k) => !lost.includes(k),
+  );
 }
 
 /** This many narrations without a new clue = the table is stuck (#96). */
@@ -71,9 +84,10 @@ export function scenarioBrief(s: Scenario): string {
 export function npcCard(s: Scenario, id: string, ledger: Ledger): string | undefined {
   const n = s.npcs.find((x) => x.id === id);
   if (!n) return undefined;
-  const carried = s.clues.filter((c) => c.carriers.includes(id));
+  const carried = s.clues.filter((c) => liveCarriers(c, ledger).includes(id));
+  const dead = (ledger.lost ?? []).includes(id);
   return [
-    `【${n.name}】(${n.id})`,
+    `【${n.name}】(${n.id})${dead ? `——已死亡。留下：${n.onDeath.remains}` : ""}`,
     `动机：${n.motive}`,
     `资源：${n.resources}`,
     `秘密：${n.secret}`,
@@ -91,10 +105,11 @@ export function npcCard(s: Scenario, id: string, ledger: Ledger): string | undef
 export function placeCard(s: Scenario, id: string, ledger: Ledger): string | undefined {
   const l = s.locations.find((x) => x.id === id);
   if (!l) return undefined;
-  const carried = s.clues.filter((c) => c.carriers.includes(id));
+  const carried = s.clues.filter((c) => liveCarriers(c, ledger).includes(id));
+  const gone = (ledger.lost ?? []).includes(id);
   const horror = s.horror.filter((h) => h.at === id);
   return [
-    `【${l.name}】(${l.id})`,
+    `【${l.name}】(${l.id})${gone ? `——已被毁。残留：${l.onDestroyed.remains}` : ""}`,
     l.description,
     ...horror.map((h) => `恐怖时刻：${h.text}`),
     `被毁后：${l.onDestroyed.remains}`,
@@ -116,10 +131,12 @@ export function gapView(s: Scenario, ledger: Ledger): string {
       const open = own.filter((c) => !ledger.discovered.includes(c.id));
       return [
         `${r.id}「${r.text}」：已发现 ${found.length}/${own.length}`,
-        ...open.map(
-          (c) =>
-            `  · 未发现 ${c.id}，在 ${c.carriers.map((k) => `${nameOf(s, k)}(${k})`).join("、")}`,
-        ),
+        ...open.map((c) => {
+          const at = liveCarriers(c, ledger);
+          return at.length > 0
+            ? `  · 未发现 ${c.id}，在 ${at.map((k) => `${nameOf(s, k)}(${k})`).join("、")}`
+            : `  · 未发现 ${c.id}，已经没有活着的载体了`;
+        }),
       ].join("\n");
     })
     .join("\n");
@@ -258,5 +275,61 @@ export function noteBeat(s: Scenario, ledger: Ledger): { ledger: Ledger; hint?: 
         ? `可以触发主动节点 ${candidate.id}（${candidate.when} → ${candidate.who}）：trigger_proactive。`
         : "") +
       (clock ? `也可以推进时钟 ${clock.id}：advance_clock。` : ""),
+  };
+}
+
+// ── #97 刁民耐受: losing a carrier ───────────────────────────────────────────
+
+/**
+ * An NPC died or a place was destroyed. Its clues follow the moves the
+ * scenario wrote (onDeath / onDestroyed); the DM gets what is left behind,
+ * where each clue went, any clue now with nowhere to be found, and the
+ * proactive nodes that answer a killing or a burning.
+ */
+export function loseCarrier(
+  s: Scenario,
+  ledger: Ledger,
+  id: string,
+): { ok: true; ledger: Ledger; text: string } | { ok: false; text: string } {
+  const npc = s.npcs.find((n) => n.id === id);
+  const place = s.locations.find((l) => l.id === id);
+  if (!npc && !place) return { ok: false, text: `没有人物或地点「${id}」。` };
+  if ((ledger.lost ?? []).includes(id))
+    return { ok: false, text: `「${nameOf(s, id)}」已经记为失去了。` };
+  const lost = npc ? npc.onDeath : place!.onDestroyed;
+  const moved: Record<string, readonly string[]> = { ...ledger.moved };
+  const carried = s.clues.filter((c) => liveCarriers(c, ledger).includes(id));
+  const lines: string[] = [];
+  for (const c of carried) {
+    const to = lost.moves[c.id];
+    if (to !== undefined && !(ledger.lost ?? []).includes(to)) {
+      moved[c.id] = [...(moved[c.id] ?? []), to];
+      lines.push(`- ${c.id} 转到 ${nameOf(s, to)}(${to})`);
+    }
+  }
+  const next: Ledger = { ...ledger, lost: [...(ledger.lost ?? []), id], moved };
+  const stranded = carried.filter(
+    (c) => !next.discovered.includes(c.id) && liveCarriers(c, next).length === 0,
+  );
+  const answer = s.proactive.filter(
+    (p) => p.trigger === "killed" && !(ledger.triggered ?? []).includes(p.id),
+  );
+  return {
+    ok: true,
+    ledger: next,
+    text: [
+      `已记下：${nameOf(s, id)}${npc ? "死了" : "被毁了"}。留下的：${lost.remains}`,
+      ...(lines.length > 0 ? ["线索的去向（照这个在叙事里安排）：", ...lines] : []),
+      ...(stranded.length > 0
+        ? [
+            `这些线索已经没有地方能找到了：${stranded.map((c) => c.id).join("、")}——用 gap_view 看还剩哪些路，必要时 trigger_proactive。`,
+          ]
+        : []),
+      ...(answer.length > 0
+        ? [
+            `世界会对此做出反应，可以触发：${answer.map((p) => `${p.id}（${p.when} → ${p.who}）`).join("；")}`,
+          ]
+        : []),
+    ].join("\n"),
   };
 }

@@ -12,6 +12,7 @@ import {
   discoverClue,
   EMPTY_LEDGER,
   gapView,
+  loseCarrier,
   noteBeat,
   npcCard,
   placeCard,
@@ -94,6 +95,18 @@ export function scenarioTools(
       },
     ),
     tool(
+      "lose_carrier",
+      "一个人物死了、或一个地点被毁了：按团本写好的去向迁移线索，返回留下了什么、线索去了哪、有没有线索因此断了、世界会怎么反应。玩家杀人、放火、炸房子之后立刻调用。",
+      { id: z.string() },
+      async (a) => {
+        const r = read();
+        if (!r) return none;
+        const d = loseCarrier(r.s, r.ledger, a.id);
+        if (d.ok) store.setLedger(campaign, d.ledger);
+        return text(d.text, !d.ok);
+      },
+    ),
+    tool(
       "trigger_proactive",
       "让一个主动节点发生：谁上门、带来哪些线索。玩家卡住、迟迟拿不到某个结论、杀了人、闹大时用（每个只能用一次）。",
       { id: z.string() },
@@ -143,6 +156,7 @@ export const SCENARIO_TOOLS = [
   "place_card",
   "gap_view",
   "advance_clock",
+  "lose_carrier",
   "trigger_proactive",
   "discover_clue",
 ].map((t) => `mcp__scenario__${t}`);
