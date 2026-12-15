@@ -31,10 +31,22 @@ export class AgentNpc implements NpcPort {
       transcript: ctx.transcript,
       ...(ctx.extraInstructions !== undefined && { extraInstructions: ctx.extraInstructions }),
     });
-    const prose = (await this.deps.generate(prompt)).trim();
+    const prose = dropNoteToSelf((await this.deps.generate(prompt)).trim());
     // The prompt says 「回复空（什么都不输出）」— models sometimes answer the
     // literal 「空」 (live, 2026-12-02); that is a pass, not a line.
     if (prose.length === 0 || /^[（(]?空[）)]?$/.test(prose)) return { kind: "pass" };
     return { kind: "speak", prose };
   }
+}
+
+/**
+ * A model reply that opens with an English note-to-self before the line
+ * ("I need to stay in character…" — seen in a #105 rehearsal) shows the table
+ * the agent's reasoning. Drop leading lines without CJK when CJK follows; a
+ * reply with no CJK at all is kept as is (a character may well speak English).
+ */
+export function dropNoteToSelf(reply: string): string {
+  const lines = reply.split("\n");
+  const first = lines.findIndex((l) => /[\u3400-\u9fff]/.test(l));
+  return first <= 0 ? reply : lines.slice(first).join("\n").trim();
 }

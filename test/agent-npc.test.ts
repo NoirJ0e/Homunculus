@@ -63,3 +63,10 @@ describe("#21 buildNpcPrompt — pure assembly", () => {
     expect(prompt).toContain("酒馆的门被一脚踹开。");
   });
 });
+
+test("#105 an English note-to-self in front of the line never reaches the table", async () => {
+  const { dropNoteToSelf } = await import("../src/adapters/agent-sdk/agent-npc.js");
+  expect(dropNoteToSelf("I need to stay in character.\n\n「我不知道。」")).toBe("「我不知道。」");
+  expect(dropNoteToSelf("「我不知道。」\nI won't say.")).toBe("「我不知道。」\nI won't say.");
+  expect(dropNoteToSelf("Good evening, gentlemen.")).toBe("Good evening, gentlemen.");
+});
