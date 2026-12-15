@@ -70,6 +70,11 @@ export interface OnLost {
 export interface Lie {
   /** What they lie about (a fact or clue id). */
   readonly about: string;
+  /** What they actually SAY instead — the cover story (#105: cards that only
+   *  held the truth left the NPC to improvise a lie, and it gave itself away
+   *  in the first line). It should hold up against common sense, so only the
+   *  evidence in `exposedBy` breaks it. */
+  readonly cover: string;
   readonly why: string;
   /** Clue ids that expose it. */
   readonly exposedBy: readonly string[];

@@ -34,7 +34,9 @@ describe("what the DM reads", () => {
   test("an NPC card: motive, secret, lies, reactions, what they carry", () => {
     const c = npcCard(SCENARIO, "butler", EMPTY_LEDGER)!;
     expect(c).toContain("秘密：收了教团的钱");
-    expect(c).toContain("谎言：关于 f3——怕丢命（能拆穿：c7）");
+    expect(c).toContain(
+      "谎言：关于 f3，对外说「我在码头干了二十年，教团的人我一个不认识，那天夜里我在家睡觉。」——怕丢命（能拆穿：c7）",
+    );
     expect(c).toContain("反应：被问到账本 → 去灯塔报信");
     expect(c).toMatch(/- c2［social\/core］→ 结论 r1：管家说漏嘴提到账本（通向 账房\(office\)）/);
     expect(c).toContain("c7［social/bonus/需心理学］");

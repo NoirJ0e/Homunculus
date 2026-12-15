@@ -154,9 +154,15 @@ export function checkScenario(s: Scenario): Violation[] {
   // ── npc ──────────────────────────────────────────────────────────────────
   for (const n of s.npcs) {
     if (n.knows.length === 0) bad("npc", `人物「${n.id}」什么都不知道，问话没有抓手。`);
-    for (const l of n.lies)
+    for (const l of n.lies) {
       if (l.exposedBy.length === 0)
         bad("npc", `人物「${n.id}」关于「${l.about}」的谎言没有任何线索能拆穿。`);
+      if (!l.cover?.trim())
+        bad(
+          "npc",
+          `人物「${n.id}」关于「${l.about}」的谎言没写对外说法（cover）：他嘴上到底怎么说？不写的话扮演时只能现编，一开口就露馅。`,
+        );
+    }
   }
 
   // ── clock ────────────────────────────────────────────────────────────────

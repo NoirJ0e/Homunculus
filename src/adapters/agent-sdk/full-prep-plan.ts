@@ -62,7 +62,7 @@ export const FULL_PREP_STAGES: readonly PrepStage[] = [
     finish: false,
     brief: [
       "你是专家组里的「人物与派系」作者。先 read_draft 读真相与反派写好的部分。",
-      "- 写 4–5 个人物：动机、资源、秘密、知道什么（引用事实 id）、撒什么谎（及什么能拆穿——线索还没写，exposedBy 先填你打算让线索作者写的线索 id，如 c_x）、遇到什么会做出什么反应、死了留下什么。",
+      "- 写 4–5 个人物：动机、资源、秘密、知道什么（引用事实 id）、撒什么谎（写清他嘴上实际怎么说 cover——要经得起常识追问；以及什么能拆穿——线索还没写，exposedBy 先填你打算让线索作者写的线索 id，如 c_x）、遇到什么会做出什么反应、死了留下什么。",
       "- 人物之间要有矛盾：至少两个人在争同一样东西；至少一个第三方，既可能是盟友也可能是威胁。",
       "- 每个人物都要有一个让人记得住的具体细节。",
       "- 死后迁移（onDeath.moves）先留空，线索作者会补。",
@@ -293,7 +293,7 @@ export function buildNpcActorPrompt(s: Scenario, npcId: string): string {
     `你知道的事：${n.knows.map((k) => factText(s, k)).join("；") || "没什么特别的"}`,
     ...n.lies.map(
       (l) =>
-        `你会在这件事上撒谎：${factText(s, l.about)}——因为${l.why}。只有对方拿出这些证据时才松口：${l.exposedBy
+        `被问到「${factText(s, l.about)}」时，你的说法是：${l.cover}（因为${l.why}）。只有对方拿出这些证据时才松口：${l.exposedBy
           .map((c) => factText(s, c))
           .join("；")}`,
     ),
@@ -326,7 +326,7 @@ export function buildRehearsalJudgePrompt(s: Scenario, npcId: string, transcript
   return [
     `下面是人物「${n.name}」（${n.id}）被调查员审问的记录。对照他的人物卡，看这个人物在跑团时撑不撑得住。`,
     `秘密：${n.secret}`,
-    `谎言：${n.lies.map((l) => `${factText(s, l.about)}（拆穿：${l.exposedBy.join("、")}）`).join("；") || "无"}`,
+    `谎言：${n.lies.map((l) => `关于「${factText(s, l.about)}」，对外说「${l.cover}」（拆穿：${l.exposedBy.join("、")}）`).join("；") || "无"}`,
     `应能从他身上拿到的线索：${carried.map((c) => `${c.id}（${c.tier}）${c.text}`).join("；") || "无"}`,
     "",
     transcript,

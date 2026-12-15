@@ -53,7 +53,8 @@ const SCHEMAS = {
       knows: ids.describe("知道的事实或线索 id"),
       lies: z.array(
         z.object({
-          about: z.string(),
+          about: z.string().describe("他在哪件事上撒谎（事实或线索 id）"),
+          cover: z.string().describe("他嘴上实际怎么说——要经得起常识追问，只有拿出证据才拆得穿"),
           why: z.string(),
           exposedBy: ids.describe("能拆穿它的线索 id"),
         }),

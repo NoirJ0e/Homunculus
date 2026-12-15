@@ -124,8 +124,17 @@ describe("npc — every one worth talking to", () => {
       "「priest」什么都不知道",
     );
   });
+  test("a lie with no cover story — the NPC would have to make one up", () => {
+    const s = npc(SCENARIO, "butler", {
+      lies: [{ about: "f3", cover: " ", why: "怕", exposedBy: ["c7"] }],
+    });
+    expect(messages(s).join()).toContain("没写对外说法（cover）");
+  });
+
   test("a lie nothing can expose", () => {
-    const s = npc(SCENARIO, "butler", { lies: [{ about: "f3", why: "怕", exposedBy: [] }] });
+    const s = npc(SCENARIO, "butler", {
+      lies: [{ about: "f3", cover: "不知道", why: "怕", exposedBy: [] }],
+    });
     expect(messages(s).join()).toContain("没有任何线索能拆穿");
   });
 });

@@ -128,7 +128,14 @@ export const SCENARIO: Scenario = {
       resources: "钥匙",
       secret: "收了教团的钱",
       knows: ["f1", "c2"],
-      lies: [{ about: "f3", why: "怕丢命", exposedBy: ["c7"] }],
+      lies: [
+        {
+          about: "f3",
+          cover: "我在码头干了二十年，教团的人我一个不认识，那天夜里我在家睡觉。",
+          why: "怕丢命",
+          exposedBy: ["c7"],
+        },
+      ],
       reactsTo: [{ trigger: "被问到账本", action: "去灯塔报信" }],
       onDeath: { remains: "口袋里的便条", moves: { c2: "office" } },
     },

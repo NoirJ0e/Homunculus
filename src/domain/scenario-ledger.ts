@@ -100,7 +100,10 @@ export function npcCard(s: Scenario, id: string, ledger: Ledger): string | undef
     `资源：${n.resources}`,
     `秘密：${n.secret}`,
     `知道：${n.knows.join("、") || "无"}`,
-    ...n.lies.map((l) => `谎言：关于 ${l.about}——${l.why}（能拆穿：${l.exposedBy.join("、")}）`),
+    ...n.lies.map(
+      (l) =>
+        `谎言：关于 ${l.about}，对外说「${l.cover}」——${l.why}（能拆穿：${l.exposedBy.join("、")}）`,
+    ),
     ...n.reactsTo.map((r) => `反应：${r.trigger} → ${r.action}`),
     `死后：${n.onDeath.remains}`,
     ...notesOn(ledger, id),

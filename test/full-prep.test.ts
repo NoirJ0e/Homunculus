@@ -147,7 +147,7 @@ describe("#105 NPC rehearsal", () => {
     expect(actor).toContain("你在扮演「沈管家」");
     expect(actor).toContain("秘密：收了教团的钱");
     expect(actor).toContain(
-      "你会在这件事上撒谎：沈管家收了教团的钱——因为怕丢命。只有对方拿出这些证据时才松口：管家袖口里的银元",
+      "被问到「沈管家收了教团的钱」时，你的说法是：我在码头干了二十年，教团的人我一个不认识，那天夜里我在家睡觉。（因为怕丢命）。只有对方拿出这些证据时才松口：管家袖口里的银元",
     );
     expect(actor).toContain("遇到「被问到账本」时，你会：去灯塔报信");
     const asker = buildInterrogatorPrompt(SCENARIO, "butler");
