@@ -122,29 +122,33 @@ async function main(): Promise<void> {
 
   const used: Record<string, number> = {};
   const deadline = Date.now() + minutes * 60_000;
-  try {
-    for await (const msg of dmQueryStream(
-      table.referee,
-      table.systemPrompt,
-      { system: "coc7", resolver: new ExactSkillResolver() },
-      { server: createScenarioMcpServer(store, camp), onNarrate: scenarioBeat(store, camp) },
-    )) {
-      for (const ev of messageToTraceEvents("aidm", runId, msg)) {
-        if (ev.kind === "tool-use") {
-          const name = ev.tool.replace(/^mcp__\w+__/, "");
-          used[name] = (used[name] ?? 0) + 1;
-          step(`🔧 ${name}(${trunc(JSON.stringify(ev.args), 160)})`);
-        } else if (ev.kind === "tool-result") step(`↩️ ${trunc(ev.result, 240)}`);
-        else if (ev.kind === "error") step(`💥 ${ev.error}`);
+  // Like production's runDmDriver: a DM query that ends its turn is started
+  // again until the time is up.
+  let queries = 0;
+  while (Date.now() < deadline) {
+    queries += 1;
+    try {
+      for await (const msg of dmQueryStream(
+        table.referee,
+        table.systemPrompt,
+        { system: "coc7", resolver: new ExactSkillResolver() },
+        { server: createScenarioMcpServer(store, camp), onNarrate: scenarioBeat(store, camp) },
+      )) {
+        for (const ev of messageToTraceEvents("aidm", runId, msg)) {
+          if (ev.kind === "tool-use") {
+            const name = ev.tool.replace(/^mcp__\w+__/, "");
+            used[name] = (used[name] ?? 0) + 1;
+            step(`🔧 ${name}(${trunc(JSON.stringify(ev.args), 160)})`);
+          } else if (ev.kind === "tool-result") step(`↩️ ${trunc(ev.result, 240)}`);
+          else if (ev.kind === "error") step(`💥 ${ev.error}`);
+        }
+        if (Date.now() > deadline) break;
       }
-      if (Date.now() > deadline) {
-        step(`\n⏰ ${minutes} 分钟到，停止。`);
-        break;
-      }
+    } catch (e) {
+      step(`\n💥 DM query 抛错：${(e as Error)?.stack ?? String(e)}`);
     }
-  } catch (e) {
-    step(`\n💥 DM query 抛错：${(e as Error)?.stack ?? String(e)}`);
   }
+  step(`\n⏰ ${minutes} 分钟到，停止（DM query 共 ${queries} 次）。`);
 
   // ── report ───────────────────────────────────────────────────────────────
   const ledger = store.ledger(camp) ?? EMPTY_LEDGER;

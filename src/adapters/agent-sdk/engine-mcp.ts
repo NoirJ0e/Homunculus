@@ -36,10 +36,13 @@ export interface DmSkillOptions {
 export function dmTools(
   referee: Referee,
   skills?: DmSkillOptions,
-  /** #96 — told of every narration; may return an engine nudge to append. */
+  /** #96 — told of every narration; may return an engine nudge to append.
+   *  Present = the campaign runs a scenario (ADR-0017): the template spine
+   *  tools are left out entirely — allowedTools doesn't restrict under
+   *  bypassPermissions, and a live DM did call the bare advance_clock. */
   onNarrate?: () => string | undefined,
 ): SdkMcpToolDefinition<any>[] {
-  return [
+  const all = [
     tool(
       "narrate",
       "AIDM 发叙事：把一段散文落到指定场景的记录并广播给在场者。仅 DM 可用。",
@@ -153,6 +156,8 @@ export function dmTools(
       },
     ),
   ];
+  const spine = new Set(["advance_milestone", "discover_lead", "advance_clock"]);
+  return onNarrate ? all.filter((t) => !spine.has(t.name)) : all;
 }
 
 /**

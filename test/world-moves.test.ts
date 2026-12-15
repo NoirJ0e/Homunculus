@@ -141,3 +141,16 @@ describe("endings — a win is a win (#101 bench finding)", () => {
     );
   });
 });
+
+test("with a scenario the engine server has no bare spine tools to call by mistake (#101)", () => {
+  const ref = {} as never;
+  const legacy = dmTools(ref).map((t) => t.name);
+  expect(legacy).toEqual(
+    expect.arrayContaining(["advance_clock", "discover_lead", "advance_milestone"]),
+  );
+  const staged = dmTools(ref, undefined, () => undefined).map((t) => t.name);
+  expect(staged).not.toContain("advance_clock");
+  expect(staged).not.toContain("discover_lead");
+  expect(staged).not.toContain("advance_milestone");
+  expect(staged).toContain("narrate");
+});
