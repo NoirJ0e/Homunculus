@@ -110,7 +110,7 @@ describe("adapting through the prep tools", () => {
     expect(PREP_TOOLS).not.toContain("mcp__prep__put_hooks");
     const call = (name: string, args: unknown) =>
       tools.find((t) => t.name === name)!.handler(args as never, undefined);
-    for (const item of HOOKS) await call("put_hooks", { item });
+    await call("put_hooks", { items: HOOKS });
     await call("finish", {});
     expect(done?.hooks).toEqual(HOOKS);
     expect(done?.npcs).toEqual(SCENARIO.npcs);

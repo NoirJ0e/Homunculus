@@ -20,6 +20,7 @@ const t0 = Date.now();
 let stageStart = t0;
 let calls: string[] = [];
 let redTeam = "";
+let truthVerdict = "";
 let current = "";
 const flush = () => {
   if (!current) return;
@@ -35,7 +36,7 @@ const scenario = await createFullPrep({
     stageStart = Date.now();
     calls = [];
   },
-  onMessage: (stage, m) => {
+  onMessage: (_stage, m) => {
     const msg = m as {
       type: string;
       message?: { content?: Array<{ type: string; name?: string; text?: string }> };
@@ -43,13 +44,17 @@ const scenario = await createFullPrep({
     if (msg.type !== "assistant") return;
     for (const b of msg.message?.content ?? []) {
       if (b.type === "tool_use" && b.name) calls.push(b.name.replace("mcp__prep__", ""));
-      if (b.type === "text" && stage.id === "redteam") redTeam += b.text ?? "";
     }
+  },
+  onReport: (kind, text) => {
+    if (kind === "truth") truthVerdict = text;
+    else redTeam = text;
   },
 })(seed);
 flush();
 console.log(`\n总耗时 ${((Date.now() - t0) / 60000).toFixed(1)} 分钟`);
-console.log(`\n===== 刁民红队清单 =====\n${redTeam.trim()}\n`);
+console.log(`\n===== 真相评审 =====\n${truthVerdict.trim()}\n`);
+console.log(`\n===== 红队 + 人物自演清单 =====\n${redTeam.trim()}\n`);
 if (!scenario) {
   console.log("❌ 没交稿");
   process.exit(1);

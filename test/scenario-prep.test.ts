@@ -81,7 +81,8 @@ describe("prep tools", () => {
     expect(await call(tools, "finish")).toMatchObject({ isError: true });
     for (const k of SECTIONS)
       if (k !== "hooks" && (LIST_SECTIONS as readonly string[]).includes(k))
-        for (const item of SCENARIO[k] as unknown[]) await call(tools, `put_${k}`, { item });
+        for (let i = 0; i < (SCENARIO[k] as unknown[]).length; i += 5)
+          await call(tools, `put_${k}`, { items: (SCENARIO[k] as unknown[]).slice(i, i + 5) });
       else await call(tools, `write_${k}`, { value: SCENARIO[k] });
     expect(await call(tools, "check")).not.toHaveProperty("isError");
     await call(tools, "finish");
@@ -96,4 +97,12 @@ test("the prompt carries the seed and the principles, not any investigator", () 
   expect(p).toContain("至少 3 条线索");
   expect(p).toContain("核心线索不设检定");
   expect(p).toContain("不要写具体的调查员");
+});
+
+test("a put writes a small batch and reports each item", async () => {
+  const prep = new ScenarioPrep();
+  const put = prepTools(prep, () => {}).find((t) => t.name === "put_npcs")!;
+  const r = JSON.stringify(await put.handler({ items: SCENARIO.npcs } as never, undefined));
+  expect(r).toContain("已加入人物「butler」");
+  expect(r).toContain("已加入人物「priest」（现有 2 条）");
 });

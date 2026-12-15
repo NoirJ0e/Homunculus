@@ -40,6 +40,8 @@ export function createFullPrep(
     /** Told when each stage starts (the table shows it). */
     readonly onStage?: (stage: PrepStage, index: number, of: number) => void;
     readonly onMessage?: (stage: PrepStage, message: unknown) => void;
+    /** The truth judge's verdict and the merged red-team + rehearsal report. */
+    readonly onReport?: (kind: "truth" | "review", text: string) => void;
   } = {},
 ): FullPrep {
   return async (seed, onStage) => {
@@ -157,6 +159,7 @@ export function createFullPrep(
           { only: [], check: false, finish: false },
           1,
         ).catch(() => "");
+        opts.onReport?.("truth", verdict);
         prep.adopt(written[parseTruthPick(verdict, written.length) - 1]!);
         continue;
       }
@@ -194,6 +197,7 @@ export function createFullPrep(
         continue;
       }
 
+      if (stage.id === "revise") opts.onReport?.("review", redTeam);
       await run(
         stage,
         prep,

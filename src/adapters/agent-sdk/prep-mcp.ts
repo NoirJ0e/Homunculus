@@ -139,7 +139,15 @@ const text = (t: string, error = false) => ({
   ...(error && { isError: true }),
 });
 
-/** Sections written whole (short); the rest are lists written item by item. */
+/**
+ * Items per put call. One-at-a-time was the fix for look-alike-character
+ * typos in long batches — on claude-sonnet-4-6. On the 5.x models small
+ * batches are clean and save turns (#99: full prep spent 8.5 minutes writing
+ * 28 clues one call each).
+ */
+export const PUT_BATCH = 5;
+
+/** Sections written whole (short); the rest are lists written in small batches. */
 const WHOLE = SECTIONS.filter(
   (k): k is Exclude<SectionName, ListSection> => !(LIST_SECTIONS as readonly string[]).includes(k),
 );
@@ -178,9 +186,17 @@ export function prepTools(
     .flatMap((section) => [
       tool(
         `put_${section}`,
-        `加入一条（同 id 则替换）。一次只写一条。${HINT[section]}`,
-        { item: (SCHEMAS[section] as z.ZodArray<z.ZodType>).element },
-        async (a: { item: unknown }) => text(prep.put(section, a.item as ListItem<typeof section>)),
+        `加入或替换（同 id 则替换）1–${PUT_BATCH} 条。${HINT[section]}`,
+        {
+          items: z
+            .array((SCHEMAS[section] as z.ZodArray<z.ZodType>).element)
+            .min(1)
+            .max(PUT_BATCH),
+        },
+        async (a: { items: unknown[] }) =>
+          text(
+            a.items.map((item) => prep.put(section, item as ListItem<typeof section>)).join("\n"),
+          ),
       ),
       tool(
         `remove_${section}`,

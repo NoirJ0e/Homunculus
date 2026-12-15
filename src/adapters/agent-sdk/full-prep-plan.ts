@@ -167,7 +167,7 @@ export function buildStagePrompt(seed: PrepSeed, stage: PrepStage, redTeam?: str
     ...stage.brief,
     ...(redTeam ? ["", "【刁民红队的问题清单】", redTeam] : []),
     "",
-    "所有 id 用简短的英文小写，引用要和已有的一致。用 put_* 一次写一条（同 id 就是替换）。全程只用工具推进，不需要输出别的文字" +
+    "所有 id 用简短的英文小写，引用要和已有的一致。用 put_* 一次写 1–5 条（同 id 就是替换）。全程只用工具推进，不需要输出别的文字" +
       (stage.sections.length === 0 ? "，最后输出问题清单。" : "。"),
   ].join("\n");
 }
