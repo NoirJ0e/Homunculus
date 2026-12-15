@@ -34,6 +34,7 @@ npm run e2e               # Playwright smoke against the fake DM (needs vp build
 | `HUMAN_ID` / `HUMAN_NAME` | optional | Your seat id and name (default `player` / `玩家`). |
 | `DATA_DIR` | optional | File-store root (default `./data`, gitignored). |
 | `OPENROUTER_KEY` | optional | Check-name judge (ADR-0015, TypeSafe Jev): maps a non-standard check name (目击) to the standard entry (侦查). Unset → exact standard names only; others are refused with the list. |
+| `PREP_MODEL` | optional | Model for scenario prep (ADR-0017). Default `claude-sonnet-5`; the SDK default (claude-sonnet-4-6) writes look-alike-character typos into long Chinese scenarios. |
 | `HOMUNCULUS_DEFAULT_ARCHETYPE` | optional | Default AI-seat / genesis archetype (default `战士`). |
 
 The server binds loopback by default and has no auth — it is a single-player app.

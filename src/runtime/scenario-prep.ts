@@ -5,7 +5,11 @@ import { checkScenario, type Violation } from "../domain/scenario-check.js";
  * scenario-prep.ts — a 母本 written section by section (ADR-0017, #93).
  *
  * The prep agent fills the sections in any order and may rewrite any of them
- * as often as it likes — writing a scenario is drafting, not a one-way DAG
+ * as often as it likes. List sections (people, places, clues…) are written ONE
+ * ITEM per call, upserted by id: a live run that wrote five NPCs in one go
+ * came back with look-alike-character typos (泊位 → 泸位); short calls don't.
+ * `render` gives the agent the whole draft to proofread before it finishes.
+ * It may do this — writing a scenario is drafting, not a one-way DAG
  * like character creation. What it cannot do is finish a scenario the engine
  * rejects: `check` runs every rule of `scenario-check.ts` and `finish` only
  * succeeds with no violations. The agent gets the reasons and fixes them.
@@ -46,6 +50,20 @@ const LABEL: Record<SectionName, string> = {
   opening: "开场节点",
 };
 
+/** Sections that are lists of id'd items, written one item at a time. */
+export const LIST_SECTIONS = [
+  "revelations",
+  "npcs",
+  "locations",
+  "clues",
+  "clocks",
+  "proactive",
+  "horror",
+  "endings",
+] as const;
+export type ListSection = (typeof LIST_SECTIONS)[number];
+export type ListItem<K extends ListSection> = Scenario[K][number];
+
 export type CheckReply =
   | { readonly ok: true; readonly text: string }
   | { readonly ok: false; readonly text: string; readonly violations: readonly Violation[] };
@@ -64,6 +82,31 @@ export class ScenarioPrep {
         ? `还没写：${missing.map((s) => LABEL[s]).join("、")}。`
         : "全部写齐，可以 check。")
     );
+  }
+
+  /** Add an item to a list section, or replace the one with the same id. */
+  put<K extends ListSection>(section: K, item: ListItem<K>): string {
+    const list = ((this.draft[section] as ListItem<K>[] | undefined) ?? []).filter(
+      (x) => x.id !== item.id,
+    );
+    const replaced = list.length < ((this.draft[section] as unknown[] | undefined)?.length ?? 0);
+    this.draft[section] = [...list, item];
+    return `${replaced ? "已替换" : "已加入"}${LABEL[section]}「${item.id}」（现有 ${list.length + 1} 条）。`;
+  }
+
+  /** Drop an item from a list section. */
+  remove(section: ListSection, id: string): string {
+    const list = (this.draft[section] as { id: string }[] | undefined) ?? [];
+    if (!list.some((x) => x.id === id)) return `${LABEL[section]}里没有「${id}」。`;
+    this.draft[section] = list.filter((x) => x.id !== id);
+    return `已删除${LABEL[section]}「${id}」。`;
+  }
+
+  /** The whole draft as readable text, for the agent to proofread. */
+  render(): string {
+    return SECTIONS.filter((k) => this.draft[k] !== undefined)
+      .map((k) => `## ${LABEL[k]}\n${JSON.stringify(this.draft[k], null, 1)}`)
+      .join("\n\n");
   }
 
   missing(): SectionName[] {

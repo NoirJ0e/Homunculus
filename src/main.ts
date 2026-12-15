@@ -211,7 +211,7 @@ console.log(`[skills] check names: ${cfg.openrouterKey ? "exact + Jev judge" : "
 const prep = createPrepCoordinator({
   library,
   store: scenarios,
-  quickPrep: createQuickPrep(),
+  quickPrep: createQuickPrep({ model: cfg.prepModel }),
   announce: (campaign, text) => say(roomOf(campaign, "main"), SYSTEM, text),
   newId: () => randomUUID().slice(0, 8),
   now: () => new Date(),

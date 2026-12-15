@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { Scenario } from "../src/domain/scenario.js";
-import { ScenarioPrep, SECTIONS } from "../src/runtime/scenario-prep.js";
+import { LIST_SECTIONS, ScenarioPrep, SECTIONS } from "../src/runtime/scenario-prep.js";
 import { prepTools, PREP_TOOLS } from "../src/adapters/agent-sdk/prep-mcp.js";
 import { buildPrepPrompt } from "../src/adapters/agent-sdk/prep-prompt.js";
 import { SCENARIO } from "./fixtures/scenario.js";
@@ -30,6 +30,18 @@ describe("ScenarioPrep", () => {
     expect(done.ok && done.scenario).toEqual(SCENARIO);
   });
 
+  test("list sections take one item at a time, upserted by id; remove drops one", () => {
+    const p = new ScenarioPrep();
+    const [a, b] = SCENARIO.npcs;
+    expect(p.put("npcs", a!)).toBe("已加入人物「butler」（现有 1 条）。");
+    expect(p.put("npcs", b!)).toBe("已加入人物「priest」（现有 2 条）。");
+    expect(p.put("npcs", { ...a!, name: "沈老管家" })).toBe("已替换人物「butler」（现有 2 条）。");
+    expect(p.remove("npcs", "priest")).toBe("已删除人物「priest」。");
+    expect(p.remove("npcs", "priest")).toBe("人物里没有「priest」。");
+    expect(p.render()).toContain("沈老管家");
+    expect(p.render()).not.toContain("林神父");
+  });
+
   test("violations come back with reasons; a rewrite fixes them", () => {
     const p = new ScenarioPrep();
     writeAll(p, { ...SCENARIO, proactive: [] });
@@ -49,14 +61,16 @@ describe("prep tools", () => {
   const call = async (tools: ReturnType<typeof prepTools>, name: string, args: unknown = {}) =>
     tools.find((t) => t.name === name)!.handler(args as never, undefined);
 
-  test("one writer per section, plus check and finish", () => {
-    const tools = prepTools(new ScenarioPrep(), () => {});
-    expect(tools.map((t) => t.name)).toEqual([
-      ...SECTIONS.map((s) => `write_${s}`),
-      "check",
-      "finish",
-    ]);
-    expect(PREP_TOOLS).toHaveLength(SECTIONS.length + 2);
+  test("short sections are written whole, lists item by item, plus read_draft/check/finish", () => {
+    const names = prepTools(new ScenarioPrep(), () => {}).map((t) => t.name);
+    for (const s of LIST_SECTIONS) {
+      expect(names).toContain(`put_${s}`);
+      expect(names).toContain(`remove_${s}`);
+      expect(names).not.toContain(`write_${s}`);
+    }
+    expect(names).toContain("write_truth");
+    expect(names.slice(-3)).toEqual(["read_draft", "check", "finish"]);
+    expect(PREP_TOOLS.map((t) => t.replace("mcp__prep__", ""))).toEqual(names);
   });
 
   test("finish hands over the scenario only once it passes", async () => {
@@ -64,7 +78,10 @@ describe("prep tools", () => {
     const prep = new ScenarioPrep();
     const tools = prepTools(prep, (s) => (finished = s));
     expect(await call(tools, "finish")).toMatchObject({ isError: true });
-    for (const k of SECTIONS) await call(tools, `write_${k}`, { value: SCENARIO[k] });
+    for (const k of SECTIONS)
+      if ((LIST_SECTIONS as readonly string[]).includes(k))
+        for (const item of SCENARIO[k] as unknown[]) await call(tools, `put_${k}`, { item });
+      else await call(tools, `write_${k}`, { value: SCENARIO[k] });
     expect(await call(tools, "check")).not.toHaveProperty("isError");
     await call(tools, "finish");
     expect(finished?.title).toBe("雾港账本");

@@ -6,7 +6,14 @@ import {
   type SdkMcpToolDefinition,
 } from "@anthropic-ai/claude-agent-sdk";
 import type { Scenario } from "../../domain/scenario.js";
-import type { ScenarioPrep, SectionName } from "../../runtime/scenario-prep.js";
+import {
+  LIST_SECTIONS,
+  SECTIONS,
+  type ListItem,
+  type ListSection,
+  type ScenarioPrep,
+  type SectionName,
+} from "../../runtime/scenario-prep.js";
 
 /**
  * prep-mcp.ts — the prep agent's tools (ADR-0017, #93): one writer per
@@ -122,11 +129,16 @@ const text = (t: string, error = false) => ({
   ...(error && { isError: true }),
 });
 
+/** Sections written whole (short); the rest are lists written item by item. */
+const WHOLE = SECTIONS.filter(
+  (k): k is Exclude<SectionName, ListSection> => !(LIST_SECTIONS as readonly string[]).includes(k),
+);
+
 export function prepTools(
   prep: ScenarioPrep,
   onFinish: (scenario: Scenario) => void,
 ): SdkMcpToolDefinition<any>[] {
-  const writers = (Object.keys(SCHEMAS) as SectionName[]).map((section) =>
+  const writers = WHOLE.map((section) =>
     tool(
       `write_${section}`,
       `写入（或整段改写）${HINT[section]}`,
@@ -135,8 +147,26 @@ export function prepTools(
         text(prep.write(section, a.value as Scenario[typeof section])),
     ),
   );
+  const lists = LIST_SECTIONS.flatMap((section) => [
+    tool(
+      `put_${section}`,
+      `加入一条（同 id 则替换）。一次只写一条。${HINT[section]}`,
+      { item: (SCHEMAS[section] as z.ZodArray<z.ZodType>).element },
+      async (a: { item: unknown }) => text(prep.put(section, a.item as ListItem<typeof section>)),
+    ),
+    tool(
+      `remove_${section}`,
+      `删除一条${HINT[section].split("：")[0]}。`,
+      { id: z.string() },
+      async (a: { id: string }) => text(prep.remove(section, a.id)),
+    ),
+  ]);
   return [
     ...writers,
+    ...lists,
+    tool("read_draft", "读回整本草稿（交稿前通读一遍，找错别字、前后矛盾的地方）。", {}, async () =>
+      text(prep.render()),
+    ),
     tool("check", "让引擎校验整本模组，返回每处违规的原因。", {}, async () => {
       const r = prep.check();
       return text(r.text, !r.ok);
@@ -151,7 +181,9 @@ export function prepTools(
 }
 
 export const PREP_TOOLS = [
-  ...Object.keys(SCHEMAS).map((s) => `mcp__prep__write_${s}`),
+  ...WHOLE.map((s) => `mcp__prep__write_${s}`),
+  ...LIST_SECTIONS.flatMap((s) => [`mcp__prep__put_${s}`, `mcp__prep__remove_${s}`]),
+  "mcp__prep__read_draft",
   "mcp__prep__check",
   "mcp__prep__finish",
 ];
