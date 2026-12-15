@@ -75,10 +75,10 @@ describe("buildRuntimeConfig — process knobs with working defaults (ADR-0014)"
     expect(cfg.npcGenTotalBudgetMs).toBe(90_000);
   });
 
-  test("agents run on Sonnet 5.5 unless AGENT_MODEL says otherwise; PREP_MODEL overrides prep", () => {
+  test("agents run on Sonnet 5.5, prep on Opus 5.5; AGENT_MODEL / PREP_MODEL override", () => {
     expect(buildRuntimeConfig(fullEnv)).toMatchObject({
       agentModel: "claude-sonnet-5-5",
-      prepModel: "claude-sonnet-5-5",
+      prepModel: "claude-opus-5-5",
     });
     expect(buildRuntimeConfig({ ...fullEnv, AGENT_MODEL: " claude-opus-5-5 " })).toMatchObject({
       agentModel: "claude-opus-5-5",

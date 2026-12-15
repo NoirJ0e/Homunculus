@@ -16,7 +16,7 @@ const seed = {
 const calls: string[] = [];
 let checks = 0;
 const t0 = Date.now();
-const model = process.env.PREP_MODEL || "claude-sonnet-5-5";
+const model = process.env.PREP_MODEL || "claude-opus-5-5";
 const scenario = await createQuickPrep({
   ...(model && { model }),
   onMessage: (m) => {
