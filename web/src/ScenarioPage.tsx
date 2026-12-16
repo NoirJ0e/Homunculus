@@ -38,9 +38,44 @@ export function ScenarioPage({ campaign }: { campaign: string }) {
       ) : view === "none" ? (
         <p className="py-4 text-muted">这个团还没有团本。</p>
       ) : (
-        <Map view={view} />
+        <>
+          <Map view={view} />
+          {view.report && <Report report={view.report} />}
+        </>
       )}
     </div>
+  );
+}
+
+/** #121 — what full prep found along the way: the review the reviser and the
+ *  editor worked from, how long each step took, and what went off plan. */
+function Report({ report }: { report: NonNullable<ScenarioView["report"]> }) {
+  const block = (title: string, text?: string) =>
+    text?.trim() ? (
+      <details className="mt-2">
+        <summary className="cursor-pointer text-muted">{title}</summary>
+        <pre className="mt-1 whitespace-pre-wrap font-sans text-sm text-muted">{text.trim()}</pre>
+      </details>
+    ) : null;
+  const total = report.stages.reduce((n, x) => n + x.seconds, 0);
+  return (
+    <section aria-label="备团报告" className="mt-6 border-t border-line-subtle pt-4">
+      <h3 className="font-semibold">备团报告</h3>
+      <p className="text-sm text-muted">
+        共 {Math.round(total / 60)} 分钟：
+        {report.stages.map((x) => `${x.label} ${Math.round(x.seconds / 60)} 分`).join(" · ")}
+      </p>
+      {report.notes.length > 0 && (
+        <ul aria-label="意外" className="mt-2 list-disc pl-5 text-sm text-warning">
+          {report.notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+      {block("真相评审", report.truthVerdict)}
+      {block("刁民红队与人物自演的清单", report.review)}
+      {block("一致性校对", report.audit)}
+    </section>
   );
 }
 

@@ -187,7 +187,19 @@ const server = await startWebServer(
     // #100 — the demo owner chose spoilers: the fixture scenario, one clue found.
     scenarioView: (c) =>
       c === camp
-        ? { scenario: SCENARIO, ledger: { discovered: ["c1"], lost: ["dock"] } }
+        ? {
+            scenario: SCENARIO,
+            ledger: { discovered: ["c1"], lost: ["dock"] },
+            report: {
+              stages: [
+                { label: "真相与反派", seconds: 600 },
+                { label: "主编统稿", seconds: 300 },
+              ],
+              notes: ["真相评审没有给出选择，默认用了第 1 稿。"],
+              review: "1. 管家是独木桥：杀了他，结论 r1 就断了。",
+              audit: "无矛盾",
+            },
+          }
         : undefined,
     listCards: () =>
       vault.list().map((c) => ({

@@ -28,7 +28,11 @@ function coordinator(results: Array<typeof SCENARIO | undefined>) {
     library,
     store,
     quickPrep: async () => (asked.push("quick"), results[n++]),
-    fullPrep: async () => (asked.push("full"), results[n++]),
+    fullPrep: async () => {
+      asked.push("full");
+      const scenario = results[n++];
+      return { ...(scenario && { scenario }), report: { stages: [], notes: ["真相评审超时"] } };
+    },
     announce: () => {},
     newId: () => `s${n}`,
     now: () => new Date("2026-12-16T00:00:00.000Z"),

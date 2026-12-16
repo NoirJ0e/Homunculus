@@ -21,6 +21,13 @@ test("spoiler: 查看全本 → truth, the map of conclusions and clues, what's 
     "恐怖时刻：灯塔里一排空着的铁笼",
   );
 
+  // #121 — what full prep found on the way.
+  const report = page.getByRole("region", { name: "备团报告" });
+  await expect(report).toContainText("共 15 分钟");
+  await expect(report.getByRole("list", { name: "意外" })).toContainText("默认用了第 1 稿");
+  await report.getByText("刁民红队与人物自演的清单").click();
+  await expect(report).toContainText("管家是独木桥");
+
   // Nothing spills sideways on a phone.
   const { scroll, client } = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,

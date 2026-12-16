@@ -156,7 +156,10 @@ describe("#99 full prep through the coordinator", () => {
       fullPrep: async (_seed, onStage) => {
         onStage("线索设计", 4, 8);
         stages.push(store.status(camp));
-        return SCENARIO;
+        return {
+          scenario: SCENARIO,
+          report: { stages: [{ label: "主编统稿", seconds: 60 }], notes: [], audit: "无矛盾" },
+        };
       },
       announce: (_c, t) => void told.push(t),
       newId: () => "s9",
@@ -174,6 +177,8 @@ describe("#99 full prep through the coordinator", () => {
     ]);
     expect(told[0]).toContain("正在完整备团");
     expect(library.get("s9")?.mode).toBe("full");
+    // #121 — the report is filed with the 母本.
+    expect(library.get("s9")?.report).toMatchObject({ audit: "无矛盾" });
     expect(store.status(camp)).toMatchObject({ state: "ready" });
   });
 });

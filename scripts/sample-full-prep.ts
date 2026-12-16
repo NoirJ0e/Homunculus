@@ -19,9 +19,6 @@ const seed = {
 const t0 = Date.now();
 let stageStart = t0;
 let calls: string[] = [];
-let redTeam = "";
-let truthVerdict = "";
-let audit = "";
 let current = "";
 const flush = () => {
   if (!current) return;
@@ -29,7 +26,7 @@ const flush = () => {
     `【${current}】${((Date.now() - stageStart) / 1000).toFixed(0)}s：${calls.join(" → ")}`,
   );
 };
-const scenario = await createFullPrep({
+const { scenario, report } = await createFullPrep({
   model: process.env.PREP_MODEL || "claude-opus-5-5",
   onStage: (stage) => {
     flush();
@@ -47,17 +44,16 @@ const scenario = await createFullPrep({
       if (b.type === "tool_use" && b.name) calls.push(b.name.replace("mcp__prep__", ""));
     }
   },
-  onReport: (kind, text) => {
-    if (kind === "truth") truthVerdict = text;
-    else if (kind === "audit") audit = text;
-    else redTeam = text;
-  },
 })(seed);
 flush();
 console.log(`\n总耗时 ${((Date.now() - t0) / 60000).toFixed(1)} 分钟`);
-console.log(`\n===== 真相评审 =====\n${truthVerdict.trim()}\n`);
-console.log(`\n===== 红队 + 人物自演清单 =====\n${redTeam.trim()}\n`);
-console.log(`\n===== 一致性校对（交主编前） =====\n${audit.trim()}\n`);
+console.log(`\n===== 真相评审 =====\n${report.truthVerdict?.trim() ?? "（无）"}\n`);
+console.log(`\n===== 红队 + 人物自演清单 =====\n${report.review?.trim() ?? "（无）"}\n`);
+console.log(`\n===== 一致性校对（交主编前） =====\n${report.audit?.trim() ?? "（无）"}\n`);
+console.log(
+  `\n===== 各阶段 =====\n${report.stages.map((x) => `${x.label} ${x.seconds}s`).join("\n")}`,
+);
+console.log(`\n===== 意外 =====\n${report.notes.join("\n") || "（无）"}\n`);
 if (!scenario) {
   console.log("❌ 没交稿");
   process.exit(1);

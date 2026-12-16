@@ -248,7 +248,8 @@ const prep = createPrepCoordinator({
   library,
   store: scenarios,
   quickPrep: createQuickPrep({ model: cfg.prepModel }),
-  fullPrep: createFullPrep({ model: cfg.prepModel }),
+  // #105 — rehearsed characters play on the table's model: what play will meet.
+  fullPrep: createFullPrep({ model: cfg.prepModel, rehearsalModel: cfg.agentModel }),
   adapt: createAdapt({ model: cfg.prepModel }),
   announce: (campaign, text) => say(roomOf(campaign, "main"), SYSTEM, text),
   newId: () => randomUUID().slice(0, 8),
@@ -663,7 +664,13 @@ const server = await startWebServer(
       if (!scenario) return undefined;
       const meta = metaStore.get(campaign);
       if (meta?.ownerId !== cfg.humanId || !meta.spoiler) return "blind";
-      return { scenario, ledger: scenarios.ledger(campaign) ?? EMPTY_LEDGER };
+      const st = scenarios.status(campaign);
+      const report = st?.state === "ready" ? library.get(st.from)?.report : undefined;
+      return {
+        scenario,
+        ledger: scenarios.ledger(campaign) ?? EMPTY_LEDGER,
+        ...(report && { report }),
+      };
     },
     listCards: () =>
       vault.list().map((c): VaultCardView => ({

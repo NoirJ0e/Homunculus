@@ -8,6 +8,19 @@ import type { Ledger } from "../domain/scenario-ledger.js";
  * its table later) and where its prep stands.
  */
 
+/** #121 — what full prep found along the way, kept with the 母本. */
+export interface PrepReport {
+  /** Each stage and how long it took. */
+  readonly stages: readonly { readonly label: string; readonly seconds: number }[];
+  /** What went less than to plan (a stage timed out, a judge said nothing…). */
+  readonly notes: readonly string[];
+  readonly truthVerdict?: string;
+  /** The red team's and the rehearsal's findings, as handed to the reviser. */
+  readonly review?: string;
+  /** The consistency audit, as handed to the editor. */
+  readonly audit?: string;
+}
+
 export interface LibraryEntry {
   readonly id: string;
   readonly title: string;
@@ -17,6 +30,8 @@ export interface LibraryEntry {
   /** The seed it was written from. */
   readonly premise: string;
   readonly scenario: Scenario;
+  /** #121 — full prep's report. */
+  readonly report?: PrepReport;
 }
 
 export interface ScenarioLibrary {

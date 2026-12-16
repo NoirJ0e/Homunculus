@@ -2,6 +2,7 @@ import type { CampaignId } from "../domain/ids.js";
 import type { Scenario } from "../domain/scenario.js";
 import type {
   CampaignScenarioStore,
+  PrepReport,
   PrepSeedRecord,
   ScenarioLibrary,
 } from "../ports/scenario-store.js";
@@ -38,7 +39,7 @@ export interface PrepCoordinatorDeps {
   readonly fullPrep?: (
     seed: PrepSeed,
     onStage: (label: string, index: number, of: number) => void,
-  ) => Promise<Scenario | undefined>;
+  ) => Promise<{ readonly scenario?: Scenario; readonly report: PrepReport }>;
   /** #95 — tailor a 母本 to the table (live: the adaptation agent). */
   readonly adapt?: (
     master: Scenario,
@@ -92,8 +93,9 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
         : "📝 正在备团（快速模式，需要几分钟）。好了会在这里说一声；这期间可以先开卡。",
     );
     let scenario: Scenario | undefined;
+    let report: PrepReport | undefined;
     try {
-      scenario = full
+      const result = full
         ? await deps.fullPrep!(choice.seed, (label, i, of) =>
             deps.store.setStatus(campaign, {
               state: "prepping",
@@ -103,14 +105,16 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
               seed: choice.seed,
             }),
           )
-        : await deps.quickPrep(choice.seed);
+        : { scenario: await deps.quickPrep(choice.seed) };
+      scenario = result.scenario;
+      report = "report" in result ? result.report : undefined;
     } catch (e) {
       deps.onError?.(campaign, e);
     }
     if (!scenario) {
       deps.store.setStatus(campaign, {
         state: "failed",
-        reason: "备团 agent 没能写出通过校验的模组。",
+        reason: ["备团 agent 没能写出通过校验的模组。", ...(report?.notes ?? [])].join(""),
         retry: { seed: choice.seed, mode },
       });
       deps.announce(campaign, "⚠️ 备团失败：没能写出通过校验的模组。");
@@ -124,6 +128,7 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
       mode,
       premise: choice.seed.premise,
       scenario,
+      ...(report && { report }),
     });
     copyIn(campaign, id, true);
   };

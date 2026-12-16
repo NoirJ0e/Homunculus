@@ -1,4 +1,3 @@
-import { query } from "@anthropic-ai/claude-agent-sdk";
 import { npcTier, type Scenario } from "../../domain/scenario.js";
 import { ScenarioPrep } from "../../runtime/scenario-prep.js";
 import {
@@ -25,7 +24,8 @@ import {
 } from "./consistency-audit.js";
 import { createPrepMcpServer, prepTools, type PrepToolOptions } from "./prep-mcp.js";
 import type { PrepSeed } from "./prep-prompt.js";
-import { ISOLATED, runOnce } from "./run-query.js";
+import { runOnce } from "./run-query.js";
+import type { PrepReport } from "../../ports/scenario-store.js";
 
 /**
  * full-prep-agent.ts — the LIVE full-prep relay (ADR-0017, #99): each stage
@@ -45,7 +45,13 @@ export type FullPrep = (
   seed: PrepSeed,
   /** Told when each stage starts (the table shows it). */
   onStage?: (label: string, index: number, of: number) => void,
-) => Promise<Scenario | undefined>;
+) => Promise<FullPrepResult>;
+
+/** #121 — the scenario, if one was handed in, and what happened on the way. */
+export interface FullPrepResult {
+  readonly scenario?: Scenario;
+  readonly report: PrepReport;
+}
 
 export function createFullPrep(
   opts: {
@@ -65,8 +71,22 @@ export function createFullPrep(
     const prep = new ScenarioPrep();
     let done: Scenario | undefined;
     let redTeam = "";
+    // #121 — the report, kept with the 母本 (it used to go nowhere).
+    const stages: { label: string; seconds: number }[] = [];
+    const notes: string[] = [];
+    let truthVerdict: string | undefined;
+    let audit: string | undefined;
+    const report = (): PrepReport => ({
+      stages,
+      notes,
+      ...(truthVerdict && { truthVerdict }),
+      ...(redTeam && { review: redTeam }),
+      ...(audit && { audit }),
+    });
 
-    /** One query on a draft with a tool set; returns what it said. */
+    /** One query on a draft with a tool set; returns what it said. A stalled
+     *  API call once held the truth stage for over an hour: every call has a
+     *  deadline, and the relay goes on with what it has (and says so). */
     const run = async (
       stage: PrepStage,
       on: ScenarioPrep,
@@ -76,46 +96,24 @@ export function createFullPrep(
       maxTurns = 80,
       timeoutMs = STAGE_TIMEOUT_MS,
     ): Promise<string> => {
-      const names =
-        toolOpts === "none"
-          ? []
-          : prepTools(on, () => {}, toolOpts).map((t) => `mcp__prep__${t.name}`);
-      let said = "";
-      // A stalled API call held a live run's truth stage for over an hour:
-      // every call gets a deadline, and the relay goes on with what it has.
-      const abort = new AbortController();
-      const timer = setTimeout(() => abort.abort(), timeoutMs);
-      try {
-        for await (const message of query({
-          prompt,
-          options: {
-            ...ISOLATED,
-            systemPrompt,
-            ...(toolOpts !== "none" && {
-              mcpServers: { prep: createPrepMcpServer(on, (s) => (done = s), toolOpts) },
-            }),
-            allowedTools: names,
-            permissionMode: "bypassPermissions",
-            maxTurns,
-            abortController: abort,
-            ...(opts.model !== undefined && { model: opts.model }),
-          },
-        })) {
-          opts.onMessage?.(stage, message);
-          const m = message as {
-            type: string;
-            message?: { content?: Array<{ type: string; text?: string }> };
-          };
-          if (m.type === "assistant")
-            for (const b of m.message?.content ?? []) if (b.type === "text") said += b.text ?? "";
-          if (done) break;
-        }
-      } catch (e) {
-        if (!abort.signal.aborted) throw e;
-      } finally {
-        clearTimeout(timer);
-      }
-      return said;
+      const r = await runOnce({
+        systemPrompt,
+        prompt,
+        maxTurns,
+        timeoutMs,
+        ...(toolOpts !== "none" && {
+          mcpServers: { prep: createPrepMcpServer(on, (s) => (done = s), toolOpts) },
+          allowedTools: prepTools(on, () => {}, toolOpts).map((t) => `mcp__prep__${t.name}`),
+        }),
+        ...(opts.model !== undefined && { model: opts.model }),
+        onMessage: (m) => opts.onMessage?.(stage, m),
+        until: () => done !== undefined,
+      });
+      if (r.aborted)
+        notes.push(
+          `「${stage.label}」有一次调用超时（${timeoutMs / 60_000} 分钟），用已有的继续。`,
+        );
+      return r.text;
     };
     const readOnly = { only: [], check: false, finish: false } as const;
 
@@ -124,7 +122,13 @@ export function createFullPrep(
       ...(opts.model !== undefined && { judgeModel: opts.model }),
     });
 
+    let started = Date.now();
+    const finishStage = (label: string) => {
+      stages.push({ label, seconds: Math.round((Date.now() - started) / 1000) });
+      started = Date.now();
+    };
     for (const [i, stage] of FULL_PREP_STAGES.entries()) {
+      if (i > 0) finishStage(FULL_PREP_STAGES[i - 1]!.label);
       opts.onStage?.(stage, i, FULL_PREP_STAGES.length);
       onStage?.(stage.label, i + 1, FULL_PREP_STAGES.length);
       const toolOpts = { only: stage.sections, check: stage.check, finish: stage.finish };
@@ -142,11 +146,16 @@ export function createFullPrep(
               toolOpts,
               80,
               DRAFT_TIMEOUT_MS,
-            ).catch(() => ""),
+            ).catch((e) => (notes.push(`一份真相初稿出错：${String(e)}`), "")),
           ),
         );
         const written = drafts.filter((d) => d.render().trim());
-        if (written.length === 0) return undefined;
+        if (written.length < TRUTH_DRAFTS)
+          notes.push(`真相初稿只写出 ${written.length}/${TRUTH_DRAFTS} 份。`);
+        if (written.length === 0) {
+          finishStage(stage.label);
+          return { report: report() };
+        }
         const verdict = await run(
           stage,
           prep,
@@ -160,7 +169,9 @@ export function createFullPrep(
           "none",
           1,
           JUDGE_TIMEOUT_MS,
-        ).catch(() => "");
+        ).catch((e) => (notes.push(`真相评审出错：${String(e)}`), ""));
+        if (!/选第\s*\d+\s*稿/.test(verdict)) notes.push("真相评审没有给出选择，默认用了第 1 稿。");
+        truthVerdict = verdict;
         opts.onReport?.("truth", verdict);
         prep.adopt(written[parseTruthPick(verdict, written.length) - 1]!);
         continue;
@@ -205,7 +216,7 @@ export function createFullPrep(
       // auditor with no tools reads the text against the hard facts.
       let extra: readonly string[] = [];
       if (stage.id === "editor") {
-        const audit = await run(
+        audit = await run(
           stage,
           prep,
           buildConsistencyAuditPrompt(prep.render()),
@@ -213,7 +224,8 @@ export function createFullPrep(
           "none",
           1,
           AUDIT_TIMEOUT_MS,
-        ).catch(() => "");
+        ).catch((e) => (notes.push(`一致性校对出错：${String(e)}`), ""));
+        if (!audit.trim()) notes.push("一致性校对没有返回结果，主编没拿到校对清单。");
         opts.onReport?.("audit", audit);
         if (auditFound(audit)) extra = consistencyFixBrief(audit);
       }
@@ -225,7 +237,13 @@ export function createFullPrep(
         toolOpts,
       );
     }
-    return done;
+    finishStage(FULL_PREP_STAGES.at(-1)!.label);
+    // The editor ran out of time but the draft already passes: take it.
+    if (!done && prep.check().ok) {
+      done = prep.scenario();
+      notes.push("主编没有交稿，但草稿已经通过校验，直接收下。");
+    }
+    return { ...(done && { scenario: done }), report: report() };
   };
 }
 

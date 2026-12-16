@@ -6,7 +6,7 @@ import type { ActorId } from "../../domain/ids.js";
 import type { Speaker } from "../../domain/post.js";
 import type { CardDrafts } from "../../runtime/card-creation-session.js";
 import type { CharacterSheet } from "../../ports/card-store.js";
-import type { PrepStatus } from "../../ports/scenario-store.js";
+import type { PrepReport, PrepStatus } from "../../ports/scenario-store.js";
 import type { Scenario } from "../../domain/scenario.js";
 import type { Ledger } from "../../domain/scenario-ledger.js";
 
@@ -15,6 +15,8 @@ import type { Ledger } from "../../domain/scenario-ledger.js";
 export interface ScenarioView {
   readonly scenario: Scenario;
   readonly ledger: Ledger;
+  /** #121 — full prep's report, when it was made that way. */
+  readonly report?: PrepReport;
 }
 
 export type { Speaker } from "../../domain/post.js";
