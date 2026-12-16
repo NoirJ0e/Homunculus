@@ -74,7 +74,7 @@ export function createCheckHandler(deps: CheckHandlerDeps): CommandHandler {
     // A pending check (the AIDM already 喊'd it) takes precedence: pull the trigger.
     if (session.hasPending(actor)) {
       const advantage = parseAdvantage(event.options["advantage"]);
-      session.deliverTurn({ kind: "roll", ...(advantage !== undefined && { advantage }) });
+      session.deliverTurn({ kind: "roll", ...(advantage !== undefined && { advantage }) }, actor);
       return;
     }
 

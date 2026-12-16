@@ -164,6 +164,22 @@ export function assembleTable(deps: TableDeps): AssembledTable {
       : undefined;
   const humanId =
     seat === "none" ? undefined : (seat.id ?? rosterHumanEntry?.actorId ?? actorId("player"));
+  // #115 — every human on the roster sits at the table (the first stays
+  // `humanId`, for callers that only know one).
+  const humanIds: ActorId[] =
+    seat === "none"
+      ? []
+      : [
+          ...new Set([
+            ...(humanId !== undefined ? [humanId] : []),
+            ...(deps.rosterStore.get(deps.campaign) ?? [])
+              .filter((e) => e.kind === "human")
+              .map((e) => e.actorId),
+          ]),
+        ];
+  const humanName = (id: ActorId) =>
+    deps.soulStore.load(id)?.personaCore.name ??
+    (id === humanId ? (seat !== "none" && seat.username) || "玩家" : id);
 
   // Observability: one tap per agent into the shared sink.
   const sink = deps.traceSink;
@@ -213,6 +229,9 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     campaign: deps.campaign,
     humanId: humanId ?? actorId("player"),
     ...(seat !== "none" && seat.username !== undefined && { humanUsername: seat.username }),
+    ...(humanIds.length > 0 && {
+      humans: humanIds.map((id) => ({ actorId: id, name: humanName(id) })),
+    }),
     makeNpc,
   });
   if (cast.degraded) {
@@ -291,10 +310,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     npcFor: (a) => cast.npcFor(a) ?? scenarioCast?.npcFor(a),
     mentionsOf,
     // #52 — the round roster `nominate` covers.
-    presentActors: [
-      ...(humanId !== undefined ? [humanId] : []),
-      ...cast.teammates.map((t) => t.id),
-    ],
+    presentActors: [...humanIds, ...cast.teammates.map((t) => t.id)],
     ...(deps.dice !== undefined && { dice: deps.dice }),
     ...(deps.cards !== undefined && { cards: deps.cards }),
     ...(deps.bible !== undefined && { campaign: deps.bible }),
@@ -323,7 +339,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
         role: "npc" as const,
         name: t.personaCore.name,
       })),
-      ...(humanId !== undefined ? [{ actorId: humanId, role: "human" as const }] : []),
+      ...humanIds.map((id) => ({ actorId: id, role: "human" as const, name: humanName(id) })),
     ],
     ...(deps.bible?.system && { system: deps.bible.system }),
     ...(deps.scenario && { scenario: true }),

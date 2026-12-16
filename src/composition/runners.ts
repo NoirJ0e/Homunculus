@@ -1,6 +1,7 @@
 import {
   sceneId as brandScene,
   campaignId,
+  actorId,
   type ActorId,
   type CampaignId,
   type SceneId,
@@ -254,13 +255,14 @@ export function makeRunners(deps: RunnerDeps): Runners {
     // resolve the invoker's pending check by injecting a roll turn into the inbox.
     deps.checkSessions?.bind(ctx.room, {
       hasPending: (actor) => referee.pendingCheckFor(actor) !== undefined,
-      deliverTurn: (turn) => inbox.deliverTurn(turn),
+      deliverTurn: (turn, actor) => inbox.deliverTurn(turn, actor),
       // #54 — a player's hard check request → engine intent, forced to the DM.
       requestCheck: (actor, skill) => referee.requestCheck(actor, skill),
     });
     teardowns.set(ctx.room, () => deps.checkSessions?.delete(ctx.room));
 
-    if (ctx.firstMessage) inbox.deliverTurn(ctx.firstMessage.turn);
+    if (ctx.firstMessage)
+      inbox.deliverTurn(ctx.firstMessage.turn, actorId(ctx.firstMessage.userId));
 
     void runDmDriver({
       runQuery: (resume) =>
@@ -280,7 +282,8 @@ export function makeRunners(deps: RunnerDeps): Runners {
       ...(observe && { onMessage: observe("aidm") }),
     }).catch((e) => onError(`aidm-driver:${ctx.room}`, e));
 
-    return { deliver: (m) => inbox.deliverTurn(m.turn) };
+    // #115 — a turn answers only its sender's wait.
+    return { deliver: (m) => inbox.deliverTurn(m.turn, actorId(m.userId)) };
   };
 
   /** A streaming conversational agent bound to one room. */

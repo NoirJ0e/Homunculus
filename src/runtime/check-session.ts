@@ -24,7 +24,8 @@ export interface CheckSessionHandle {
   /** True iff this actor has a check the AIDM 喊'd but no one has rolled yet. */
   hasPending(actor: ActorId): boolean;
   /** Inject a pre-formed turn (the roll) into the session's human inbox. */
-  deliverTurn(turn: HumanTurn): void;
+  /** #115 — `actor` is who rolls: their wait, not another player's. */
+  deliverTurn(turn: HumanTurn, actor?: ActorId): void;
   /**
    * Register a player's HARD REQUEST for a check that does not yet exist (#54):
    * `/check 侦查` with nothing pending. Backed by `Referee.requestCheck`, it is

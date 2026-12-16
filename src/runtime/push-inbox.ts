@@ -10,13 +10,18 @@ import type { HumanInboxPort, HumanTurn } from "../ports/human-inbox.js";
  * two: a delivered turn resolves a waiting poll, or is buffered if no poll waits
  * yet (a fast human is never dropped).
  *
- * One room = one AIDM = one human seat in v1, so it is single-queue: it ignores
- * the `scene` argument (the room already scopes it).
+ * Several humans may sit at one table (#115): each has their own queue, so
+ * one player's line never answers another's wait. A turn that names no
+ * sender (a single-player caller, a script) goes to whoever is waiting, or
+ * to a shared queue the next poll takes from — the single-seat behaviour.
+ * It ignores the `scene` argument (the room already scopes it).
  */
 export class PushInbox implements HumanInboxPort {
-  private readonly buffer: HumanTurn[] = [];
-  private waiter: ((turn: HumanTurn) => void) | undefined;
-  private waitingIn: SceneId | undefined;
+  private readonly buffers = new Map<ActorId, HumanTurn[]>();
+  private readonly shared: HumanTurn[] = [];
+  private waiting:
+    | { readonly actor: ActorId; readonly scene: SceneId; readonly resolve: (t: HumanTurn) => void }
+    | undefined;
 
   /**
    * @param onAwaiting fired with the actor when a poll starts BLOCKING (the table
@@ -27,26 +32,32 @@ export class PushInbox implements HumanInboxPort {
    */
   constructor(private readonly onAwaiting?: (actor: ActorId | undefined, scene: SceneId) => void) {}
 
-  /** Resolve a waiting poll with this turn, or buffer it for the next poll. */
-  deliverTurn(turn: HumanTurn): void {
-    if (this.waiter) {
-      const resolve = this.waiter;
-      this.waiter = undefined;
-      if (this.waitingIn !== undefined) this.onAwaiting?.(undefined, this.waitingIn);
-      resolve(turn);
+  /** Resolve that player's waiting poll with this turn, or keep it for their
+   *  next poll. `from` absent → whoever is waiting (single-seat callers). */
+  deliverTurn(turn: HumanTurn, from?: ActorId): void {
+    const w = this.waiting;
+    if (w && (from === undefined || from === w.actor)) {
+      this.waiting = undefined;
+      this.onAwaiting?.(undefined, w.scene);
+      w.resolve(turn);
       return;
     }
-    this.buffer.push(turn);
+    if (from === undefined) {
+      this.shared.push(turn);
+      return;
+    }
+    const q = this.buffers.get(from) ?? [];
+    q.push(turn);
+    this.buffers.set(from, q);
   }
 
   async poll(actor: ActorId, scene: SceneId): Promise<HumanTurn | undefined> {
-    const buffered = this.buffer.shift();
+    const buffered = this.buffers.get(actor)?.shift() ?? this.shared.shift();
     if (buffered !== undefined) return buffered;
-    this.waitingIn = scene;
     this.onAwaiting?.(actor, scene);
-    // Block until the next delivered turn (the ADR-0003 hold).
+    // Block until this player's next turn (the ADR-0003 hold).
     return new Promise<HumanTurn>((resolve) => {
-      this.waiter = resolve;
+      this.waiting = { actor, scene, resolve };
     });
   }
 }

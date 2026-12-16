@@ -29,6 +29,9 @@ export interface AidmCastInput {
   readonly campaign: CampaignId;
   /** The human seat at this table (always present in the cast). */
   readonly humanId: ActorId;
+  /** #115 — every human at this table (the first is `humanId`); absent → just
+   *  that one. Each is a speaker and a human-driven seat. */
+  readonly humans?: readonly { readonly actorId: ActorId; readonly name: string }[];
   /** Username for the human in the cast (defaults to "玩家"). */
   readonly humanUsername?: string;
   /**
@@ -77,8 +80,11 @@ export function assembleAidmCast(input: AidmCastInput): AidmCast {
   const teammates = loadBoundTeammates(input.rosterStore, input.soulStore, input.campaign);
   const humanUsername = input.humanUsername ?? "玩家";
 
-  const personas: Speaker[] = [{ actorId: input.humanId, name: humanUsername, kind: "human" }];
-  const rosterKinds: Record<string, ActorKind> = { [input.humanId]: "human" };
+  const humans = input.humans ?? [{ actorId: input.humanId, name: humanUsername }];
+  const personas: Speaker[] = humans.map((h) => ({ ...h, kind: "human" as const }));
+  const rosterKinds: Record<string, ActorKind> = Object.fromEntries(
+    humans.map((h) => [h.actorId, "human" as const]),
+  );
 
   // One NpcPort per teammate, each built from ITS OWN persona core (#51). The map
   // is the anti-shared-brain lock: an actor resolves only to the port made for it.
