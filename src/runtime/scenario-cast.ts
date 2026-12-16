@@ -70,7 +70,7 @@ export function createScenarioCast(deps: ScenarioCastDeps): ScenarioCast {
       showPresence(scene);
       return {
         ok: true,
-        text: `「${nameOf(id)}」到场了（${scene}）。用 nominate(${id}) 让他开口——他的台词由他自己说，你不要替他说；他不占每轮的点名名额。离开时用 dismiss_npc。`,
+        text: `「${nameOf(id)}」到场了（${scene}）。用 nominate(${id}) 让这个人物开口——台词由人物自己的扮演者说，你不要代说；不占每轮的点名名额。离开时用 dismiss_npc。`,
       };
     },
     dismiss(id) {

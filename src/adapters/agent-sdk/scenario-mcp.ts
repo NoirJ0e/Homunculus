@@ -178,7 +178,7 @@ export function scenarioTools(
       ? [
           tool(
             "summon_npc",
-            "让一个重要人物到场：玩家要见他、他找上门、或者他本来就在这里时调用。之后用 nominate 让他开口——他由自己的 agent 扮演，台词不要替他说，也不占每轮的点名名额。次要人物不用召唤，你直接代言。",
+            "让一个重要人物到场：玩家要见他、他找上门、或者他本来就在这里时调用。之后用 nominate 让这个人物开口——人物由自己的 agent 扮演，台词不要代说，也不占每轮的点名名额。次要人物不用召唤，你直接代言。",
             { id: z.string(), sceneId: z.string() },
             async (a) => {
               const r = stage.summon(brandScene(a.sceneId), a.id);
