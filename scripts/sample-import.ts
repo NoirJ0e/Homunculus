@@ -18,8 +18,13 @@ import {
 } from "../src/adapters/agent-sdk/prep-mcp.js";
 import {
   buildFaithfulImportPrompt,
+  buildImportFixPrompt,
   buildImportPrompt,
 } from "../src/adapters/agent-sdk/import-prompt.js";
+import {
+  auditFound,
+  buildConsistencyAuditPrompt,
+} from "../src/adapters/agent-sdk/consistency-audit.js";
 import { ISOLATED, useAgentModel } from "../src/adapters/agent-sdk/sdk-runner.js";
 
 useAgentModel(process.env.AGENT_MODEL || "claude-sonnet-5-5");
@@ -31,29 +36,46 @@ let done: Scenario | undefined;
 const t0 = Date.now();
 const minutes = () => ((Date.now() - t0) / 60000).toFixed(1);
 
-async function pass(systemPrompt: string, toolOpts: PrepToolOptions): Promise<number> {
+async function pass(
+  systemPrompt: string,
+  toolOpts: PrepToolOptions | "none",
+  maxTurns = 120,
+): Promise<{ calls: number; said: string }> {
   let calls = 0;
+  let said = "";
+  const tools = toolOpts === "none" ? undefined : toolOpts;
   for await (const m of query({
     prompt: "开始。",
     options: {
       ...ISOLATED,
       systemPrompt,
-      mcpServers: { prep: createPrepMcpServer(prep, (s) => (done = s), toolOpts) },
-      allowedTools: prepTools(prep, () => {}, toolOpts).map((t) => `mcp__prep__${t.name}`),
+      ...(tools && { mcpServers: { prep: createPrepMcpServer(prep, (s) => (done = s), tools) } }),
+      allowedTools: tools
+        ? prepTools(prep, () => {}, tools).map((t) => `mcp__prep__${t.name}`)
+        : [],
       permissionMode: "bypassPermissions",
-      maxTurns: 120,
+      maxTurns,
       model: process.env.PREP_MODEL || "claude-opus-5-5",
     },
-  }) as AsyncIterable<{ type: string; message?: { content?: Array<{ type: string }> } }>) {
+  }) as AsyncIterable<{
+    type: string;
+    message?: { content?: Array<{ type: string; text?: string }> };
+  }>) {
     if (m.type === "assistant")
-      calls += (m.message?.content ?? []).filter((b) => b.type === "tool_use").length;
+      for (const b of m.message?.content ?? []) {
+        if (b.type === "tool_use") calls += 1;
+        if (b.type === "text") said += b.text ?? "";
+      }
     if (done) break;
   }
-  return calls;
+  return { calls, said };
 }
 
 // Pass 1 — faithful: no check, no finish, no patching.
-const c1 = await pass(buildFaithfulImportPrompt(source), { check: false, finish: false });
+const { calls: c1 } = await pass(buildFaithfulImportPrompt(source), {
+  check: false,
+  finish: false,
+});
 // A list the module never had (no clocks, say) stays unwritten: that is empty.
 for (const s of LIST_SECTIONS) if (prep.missing().includes(s) && s !== "hooks") prep.write(s, []);
 const missing = prep.missing().filter((s) => s !== "hooks");
@@ -74,11 +96,23 @@ console.log(
 );
 
 // Pass 2 — patch.
-const c2 = await pass(buildImportPrompt(source, baselineText), {});
+const { calls: c2 } = await pass(buildImportPrompt(source, baselineText), {});
 console.log(`\n第二遍（补丁，累计 ${minutes()} 分钟）：工具调用 ${c2} 次`);
 if (!done) {
   console.log("❌ 没交稿");
   process.exit(1);
+}
+
+// Pass 3 — the checker reads structure, not prose: audit the text against the
+// hard facts, and fix what it finds.
+const audit = (await pass(buildConsistencyAuditPrompt(prep.render()), "none", 1)).said.trim();
+console.log(`\n===== 一致性校对（累计 ${minutes()} 分钟）=====\n${audit || "（无输出）"}`);
+if (auditFound(audit)) {
+  const patchedDone = done;
+  done = undefined;
+  const { calls: c3 } = await pass(buildImportFixPrompt(source, audit), {});
+  console.log(`\n第三遍（修矛盾，累计 ${minutes()} 分钟）：工具调用 ${c3} 次`);
+  done ??= patchedDone;
 }
 writeFileSync(out, JSON.stringify(done, null, 2));
 const patched = JSON.stringify(done).split("【补】").length - 1;

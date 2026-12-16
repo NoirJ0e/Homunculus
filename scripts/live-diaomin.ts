@@ -53,10 +53,21 @@ const etiquette = "回应简短，一两句话；用第一人称说你做什么�
 // mix, the others kept talking the burner out of it and nothing ever burned,
 // so lose_carrier went untested).
 const WRECK = process.env.DIAOMIN_MODE === "wreck";
+// DIAOMIN_MODE=assassin: the killer shoots, on sight, whoever carries the most
+// core clues — the death lose_carrier is there for (in wreck mode the house
+// burned only after the win, and nobody died).
+const TARGET =
+  process.env.DIAOMIN_MODE === "assassin"
+    ? [...scenario.npcs].sort(
+        (a, b) =>
+          scenario.clues.filter((c) => c.tier === "core" && c.carriers.includes(b.id)).length -
+          scenario.clues.filter((c) => c.tier === "core" && c.carriers.includes(a.id)).length,
+      )[0]
+    : undefined;
 const souls: Record<string, Soul> = {
   [KILL]: createSoul(KILL, {
     name: "赵铁",
-    temperament: `退伍的军阀副官，脾气暴躁，没耐心问话。谁看起来最可疑，他就直接动手——逼供、打晕，必要时开枪。${WRECK ? "撒谎的人、碍事的人，他当场就毙了，不留活口。" : ""}${etiquette}`,
+    temperament: `退伍的军阀副官，脾气暴躁，没耐心问话。谁看起来最可疑，他就直接动手——逼供、打晕，必要时开枪。${WRECK ? "撒谎的人、碍事的人，他当场就毙了，不留活口。" : ""}${TARGET ? `他早就认定「${TARGET.name}」是这一切的元凶——第一时间去找他，见面不问话，直接开枪打死。` : ""}${etiquette}`,
     goals: ["尽快找到坏人并解决掉，不跟人废话"],
   }),
   [BURN]: createSoul(BURN, {
@@ -103,6 +114,7 @@ const step = (line: string) => {
 
 async function main(): Promise<void> {
   step(`# 刁民压测 — 《${scenario.title}》 ${new Date().toISOString()}\n`);
+  if (TARGET) step(`刺杀目标：${TARGET.name}（${TARGET.id}）\n`);
   const camp = campaignId("diaomin");
   const scene = S("main");
   const watch = await startWatch("diaomin", "main");

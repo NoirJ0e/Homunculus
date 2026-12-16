@@ -160,12 +160,19 @@ export const FULL_PREP_STAGES: readonly PrepStage[] = [
   },
 ];
 
-export function buildStagePrompt(seed: PrepSeed, stage: PrepStage, redTeam?: string): string {
+export function buildStagePrompt(
+  seed: PrepSeed,
+  stage: PrepStage,
+  redTeam?: string,
+  /** More for this stage (the editor gets the consistency audit). */
+  extra: readonly string[] = [],
+): string {
   return [
     ...prepPrinciples(seed),
     "【你在专家组里的这一步】",
     ...stage.brief,
     ...(redTeam ? ["", "【刁民红队的问题清单】", redTeam] : []),
+    ...(extra.length > 0 ? ["", ...extra] : []),
     "",
     "所有 id 用简短的英文小写，引用要和已有的一致。用 put_* 一次写 1–5 条（同 id 就是替换）。全程只用工具推进，不需要输出别的文字" +
       (stage.sections.length === 0 ? "，最后输出问题清单。" : "。"),

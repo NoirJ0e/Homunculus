@@ -18,6 +18,11 @@ import {
   TRUTH_DRAFTS,
   type PrepStage,
 } from "./full-prep-plan.js";
+import {
+  auditFound,
+  buildConsistencyAuditPrompt,
+  consistencyFixBrief,
+} from "./consistency-audit.js";
 import { createPrepMcpServer, prepTools, type PrepToolOptions } from "./prep-mcp.js";
 import type { PrepSeed } from "./prep-prompt.js";
 import { ISOLATED } from "./sdk-runner.js";
@@ -34,6 +39,7 @@ const STAGE_TIMEOUT_MS = 15 * 60_000;
 const DRAFT_TIMEOUT_MS = 10 * 60_000;
 const JUDGE_TIMEOUT_MS = 3 * 60_000;
 const LINE_TIMEOUT_MS = 3 * 60_000;
+const AUDIT_TIMEOUT_MS = 6 * 60_000;
 
 export type FullPrep = (
   seed: PrepSeed,
@@ -50,8 +56,9 @@ export function createFullPrep(
     /** #105 — the model the rehearsed NPCs (and their questioner) run on:
      *  the table's agent model, so the rehearsal tests what play will meet. */
     readonly rehearsalModel?: string;
-    /** The truth judge's verdict and the merged red-team + rehearsal report. */
-    readonly onReport?: (kind: "truth" | "review", text: string) => void;
+    /** The truth judge's verdict, the merged red-team + rehearsal report,
+     *  and the consistency audit the editor gets. */
+    readonly onReport?: (kind: "truth" | "review" | "audit", text: string) => void;
   } = {},
 ): FullPrep {
   return async (seed, onStage) => {
@@ -193,10 +200,26 @@ export function createFullPrep(
       }
 
       if (stage.id === "revise") opts.onReport?.("review", redTeam);
+      // The checker reads structure, not prose: before the editor, an
+      // auditor with no tools reads the text against the hard facts.
+      let extra: readonly string[] = [];
+      if (stage.id === "editor") {
+        const audit = await run(
+          stage,
+          prep,
+          buildConsistencyAuditPrompt(prep.render()),
+          "请校对。",
+          "none",
+          1,
+          AUDIT_TIMEOUT_MS,
+        ).catch(() => "");
+        opts.onReport?.("audit", audit);
+        if (auditFound(audit)) extra = consistencyFixBrief(audit);
+      }
       await run(
         stage,
         prep,
-        buildStagePrompt(seed, stage, stage.id === "revise" ? redTeam : undefined),
+        buildStagePrompt(seed, stage, stage.id === "revise" ? redTeam : undefined, extra),
         stage.id === "revise" ? "处理红队清单。" : "开始这一步。",
         toolOpts,
       );

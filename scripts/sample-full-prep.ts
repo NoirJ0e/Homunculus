@@ -21,6 +21,7 @@ let stageStart = t0;
 let calls: string[] = [];
 let redTeam = "";
 let truthVerdict = "";
+let audit = "";
 let current = "";
 const flush = () => {
   if (!current) return;
@@ -48,6 +49,7 @@ const scenario = await createFullPrep({
   },
   onReport: (kind, text) => {
     if (kind === "truth") truthVerdict = text;
+    else if (kind === "audit") audit = text;
     else redTeam = text;
   },
 })(seed);
@@ -55,6 +57,7 @@ flush();
 console.log(`\n总耗时 ${((Date.now() - t0) / 60000).toFixed(1)} 分钟`);
 console.log(`\n===== 真相评审 =====\n${truthVerdict.trim()}\n`);
 console.log(`\n===== 红队 + 人物自演清单 =====\n${redTeam.trim()}\n`);
+console.log(`\n===== 一致性校对（交主编前） =====\n${audit.trim()}\n`);
 if (!scenario) {
   console.log("❌ 没交稿");
   process.exit(1);

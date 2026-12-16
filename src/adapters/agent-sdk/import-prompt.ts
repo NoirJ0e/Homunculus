@@ -11,6 +11,8 @@
  * proactive node) in the module's spirit — marked 【补】 so a reader can tell
  * the module from the patch.
  */
+import { consistencyFixBrief } from "./consistency-audit.js";
+
 const ROLE =
   "你是克苏鲁的呼唤第 7 版（CoC7）的 KP。下面是一本已出版模组的原文（英文）。把它拆成我们的「局面图」结构，写成中文的母本。";
 
@@ -72,6 +74,21 @@ export function buildImportPrompt(source: string, baseline?: string): string {
         ]),
     `${baseline !== undefined ? 3 : 4}. read_draft 通读改错字，check，finish。`,
     "所有 id 用简短的英文小写。全程只用工具推进，不需要输出别的文字。",
+    "",
+    "【原文】",
+    source,
+  ].join("\n");
+}
+
+/** Pass 3: the consistency audit's list, fixed against the source. */
+export function buildImportFixPrompt(source: string, audit: string): string {
+  return [
+    ROLE,
+    "草稿已经写完并通过了结构校验。现在只处理校对发现的文字矛盾；对照下面的原文判断是翻译走样，还是原文自己就前后不一致。",
+    "",
+    ...consistencyFixBrief(audit),
+    "",
+    "改完 check，通过后 finish。全程只用工具推进，不需要输出别的文字。",
     "",
     "【原文】",
     source,
