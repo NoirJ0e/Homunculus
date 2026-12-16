@@ -105,6 +105,11 @@ export function Scene({
         />
       )}
 
+      {room.guests.length > 0 && (
+        <p aria-label="在场人物" className="text-sm text-subtle">
+          在场：{room.guests.map((g) => g.name).join("、")}
+        </p>
+      )}
       <MessageLog posts={room.posts} />
 
       <p role="status" className="h-6 text-sm text-accent-text">

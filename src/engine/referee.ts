@@ -657,13 +657,14 @@ export class Referee {
     return { ok: true };
   }
 
-  /** ADR-0018 — send a guest off stage (they left, or they died). */
-  dismiss(actor: ActorId): boolean {
+  /** ADR-0018 — send a guest off stage (they left, or they died); returns the
+   *  scene they left, or undefined if they weren't on stage. */
+  dismiss(actor: ActorId): SceneId | undefined {
     const scene = this.guests.get(actor);
-    if (scene === undefined) return false;
+    if (scene === undefined) return undefined;
     this.guests.delete(actor);
     this.scenes.removeMember(scene, actor);
-    return true;
+    return scene;
   }
 
   /** The guests on stage in a scene. */

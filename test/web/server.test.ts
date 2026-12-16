@@ -91,6 +91,20 @@ describe("Web substrate — SSE out", () => {
     expect(ev!.data).toEqual({ kind: "post", speaker: dm, prose: "雾从矿坑口漫出来。" });
   });
 
+  test("ADR-0018: a character who joins mid-session speaks under their name; presence reaches the page", async () => {
+    const { hub, url } = await boot();
+    const reading = readEvents(eventsUrl(url), 2);
+    await new Promise((r) => setTimeout(r, 20));
+    const substrate = new WebSubstrate(hub, camp, [dm]);
+    const butler: Speaker = { actorId: actorId("butler"), name: "沈管家", kind: "ai" };
+    substrate.addSpeaker(butler);
+    substrate.presence(scene, [butler]);
+    await substrate.emit({ sceneId: scene, actorId: butler.actorId, prose: "我在家睡觉。" });
+    const [p, post] = await reading;
+    expect(p!.data).toEqual({ kind: "presence", guests: [butler] });
+    expect(post!.data).toEqual({ kind: "post", speaker: butler, prose: "我在家睡觉。" });
+  });
+
   test("an empty room's stream opens immediately (headers are not held back)", async () => {
     const { url } = await boot();
     const ctrl = new AbortController();

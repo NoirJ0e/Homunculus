@@ -21,6 +21,7 @@ function table(scenario: Scenario = SCENARIO, generate = async (_p: string) => "
   const posts: Array<Post & { name: string | undefined }> = [];
   const speakers = new Map<string, Speaker>();
   const prompts: string[] = [];
+  const presence: Array<{ scene: string; guests: string[] }> = [];
   const t = assembleTable({
     scene: MAIN,
     campaign: CAMP,
@@ -42,6 +43,8 @@ function table(scenario: Scenario = SCENARIO, generate = async (_p: string) => "
       return {
         emit: async (p) => void posts.push({ ...p, name: speakers.get(p.actorId)?.name }),
         addSpeaker: (s) => void speakers.set(s.actorId, s),
+        presence: (scene, guests) =>
+          void presence.push({ scene, guests: guests.map((g) => g.name) }),
       };
     },
     generate: async (p) => {
@@ -51,7 +54,7 @@ function table(scenario: Scenario = SCENARIO, generate = async (_p: string) => "
     scenario,
     scenarioStore: store,
   });
-  return { t, store, posts, prompts };
+  return { t, store, posts, prompts, presence };
 }
 
 describe("#110 key characters on stage", () => {
@@ -124,5 +127,32 @@ describe("#110 key characters on stage", () => {
       generate: async () => "",
     });
     expect(t.scenario).toBeUndefined();
+  });
+});
+
+describe("#111 death and presence", () => {
+  test("the page hears who is on stage after each summon and dismiss", () => {
+    const { t, presence } = table();
+    t.scenario!.cast.summon(MAIN, "butler");
+    t.scenario!.cast.summon(MAIN, "priest");
+    t.scenario!.cast.dismiss("butler");
+    expect(presence).toEqual([
+      { scene: "main", guests: ["沈管家"] },
+      { scene: "main", guests: ["沈管家", "林神父"] },
+      { scene: "main", guests: ["林神父"] },
+    ]);
+  });
+
+  test("lose_carrier on a character on stage sends them off for good", async () => {
+    const { t, store, presence } = table();
+    const { scenarioTools } = await import("../../src/adapters/agent-sdk/scenario-mcp.js");
+    const tools = scenarioTools(store, CAMP, t.scenario!.cast);
+    t.scenario!.cast.summon(MAIN, "butler");
+    await tools
+      .find((x) => x.name === "lose_carrier")!
+      .handler({ id: "butler" } as never, undefined);
+    expect(presence.at(-1)).toEqual({ scene: "main", guests: [] });
+    expect(await t.referee.nominate(MAIN, actorId("butler"))).toMatchObject({ kind: "rejected" });
+    expect(t.scenario!.cast.summon(MAIN, "butler").text).toContain("已经死了");
   });
 });

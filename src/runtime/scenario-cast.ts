@@ -19,7 +19,9 @@ export interface ScenarioCastDeps {
   /** The table's engine: who is on stage, and where. */
   readonly stage: {
     summon(scene: SceneId, actor: ActorId): { ok: true } | { ok: false; reason: string };
-    dismiss(actor: ActorId): boolean;
+    /** The scene they left, or undefined if they weren't on stage. */
+    dismiss(actor: ActorId): SceneId | undefined;
+    guestsIn(scene: SceneId): readonly ActorId[];
   };
   readonly substrate: SubstratePort;
   /** One agent seat, whose persona is read fresh each turn (undefined = gone). */
@@ -31,11 +33,18 @@ export interface ScenarioCast {
   npcFor(actor: ActorId): NpcPort | undefined;
   summon(scene: SceneId, id: string): { ok: boolean; text: string };
   dismiss(id: string): { ok: boolean; text: string };
+  /** They died (lose_carrier): off stage if they were on it. */
+  retire(id: string): void;
 }
 
 export function createScenarioCast(deps: ScenarioCastDeps): ScenarioCast {
   const ports = new Map<string, NpcPort>();
   const nameOf = (id: string) => deps.scenario()?.npcs.find((n) => n.id === id)?.name ?? id;
+  const showPresence = (scene: SceneId) =>
+    deps.substrate.presence?.(
+      scene,
+      deps.stage.guestsIn(scene).map((a) => ({ actorId: a, name: nameOf(a), kind: "ai" as const })),
+    );
   return {
     npcFor(actor) {
       const s = deps.scenario();
@@ -58,15 +67,21 @@ export function createScenarioCast(deps: ScenarioCastDeps): ScenarioCast {
       const r = deps.stage.summon(scene, actorId(id));
       if (!r.ok) return { ok: false, text: r.reason };
       deps.substrate.addSpeaker?.({ actorId: actorId(id), name: nameOf(id), kind: "ai" });
+      showPresence(scene);
       return {
         ok: true,
         text: `「${nameOf(id)}」到场了（${scene}）。用 nominate(${id}) 让他开口——他的台词由他自己说，你不要替他说；他不占每轮的点名名额。离开时用 dismiss_npc。`,
       };
     },
     dismiss(id) {
-      return deps.stage.dismiss(actorId(id))
-        ? { ok: true, text: `「${nameOf(id)}」离场了。` }
-        : { ok: false, text: `「${nameOf(id)}」不在场。` };
+      const left = deps.stage.dismiss(actorId(id));
+      if (left === undefined) return { ok: false, text: `「${nameOf(id)}」不在场。` };
+      showPresence(left);
+      return { ok: true, text: `「${nameOf(id)}」离场了。` };
+    },
+    retire(id) {
+      const left = deps.stage.dismiss(actorId(id));
+      if (left !== undefined) showPresence(left);
     },
   };
 }

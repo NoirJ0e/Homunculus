@@ -35,6 +35,8 @@ import type { CampaignScenarioStore } from "../../ports/scenario-store.js";
 export interface ScenarioStage {
   summon(scene: SceneId, id: string): { ok: boolean; text: string };
   dismiss(id: string): { ok: boolean; text: string };
+  /** A character died: off stage, never back (#111). */
+  retire(id: string): void;
 }
 
 export function scenarioTools(
@@ -141,7 +143,10 @@ export function scenarioTools(
         const r = read();
         if (!r) return none;
         const d = loseCarrier(r.s, r.ledger, a.id);
-        if (d.ok) store.setLedger(campaign, d.ledger);
+        if (d.ok) {
+          store.setLedger(campaign, d.ledger);
+          stage?.retire(a.id);
+        }
         return text(d.text, !d.ok);
       },
     ),

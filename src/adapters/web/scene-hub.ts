@@ -97,6 +97,10 @@ export class WebSubstrate implements SubstratePort {
     this.speakers.set(speaker.actorId, speaker);
   }
 
+  presence(scene: SceneId, guests: readonly Speaker[]): void {
+    this.hub.publish(roomOf(this.campaign, scene), { kind: "presence", guests });
+  }
+
   emit(post: Post): Promise<void> {
     const room = roomOf(this.campaign, post.sceneId);
     if (this.hub.absorbEcho(room, post.actorId, post.prose)) return Promise.resolve();

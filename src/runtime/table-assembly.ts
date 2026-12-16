@@ -242,6 +242,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
           stage: {
             summon: (scene, actor) => hold.ref!.summon(scene, actor),
             dismiss: (actor) => hold.ref!.dismiss(actor),
+            guestsIn: (scene) => hold.ref!.guestsIn(scene),
           },
           substrate,
           makeActor: (label, persona) => {

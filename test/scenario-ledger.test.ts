@@ -88,6 +88,7 @@ describe("the DM's scenario tools", () => {
     const stage = {
       summon: () => ({ ok: true, text: "" }),
       dismiss: () => ({ ok: true, text: "" }),
+      retire: () => {},
     };
     expect(scenarioTools(store, camp, stage).map((t) => `mcp__scenario__${t.name}`)).toEqual(
       SCENARIO_TOOLS,

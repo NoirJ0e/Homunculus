@@ -37,6 +37,9 @@ export type SceneEvent =
       readonly actors: readonly ActorId[];
       readonly check?: { readonly skill: string; readonly mode?: "check" | "attack" };
     }
+  /** ADR-0018 — the scenario's key characters on stage in this scene right now
+   *  (replayed in order, so the latest one is the truth). */
+  | { readonly kind: "presence"; readonly guests: readonly Speaker[] }
   /** The card room's current PENDING drafts (persona + sheet) — the panel shows the latest. */
   | { readonly kind: "draft"; readonly drafts: CardDrafts }
   /** Something behind the table failed (a runner threw) — shown, never silent. */

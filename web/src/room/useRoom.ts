@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import type { CampaignState, Inbound, SceneEvent } from "../../../src/adapters/web/protocol.ts";
+import type {
+  CampaignState,
+  Inbound,
+  SceneEvent,
+  Speaker,
+} from "../../../src/adapters/web/protocol.ts";
 import { scenePath, type Drafts, type Entry, type RunCommand, type Waiting } from "./types.ts";
 
 const ERROR_SPEAKER = { actorId: "system:error", name: "出错", kind: "system" } as const;
@@ -20,6 +25,8 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
   const [posts, setPosts] = useState<Entry[]>([]);
   const [waiting, setWaiting] = useState<Waiting>({ actors: [] });
   const [drafts, setDrafts] = useState<Drafts>();
+  // ADR-0018 — the scenario's key characters on stage in this scene.
+  const [guests, setGuests] = useState<readonly Speaker[]>([]);
   const [table, setTable] = useState<CampaignState>();
   const [online, setOnline] = useState(false);
   const [error, setError] = useState<string>();
@@ -44,6 +51,7 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
     // EventSource reconnects on its own and resends Last-Event-ID, so the
     // server replays exactly the gap — no client bookkeeping needed.
     setPosts([]);
+    setGuests([]);
     const es = new EventSource(`${base}/events`);
     es.onopen = () => setOnline(true);
     es.onerror = () => setOnline(false);
@@ -59,6 +67,7 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
         if (ev.speaker.kind === "dm" || ev.speaker.kind === "system") refreshTable();
       } else if (ev.kind === "goto") location.assign(scenePath(ev.campaign, ev.scene));
       else if (ev.kind === "draft") setDrafts(ev.drafts);
+      else if (ev.kind === "presence") setGuests(ev.guests);
       else if (ev.kind === "error") {
         const entry = { kind: "post", speaker: ERROR_SPEAKER, prose: ev.message, error: true };
         setPosts((p) => [...p, { ...entry, id: Number(m.lastEventId) } as Entry]);
@@ -100,6 +109,7 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
     posts,
     waiting,
     drafts,
+    guests,
     table,
     online,
     error,
