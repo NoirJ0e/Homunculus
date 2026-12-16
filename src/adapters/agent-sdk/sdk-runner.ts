@@ -2,6 +2,7 @@ import { query, type McpSdkServerConfigWithInstance } from "@anthropic-ai/claude
 import type { Referee } from "../../engine/referee.js";
 import { createDmMcpServer, type DmSkillOptions } from "./engine-mcp.js";
 import { SCENARIO_TOOLS } from "./scenario-mcp.js";
+import { buildDmKickoff } from "./dm-prompt.js";
 import { ISOLATED, runOnce } from "./run-query.js";
 
 /**
@@ -36,42 +37,39 @@ export async function npcGenerate(
  * engine's MCP tools. allowedTools is a strict allowlist of the two engine
  * tools, so the DM cannot reach the SDK's built-in Bash/file tools.
  */
-export function dmQueryStream(
-  referee: Referee,
-  systemPrompt: string,
-  skills?: DmSkillOptions,
+export interface DmQueryOptions {
+  readonly referee: Referee;
+  readonly systemPrompt: string;
+  readonly skills?: DmSkillOptions;
+  /** The table's rule system: the template spine (ADR-0007, deprecated) is
+   *  only for D&D tables without a scenario. */
+  readonly system?: string;
   /** ADR-0017 #94 — the campaign has a scenario: the DM reads it through the
-   *  scenario tools and records clues by id; the template spine tools
-   *  (advance_milestone, free-text discover_lead) are off. */
-  scenario?: {
+   *  scenario tools and records clues by id; the spine tools are off. */
+  readonly scenario?: {
     readonly server: McpSdkServerConfigWithInstance;
     /** #96 — counts beats; returns the engine's stall nudge. */
     readonly onNarrate: () => string | undefined;
-  },
+  };
   /** The previous turn's session: carry on from it instead of opening again. */
-  resume?: string,
-): AsyncIterable<unknown> {
-  const spine = scenario
-    ? "按团本推进：玩家接触人物或地点前先用 npc_card / place_card 查；玩家拿到线索就用 discover_clue 记下 id；觉得卡住时 gap_view 看局势。玩家拖延/原地打转时 advance_clock 让世界时钟走（它会给你写好的后果），或者 trigger_proactive 让世界找上门来。"
-    : "循着剧情脊柱推进：抵达一个里程碑就 advance_milestone，撒线索时 discover_lead；玩家拖延/原地打转时 advance_clock 让世界时钟走，并用越来越明显的软引力（线索→NPC→世界自走）隐形把大方向拽回。";
-  const opening =
-    "【准备】如果 narrate / nominate / call_check / advance_milestone 等 engine 工具没有直接列在你的可用工具里（它们可能是延迟加载的），先调用一次 ToolSearch 用 `select:mcp__engine__narrate,mcp__engine__nominate,mcp__engine__call_check,mcp__engine__advance_milestone,mcp__engine__discover_lead,mcp__engine__advance_clock` 把它们加载进来，再开始。" +
-    "开始主持这场牌局：先用 narrate 发一段开场叙事，再用 nominate 逐个点名在场角色（一次只点一个，写一句 in-fiction 的点名 cue）；" +
-    "每点一个就看它返回的「这一拍做了什么 + 还剩谁没点」，据此推进；把本轮在场的人都点完后再 narrate 收尾、进下一轮。" +
-    "当你从 nominate 的返回里看见某个角色的行动需要机械结算（检定/攻击）时，用 call_check 对该角色喊检定（声明技能、难度=DC、mode），" +
-    "然后再 nominate 那个角色——由它自己掷骰（真人在页面的检定卡片上掷），你不要替它掷。" +
-    spine;
+  readonly resume?: string;
+}
+
+export function dmQueryStream(o: DmQueryOptions): AsyncIterable<unknown> {
+  const { referee, systemPrompt, skills, scenario, resume } = o;
+  const spine = !scenario && o.system === "dnd5e";
   return query({
-    prompt: resume
-      ? "继续主持这场牌局：从上一拍接着来，不要重新开场、不要重复已经叙述过的场景。" +
-        (scenario ? "先用 gap_view 看一眼局势，" : "") +
-        "然后接着点名、推进。"
-      : opening,
+    prompt: buildDmKickoff({
+      scenario: scenario !== undefined,
+      spine,
+      ...(o.system !== undefined && { system: o.system }),
+      resume: resume !== undefined,
+    }),
     options: {
       ...ISOLATED,
       systemPrompt,
       mcpServers: {
-        engine: createDmMcpServer(referee, skills, scenario?.onNarrate),
+        engine: createDmMcpServer(referee, skills, scenario?.onNarrate, spine),
         ...(scenario && { scenario: scenario.server }),
       },
       allowedTools: [
@@ -86,13 +84,14 @@ export function dmQueryStream(
         // clock (soft gravity) — all in-fiction; players never see clock digits.
         // A scenario's clocks have written consequences: its own advance_clock
         // replaces the engine's bare tick.
-        ...(scenario
-          ? SCENARIO_TOOLS
-          : [
+        ...(scenario ? SCENARIO_TOOLS : []),
+        ...(spine
+          ? [
               "mcp__engine__advance_milestone",
               "mcp__engine__discover_lead",
               "mcp__engine__advance_clock",
-            ]),
+            ]
+          : []),
       ],
       ...(resume !== undefined && { resume }),
       permissionMode: "bypassPermissions",

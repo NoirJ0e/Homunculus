@@ -160,13 +160,14 @@ async function main(): Promise<void> {
   while (Date.now() < deadline) {
     queries += 1;
     try {
-      for await (const msg of dmQueryStream(
-        table.referee,
-        table.systemPrompt,
-        { system: "coc7", resolver: new ExactSkillResolver() },
-        table.scenario,
-        session,
-      )) {
+      for await (const msg of dmQueryStream({
+        referee: table.referee,
+        systemPrompt: table.systemPrompt,
+        system: "coc7",
+        skills: { system: "coc7", resolver: new ExactSkillResolver() },
+        ...(table.scenario && { scenario: table.scenario }),
+        ...(session !== undefined && { resume: session }),
+      })) {
         session = sessionIdOf(msg) ?? session;
         for (const ev of messageToTraceEvents("aidm", runId, msg)) {
           if (ev.kind === "tool-use") {

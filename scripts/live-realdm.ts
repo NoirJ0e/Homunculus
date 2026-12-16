@@ -173,9 +173,11 @@ async function main(): Promise<void> {
       ? new JevSkillResolver({ apiKey: key, onError: (e) => step(`⚠️ skill judge: ${String(e)}`) })
       : new ExactSkillResolver();
     step(`技能名解析：${key ? "exact + Jev" : "exact only"}`);
-    for await (const msg of dmQueryStream(table.referee, table.systemPrompt, {
+    for await (const msg of dmQueryStream({
+      referee: table.referee,
+      systemPrompt: table.systemPrompt,
       system: "coc7",
-      resolver,
+      skills: { system: "coc7", resolver },
     })) {
       msgs += 1;
       tapAidm?.(msg);

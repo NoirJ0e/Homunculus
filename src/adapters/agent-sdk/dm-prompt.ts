@@ -134,3 +134,51 @@ export function buildDmSystemPrompt(input: DmPromptInput): string {
       : ["- 这是一场持续进行的牌局：**不要主动收场**。每一拍之后都继续主持，直到外部停止你。"]),
   ].join("\n");
 }
+
+/**
+ * The DM's first (or resumed) user turn. Pure and per table (#120): it names
+ * only the tools this table registers, and speaks the table's dice language —
+ * it used to send every DM to ToolSearch for spine tools a scenario table
+ * doesn't have, and told a CoC DM「难度=DC」.
+ */
+export function buildDmKickoff(input: {
+  /** The campaign runs a prepared scenario (ADR-0017). */
+  readonly scenario: boolean;
+  /** The template plot spine's tools are registered (ADR-0007: D&D without a scenario). */
+  readonly spine: boolean;
+  readonly system?: string;
+  /** Carrying on an earlier session rather than opening. */
+  readonly resume: boolean;
+}): string {
+  if (input.resume)
+    return (
+      "继续主持这场牌局：从上一拍接着来，不要重新开场、不要重复已经叙述过的场景。" +
+      (input.scenario ? "先用 gap_view 看一眼局势，" : "") +
+      "然后接着点名、推进。"
+    );
+  const engine = [
+    "narrate",
+    "nominate",
+    "call_check",
+    ...(input.spine ? ["advance_milestone", "discover_lead", "advance_clock"] : []),
+  ].map((t) => `mcp__engine__${t}`);
+  const difficulty =
+    input.system === "coc7"
+      ? "难度：省略=普通、hard=困难、extreme=极难"
+      : input.system === "dnd5e"
+        ? "难度=DC，攻击写目标 AC 并带 mode"
+        : "难度按本团规则系统的惯例";
+  const steer = input.scenario
+    ? "按团本推进：玩家接触人物或地点前先用 npc_card / place_card 查；重要人物用 summon_npc 召上场再 nominate 让他开口；玩家拿到线索就用 discover_clue 记下 id；觉得卡住时 gap_view 看局势。玩家拖延/原地打转时 advance_clock 让世界时钟走（它会给你写好的后果），或者 trigger_proactive 让世界找上门来。"
+    : input.spine
+      ? "循着剧情脊柱推进：抵达一个里程碑就 advance_milestone，撒线索时 discover_lead；玩家拖延/原地打转时 advance_clock 让世界时钟走，并用越来越明显的软引力（线索→NPC→世界自走）把大方向拽回。"
+      : "";
+  return (
+    `【准备】如果 engine 工具没有直接列在你的可用工具里（它们可能是延迟加载的），先调用一次 ToolSearch 用 \`select:${engine.join(",")}\` 把它们加载进来，再开始。` +
+    "开始主持这场牌局：先用 narrate 发一段开场叙事，再用 nominate 逐个点名在场角色（一次只点一个，写一句 in-fiction 的点名 cue）；" +
+    "每点一个就看它返回的「这一拍做了什么 + 还剩谁没点」，据此推进；把本轮在场的人都点完后再 narrate 收尾、进下一轮。" +
+    `当你从 nominate 的返回里看见某个角色的行动需要机械结算（检定/攻击）时，用 call_check 对该角色喊检定（声明技能、${difficulty}），` +
+    "然后再 nominate 那个角色——由它自己掷骰（真人在页面的检定卡片上掷），你不要替它掷。" +
+    steer
+  );
+}

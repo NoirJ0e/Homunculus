@@ -259,16 +259,16 @@ export function makeRunners(deps: RunnerDeps): Runners {
 
     void runDmDriver({
       runQuery: (resume) =>
-        dmQueryStream(
+        dmQueryStream({
           referee,
           systemPrompt,
-          deps.skillResolver && {
-            system: bible?.system ?? "coc7",
-            resolver: deps.skillResolver,
-          },
-          table.scenario,
-          resume,
-        ),
+          system: bible?.system ?? "coc7",
+          ...(deps.skillResolver && {
+            skills: { system: bible?.system ?? "coc7", resolver: deps.skillResolver },
+          }),
+          ...(table.scenario && { scenario: table.scenario }),
+          ...(resume !== undefined && { resume }),
+        }),
       // #55 — the session stops when globally inactive OR this room is paused.
       isSessionActive: () => deps.isSessionActive() && !(deps.isPaused?.(ctx.room) ?? false),
       onError: (e) => onError(`aidm:${ctx.room}`, e),

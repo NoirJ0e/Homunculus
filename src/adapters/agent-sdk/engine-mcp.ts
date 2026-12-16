@@ -41,6 +41,9 @@ export function dmTools(
    *  tools are left out entirely — allowedTools doesn't restrict under
    *  bypassPermissions, and a live DM did call the bare advance_clock. */
   onNarrate?: () => string | undefined,
+  /** The template plot spine's tools (ADR-0007, deprecated): only a D&D table
+   *  without a scenario still steers by it. Default: no scenario → on. */
+  spine: boolean = onNarrate === undefined,
 ): SdkMcpToolDefinition<any>[] {
   const all = [
     tool(
@@ -156,8 +159,8 @@ export function dmTools(
       },
     ),
   ];
-  const spine = new Set(["advance_milestone", "discover_lead", "advance_clock"]);
-  return onNarrate ? all.filter((t) => !spine.has(t.name)) : all;
+  const spineTools = new Set(["advance_milestone", "discover_lead", "advance_clock"]);
+  return spine ? all : all.filter((t) => !spineTools.has(t.name));
 }
 
 /**
@@ -188,11 +191,12 @@ export function createDmMcpServer(
   referee: Referee,
   skills?: DmSkillOptions,
   onNarrate?: () => string | undefined,
+  spine?: boolean,
 ): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({
     name: "engine",
     version: "0.1.0",
-    tools: dmTools(referee, skills, onNarrate),
+    tools: dmTools(referee, skills, onNarrate, spine),
   });
 }
 
