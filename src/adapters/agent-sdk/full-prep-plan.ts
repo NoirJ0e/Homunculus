@@ -1,5 +1,6 @@
 import type { Scenario } from "../../domain/scenario.js";
 import { EMPTY_LEDGER, npcActorBrief } from "../../domain/scenario-ledger.js";
+import { buildNpcSystemPrompt } from "./npc-prompt.js";
 import type { SectionName } from "../../runtime/scenario-prep.js";
 import { prepPrinciples, type PrepSeed } from "./prep-prompt.js";
 
@@ -291,14 +292,11 @@ const factText = (s: Scenario, id: string) =>
   s.truth.facts.find((f) => f.id === id)?.text ?? s.clues.find((c) => c.id === id)?.text ?? id;
 
 /** The character, as the NPC agent playing them gets it. */
-export function buildNpcActorPrompt(s: Scenario, npcId: string): string {
-  // ADR-0018: the same actor card the table uses, so the rehearsal tests
-  // what play will meet.
-  return [
-    "你正被调查员问话。用第一人称、口语，一两句话回答。",
-    npcActorBrief(s, npcId, EMPTY_LEDGER) ?? "",
-    "对方每说一句，你就回一句。只输出这句台词本身：不要旁白、不要解释、不要英文。",
-  ].join("\n");
+export function buildNpcActorPrompt(s: Scenario, npcId: string, variant?: string): string {
+  // ADR-0018: the same system prompt and actor card the table uses, so the
+  // rehearsal tests what play will meet (#126: one settled variant at a time).
+  const ledger = variant ? { ...EMPTY_LEDGER, settled: { [npcId]: variant } } : EMPTY_LEDGER;
+  return buildNpcSystemPrompt("character", npcActorBrief(s, npcId, ledger) ?? "");
 }
 
 /** The investigator: knows what the character carries and what breaks them. */

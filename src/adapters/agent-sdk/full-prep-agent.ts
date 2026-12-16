@@ -185,7 +185,12 @@ export function createFullPrep(
             // ADR-0018: only key characters get an actor; the DM voices the rest.
             s.npcs
               .filter((n) => npcTier(s, n) === "key")
-              .map((n) => rehearse(s, n.id).catch((e) => `## ${n.id}\n（自演出错：${String(e)}）`)),
+              // #126 — a character with variants is rehearsed once per way they may turn out.
+              .flatMap((n) =>
+                (n.variants?.length ? n.variants.map((v) => v.id) : [undefined]).map((v) =>
+                  rehearse(s, n.id, [], v).catch((e) => `## ${n.id}\n（自演出错：${String(e)}）`),
+                ),
+              ),
           )
         ).filter(Boolean);
         if (found.length > 0) redTeam += `\n\n# 人物自演检验\n${found.join("\n\n")}`;
@@ -280,8 +285,14 @@ export function createRehearsal(
    * read that as a request for its reasoning). Then judged. Returns the
    * problems found, or "" when none; `lines` gets the dialogue.
    */
-  const rehearse = async (s: Scenario, npcId: string, lines: string[] = []): Promise<string> => {
-    const name = s.npcs.find((n) => n.id === npcId)!.name;
+  const rehearse = async (
+    s: Scenario,
+    npcId: string,
+    lines: string[] = [],
+    /** #126 — which way they turned out, for a character with variants. */
+    variant?: string,
+  ): Promise<string> => {
+    const name = s.npcs.find((n) => n.id === npcId)!.name + (variant ? `·${variant}` : "");
     let asker: string | undefined;
     let actor: string | undefined;
     let heard = "（你走到他面前，开口吧。）";
@@ -290,7 +301,7 @@ export function createRehearsal(
       asker = q.session ?? asker;
       const question = spokenLine(q.text);
       lines.push(`调查员：${question}`);
-      const a = await chat(buildNpcActorPrompt(s, npcId), question, actor);
+      const a = await chat(buildNpcActorPrompt(s, npcId, variant), question, actor);
       actor = a.session ?? actor;
       heard = spokenLine(a.text);
       lines.push(`${name}：${heard}`);

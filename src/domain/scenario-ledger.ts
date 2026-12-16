@@ -28,6 +28,8 @@ export interface Ledger {
   readonly ending?: string;
   /** #122 — how the players got there, when it wasn't the written way. */
   readonly endingHow?: string;
+  /** #126 — npc id → the variant the DM settled on. */
+  readonly settled?: Readonly<Record<string, string>>;
 }
 
 const notesOn = (ledger: Ledger, id: string) =>
@@ -128,6 +130,17 @@ export function npcCard(s: Scenario, id: string, ledger: Ledger): string | undef
     ...n.reactsTo.map(
       (r) => `${r.dmOnly ? "世界后果（演员不知道）" : "反应"}：${r.trigger} → ${r.action}`,
     ),
+    ...(n.variants?.length
+      ? ledger.settled?.[id]
+        ? [`已定下：${ledger.settled[id]}`]
+        : [
+            "还没定是哪一种（按场上情况用 settle_npc 定下，定下前不能召他上场）：",
+            ...n.variants.map(
+              (v) =>
+                `- ${v.id}：${v.when}${v.motive ? `；动机：${v.motive}` : ""}${v.secret ? `；秘密：${v.secret}` : ""}`,
+            ),
+          ]
+      : []),
     `死后：${n.onDeath.remains}`,
     ...notesOn(ledger, id),
     "能从这个人身上得到的线索：",
@@ -144,7 +157,51 @@ export function unsummonable(s: Scenario, ledger: Ledger, id: string): string | 
   if (!n) return `团本里没有人物「${id}」。`;
   if ((ledger.lost ?? []).includes(id)) return `「${n.name}」已经死了。`;
   if (npcTier(s, n) !== "key") return `「${n.name}」是次要人物，由你直接代言，不用召唤。`;
+  if (n.variants?.length && !ledger.settled?.[id])
+    return `「${n.name}」是哪一种人还没定（${n.variants
+      .map((v) => `${v.id}：${v.when}`)
+      .join("；")}）。先按场上的情况（比如检定结果）用 settle_npc 定下来，再召他上场。`;
   return undefined;
+}
+
+/** #126 — the character as they turned out: base fields, the settled variant over them. */
+function asSettled(n: Scenario["npcs"][number], ledger: Ledger) {
+  const v = n.variants?.find((x) => x.id === ledger.settled?.[n.id]);
+  if (!v) return n;
+  return {
+    ...n,
+    ...(v.persona !== undefined && { persona: v.persona }),
+    ...(v.motive !== undefined && { motive: v.motive }),
+    ...(v.secret !== undefined && { secret: v.secret }),
+    ...(v.inMind !== undefined && { inMind: v.inMind }),
+    ...(v.lies !== undefined && { lies: v.lies }),
+    ...(v.reactsTo !== undefined && { reactsTo: v.reactsTo }),
+  };
+}
+
+/** #126 — the DM decides which way a character turned out; once, for good. */
+export function settleNpc(
+  s: Scenario,
+  ledger: Ledger,
+  id: string,
+  variant: string,
+): { ok: true; ledger: Ledger; text: string } | { ok: false; text: string } {
+  const n = s.npcs.find((x) => x.id === id);
+  if (!n) return { ok: false, text: `没有人物「${id}」。` };
+  if (!n.variants?.length) return { ok: false, text: `「${n.name}」没有要定的分支。` };
+  const was = ledger.settled?.[id];
+  if (was) return { ok: false, text: `「${n.name}」已经定下是「${was}」，不能再改。` };
+  const v = n.variants.find((x) => x.id === variant);
+  if (!v)
+    return {
+      ok: false,
+      text: `「${n.name}」没有分支「${variant}」。可选：${n.variants.map((x) => `${x.id}（${x.when}）`).join("、")}。`,
+    };
+  return {
+    ok: true,
+    ledger: { ...ledger, settled: { ...ledger.settled, [id]: variant } },
+    text: `已定下：「${n.name}」是「${v.id}」（${v.when}）。现在可以召他上场了，他的扮演者只知道这一种自己。`,
+  };
 }
 
 /**
@@ -155,8 +212,11 @@ export function unsummonable(s: Scenario, ledger: Ledger, id: string): string | 
  * the dead: undefined.
  */
 export function npcActorBrief(s: Scenario, id: string, ledger: Ledger): string | undefined {
-  const n = s.npcs.find((x) => x.id === id);
-  if (!n || (ledger.lost ?? []).includes(id)) return undefined;
+  const found = s.npcs.find((x) => x.id === id);
+  if (!found || (ledger.lost ?? []).includes(id)) return undefined;
+  // #126 — not yet settled which way they turned out: nobody can play them.
+  if (found.variants?.length && !ledger.settled?.[id]) return undefined;
+  const n = asSettled(found, ledger);
   // 【补】 tells the owner what was patched in; the actor just plays it.
   const clean = (t: string) => t.replaceAll("【补】", "").trim();
   const text = (k: string) =>
@@ -166,15 +226,15 @@ export function npcActorBrief(s: Scenario, id: string, ledger: Ledger): string |
   return [
     `你是「${n.name}」。`,
     ...(n.persona ? [`你是这样的人：${clean(n.persona)}`] : []),
-    `你想要的：${clean(n.motive)}`,
-    `你手里有：${clean(n.resources)}`,
-    `你藏着的事：${clean(n.secret)}`,
+    ...(clean(n.motive) ? [`你想要的：${clean(n.motive)}`] : []),
+    ...(clean(n.resources) ? [`你手里有：${clean(n.resources)}`] : []),
+    ...(clean(n.secret) ? [`你藏着的事：${clean(n.secret)}`] : []),
     n.inMind
       ? `你知道、你以为的：${clean(n.inMind)}`
       : `你知道的事：${n.knows.map(text).join("；") || "没什么特别的"}`,
     ...n.lies.map(
       (l) =>
-        `被问到「${text(l.about)}」时，你的说法是：${clean(l.cover)}（因为${clean(l.why)}）。只有对方拿出这些证据时才松口：${l.exposedBy
+        `被问到「${l.topic ? clean(l.topic) : text(l.about)}」时，你的说法是：${clean(l.cover)}（因为${clean(l.why)}）。只有对方拿出这些证据时才松口：${l.exposedBy
           .map(text)
           .join("；")}`,
     ),
@@ -183,7 +243,6 @@ export function npcActorBrief(s: Scenario, id: string, ledger: Ledger): string |
       .filter((r) => !r.dmOnly)
       .map((r) => `遇到「${clean(r.trigger)}」时，你会：${clean(r.action)}`),
     ...(ledger.notes ?? []).filter((x) => x.on === id).map((x) => `（之前已经定下的：${x.text}）`),
-    "守住秘密，按你的动机行事；被证据逼到墙角就照上面说的松口，不要死扛到底，也不要一问就全说。",
   ].join("\n");
 }
 

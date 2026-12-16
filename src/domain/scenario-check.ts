@@ -98,7 +98,7 @@ export function checkScenario(s: Scenario): Violation[] {
   const knowable = { has: (id: string) => facts.has(id) || clues.has(id) };
   for (const n of s.npcs) {
     for (const k of n.knows) ref(`人物「${n.id}」知道的`, k, knowable, "事实或线索");
-    for (const l of n.lies) {
+    for (const l of [...n.lies, ...(n.variants ?? []).flatMap((v) => v.lies ?? [])]) {
       ref(`人物「${n.id}」的谎言`, l.about, knowable, "事实或线索");
       for (const e of l.exposedBy) ref(`人物「${n.id}」的谎言拆穿`, e, clues, "线索");
     }

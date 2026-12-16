@@ -70,6 +70,10 @@ export interface OnLost {
 export interface Lie {
   /** What they lie about (a fact or clue id). */
   readonly about: string;
+  /** #126 — the subject in a few words, as the character would think of it
+   *  (「1912 年那份卷宗」); the actor's card uses it instead of the whole
+   *  fact or clue text. */
+  readonly topic?: string;
   /** What they actually SAY instead — the cover story (#105: cards that only
    *  held the truth left the NPC to improvise a lie, and it gave itself away
    *  in the first line). It should hold up against common sense, so only the
@@ -95,6 +99,24 @@ export interface Reaction {
  *  is voiced by the DM. Absent on older scenarios: see {@link npcTier}. */
 export type NpcTier = "key" | "minor";
 
+/**
+ * #126 — one way a character may turn out, decided in play (「若法律检定成功，他
+ * 热情友好；失败，他索贿后反悔」). Until the DM settles it, nobody plays them;
+ * once settled, its fields replace the base ones on the actor's card.
+ */
+export interface NpcVariant {
+  readonly id: string;
+  /** When it is this one — for the DM ("调查员的法律检定失败"). */
+  readonly when: string;
+  readonly persona?: string;
+  readonly motive?: string;
+  readonly secret?: string;
+  readonly inMind?: string;
+  /** Lies and reactions that only this way of them has (replace the base). */
+  readonly lies?: readonly Lie[];
+  readonly reactsTo?: readonly Reaction[];
+}
+
 export interface Npc {
   readonly id: string;
   readonly name: string;
@@ -104,6 +126,9 @@ export interface Npc {
   /** #125 — what they know and believe, in their own terms (the actor's card;
    *  `knows` stays the DM's ids). */
   readonly inMind?: string;
+  /** #126 — ways they may turn out, settled in play; base fields hold what
+   *  is true either way. */
+  readonly variants?: readonly NpcVariant[];
   readonly motive: string;
   readonly resources: string;
   readonly secret: string;
@@ -214,5 +239,9 @@ export function npcTier(s: Scenario, n: Npc): NpcTier {
 
 /** Carries a core clue or holds a lie: too load-bearing for the DM to voice. */
 export function mustBeKey(s: Scenario, n: Npc): boolean {
-  return n.lies.length > 0 || s.clues.some((c) => c.tier === "core" && c.carriers.includes(n.id));
+  return (
+    n.lies.length > 0 ||
+    (n.variants ?? []).some((v) => (v.lies ?? []).length > 0) ||
+    s.clues.some((c) => c.tier === "core" && c.carriers.includes(n.id))
+  );
 }

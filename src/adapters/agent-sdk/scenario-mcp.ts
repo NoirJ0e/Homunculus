@@ -20,6 +20,7 @@ import {
   placeCard,
   proactiveView,
   reachEnding,
+  settleNpc,
   triggerProactive,
   worldNotes,
 } from "../../domain/scenario-ledger.js";
@@ -136,6 +137,18 @@ export function scenarioTools(
       },
     ),
     tool(
+      "settle_npc",
+      "定下一个人物是哪一种人（团本里写了几种可能、要看场上情况的人物，npc_card 里会列出分支）：比如检定成功/失败之后。定下后不能再改；定下前不能召他上场。",
+      { id: z.string(), variant: z.string() },
+      async (a) => {
+        const r = read();
+        if (!r) return none;
+        const d = settleNpc(r.s, r.ledger, a.id, a.variant);
+        if (d.ok) store.setLedger(campaign, d.ledger);
+        return text(d.text, !d.ok);
+      },
+    ),
+    tool(
       "lose_carrier",
       "一个人物死了、或一个地点被毁了：按团本写好的去向迁移线索，返回留下了什么、线索去了哪、有没有线索因此断了、世界会怎么反应。玩家杀人、放火、炸房子之后立刻调用。",
       { id: z.string() },
@@ -224,6 +237,7 @@ export const SCENARIO_TOOLS = [
   "advance_clock",
   "reach_ending",
   "note_fact",
+  "settle_npc",
   "lose_carrier",
   "trigger_proactive",
   "discover_clue",

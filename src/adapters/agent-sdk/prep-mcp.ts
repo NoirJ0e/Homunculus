@@ -23,6 +23,23 @@ import {
  */
 
 const ids = z.array(z.string());
+const lie = z.object({
+  about: z.string().describe("他在哪件事上撒谎（事实或线索 id）"),
+  topic: z.string().describe("这件事用他自己会用的几个字说（「1912 年那份卷宗」「那晚码头的事」）"),
+  cover: z.string().describe("他嘴上实际怎么说——要经得起常识追问，只有拿出证据才拆得穿"),
+  why: z.string(),
+  exposedBy: ids.describe("能拆穿它的线索 id"),
+});
+const reaction = z.object({
+  trigger: z.string(),
+  action: z.string(),
+  dmOnly: z
+    .literal(true)
+    .optional()
+    .describe(
+      "true = 这是世界层面的后果或给主持人的说明（他会死、警方会来、原文建议），不是他自己选择做的事；他的扮演者看不到",
+    ),
+});
 const onLost = z.object({
   remains: z.string().describe("失去它之后留下的痕迹（便条、残页、目击者）"),
   moves: z.record(z.string(), z.string()).describe("线索 id → 接手它的载体 id"),
@@ -59,6 +76,28 @@ const SCHEMAS = {
         .describe(
           "他心里知道和以为的事，用他的视角写（「我只知道马卡里奥家住了一年就出事了」），不是给主持人的说明；他不知道的别写",
         ),
+      variants: z
+        .array(
+          z.object({
+            id: z.string(),
+            when: z
+              .string()
+              .describe("什么情况下是这一种（给 DM 看，比如「调查员的法律检定失败」）"),
+            persona: z.string().optional(),
+            motive: z.string().optional(),
+            secret: z.string().optional(),
+            inMind: z.string().optional(),
+            lies: z.array(lie).optional().describe("只有这一种才会撒的谎（替换人物本身的）"),
+            reactsTo: z
+              .array(reaction)
+              .optional()
+              .describe("只有这一种才有的反应（替换人物本身的）"),
+          }),
+        )
+        .optional()
+        .describe(
+          "这个人是哪一种人要看场上情况时才写（原文「若……则……」）：每种写清 when 和它不同的为人/动机/秘密/心里知道的事；人物本身的字段只写两种都成立的部分",
+        ),
       tier: z
         .enum(["key", "minor"])
         .describe(
@@ -68,26 +107,8 @@ const SCHEMAS = {
       resources: z.string(),
       secret: z.string(),
       knows: ids.describe("知道的事实或线索 id"),
-      lies: z.array(
-        z.object({
-          about: z.string().describe("他在哪件事上撒谎（事实或线索 id）"),
-          cover: z.string().describe("他嘴上实际怎么说——要经得起常识追问，只有拿出证据才拆得穿"),
-          why: z.string(),
-          exposedBy: ids.describe("能拆穿它的线索 id"),
-        }),
-      ),
-      reactsTo: z.array(
-        z.object({
-          trigger: z.string(),
-          action: z.string(),
-          dmOnly: z
-            .literal(true)
-            .optional()
-            .describe(
-              "true = 这是世界层面的后果或给主持人的说明（他会死、警方会来、原文建议），不是他自己选择做的事；他的扮演者看不到",
-            ),
-        }),
-      ),
+      lies: z.array(lie),
+      reactsTo: z.array(reaction),
       onDeath: onLost,
     }),
   ),

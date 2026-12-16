@@ -105,3 +105,89 @@ describe("#125 the actor plays a person, not the KP's notes", () => {
     expect(npcActorBrief(SCENARIO, "butler", EMPTY_LEDGER)).toContain("你知道的事：");
   });
 });
+
+describe("#126 a character settled in play", () => {
+  const s: Scenario = {
+    ...SCENARIO,
+    npcs: SCENARIO.npcs.map((n) =>
+      n.id === "butler"
+        ? {
+            ...n,
+            motive: "保住饭碗",
+            variants: [
+              { id: "loyal", when: "调查员的说服检定成功", motive: "护着老东家，也想帮调查员" },
+              { id: "bought", when: "说服检定失败", secret: "又收了一笔封口费，打算反咬一口" },
+            ],
+          }
+        : n,
+    ),
+  };
+
+  test("unsettled: nobody plays them, and summoning says what to settle", async () => {
+    const { unsummonable } = await import("../src/domain/scenario-ledger.js");
+    expect(npcActorBrief(s, "butler", EMPTY_LEDGER)).toBeUndefined();
+    const why = unsummonable(s, EMPTY_LEDGER, "butler")!;
+    expect(why).toContain("loyal：调查员的说服检定成功");
+    expect(why).toContain("settle_npc");
+  });
+
+  test("settled once: the actor gets that one way only", async () => {
+    const { settleNpc, unsummonable } = await import("../src/domain/scenario-ledger.js");
+    const r = settleNpc(s, EMPTY_LEDGER, "butler", "bought");
+    if (!r.ok) throw new Error(r.text);
+    const b = npcActorBrief(s, "butler", r.ledger)!;
+    expect(b).toContain("又收了一笔封口费");
+    expect(b).not.toContain("护着老东家");
+    expect(b).toContain("你想要的：保住饭碗"); // the base, where the variant says nothing
+    expect(unsummonable(s, r.ledger, "butler")).toBeUndefined();
+    expect(settleNpc(s, r.ledger, "butler", "loyal")).toMatchObject({ ok: false });
+    expect(settleNpc(s, EMPTY_LEDGER, "butler", "nope").text).toContain("可选：loyal");
+    expect(settleNpc(s, EMPTY_LEDGER, "priest", "x").text).toContain("没有要定的分支");
+  });
+
+  test("the DM card lists the ways, then which one it was", async () => {
+    const { npcCard, settleNpc } = await import("../src/domain/scenario-ledger.js");
+    expect(npcCard(s, "butler", EMPTY_LEDGER)).toContain(
+      "- bought：说服检定失败；秘密：又收了一笔封口费",
+    );
+    const r = settleNpc(s, EMPTY_LEDGER, "butler", "loyal");
+    expect(r.ok && npcCard(s, "butler", r.ledger)).toContain("已定下：loyal");
+  });
+
+  test("a lie only one way of them tells goes with that way", async () => {
+    const { settleNpc } = await import("../src/domain/scenario-ledger.js");
+    const lying: Scenario = {
+      ...s,
+      npcs: s.npcs.map((n) =>
+        n.id === "butler"
+          ? {
+              ...n,
+              lies: [],
+              variants: [
+                { id: "loyal", when: "成功" },
+                {
+                  id: "bought",
+                  when: "失败",
+                  lies: [
+                    { about: "f3", cover: "我不认识你们。", why: "收了钱", exposedBy: ["c7"] },
+                  ],
+                },
+              ],
+            }
+          : n,
+      ),
+    };
+    const as = (v: string) => {
+      const r = settleNpc(lying, EMPTY_LEDGER, "butler", v);
+      if (!r.ok) throw new Error(r.text);
+      return npcActorBrief(lying, "butler", r.ledger)!;
+    };
+    expect(as("bought")).toContain("你的说法是：我不认识你们。");
+    expect(as("loyal")).not.toContain("我不认识你们");
+  });
+
+  test("the rehearsal plays each way", () => {
+    expect(buildNpcActorPrompt(s, "butler", "bought")).toContain("又收了一笔封口费");
+    expect(buildNpcActorPrompt(s, "butler", "loyal")).toContain("护着老东家");
+  });
+});
