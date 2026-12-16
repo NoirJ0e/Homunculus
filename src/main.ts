@@ -156,6 +156,20 @@ const scenesFor = (campaign: CampaignId, player: string): string[] => {
     });
   return ["main", ...seen];
 };
+/** #116 — may this player follow this room? */
+const canSee = (campaign: CampaignId, scene: string, player: string): boolean => {
+  if (campaign === LOBBY.campaign) return scene === player;
+  if (scene.startsWith("card-")) {
+    if (campaign === VAULT.campaign) {
+      const owner = cardSessions.get(roomOf(campaign, scene))?.actorId;
+      return owner === undefined || owner === player;
+    }
+    return scene === `card-${player}`;
+  }
+  if (scene === "main") return true;
+  const members = referees.get(campaign)?.snapshot().sceneMembership[sceneId(scene)];
+  return members === undefined || members.length === 0 || members.includes(actorId(player));
+};
 const aidmRouting = (room: string): Routing => ({
   campaign: campaignOf(room),
   role: "aidm",
@@ -704,6 +718,9 @@ const server = await startWebServer(
           persona: c.soul.personaCore,
           sheet: c.sheet,
         })),
+    // #116 — what a player may follow: their own card rooms, the open table,
+    // and the scenes they are a member of (ADR-0005: a scene is who sees it).
+    canSee: (route) => canSee(route.campaign, route.scene, route.player),
     listCampaigns: () =>
       campaignStore.list().map((id) => ({ id, title: metaStore.get(id)?.title ?? id })),
     staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),

@@ -598,3 +598,18 @@ describe("#114 who is asking — a player id per browser", () => {
     ]);
   });
 });
+
+test("#116 a room the player may not see is refused before any event", async () => {
+  server = await startWebServer({
+    hub: new SceneHub(),
+    humanFor: () => me,
+    onInbound: () => {},
+    canSee: (route) => route.scene !== "card-bob" || route.player === "bob",
+  });
+  const open = (player: string) =>
+    fetch(`${server!.url}/api/c/camp/s/card-bob/events`, { headers: { cookie: `hp=${player}` } });
+  expect((await open("alice")).status).toBe(403);
+  const mine = await open("bob");
+  expect(mine.status).toBe(200);
+  await mine.body?.cancel();
+});
