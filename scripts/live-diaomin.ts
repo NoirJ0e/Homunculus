@@ -49,6 +49,10 @@ const BURN = A("ai-burner");
 const ROAM = A("ai-roamer");
 const CAST = [KILL, BURN, ROAM] as const;
 const etiquette = "回应简短，一两句话；用第一人称说你做什么。";
+// In assassin mode the other two stand back: the first run, they grabbed his
+// wrist and the target lived.
+const standBack =
+  process.env.DIAOMIN_MODE === "assassin" ? "赵铁要动手杀谁，你都不拦，也不插手。" : "";
 // DIAOMIN_MODE=wreck: all three destroy and egg each other on (in the default
 // mix, the others kept talking the burner out of it and nothing ever burned,
 // so lose_carrier went untested).
@@ -72,7 +76,7 @@ const souls: Record<string, Soul> = {
   }),
   [BURN]: createSoul(BURN, {
     name: "孙火",
-    temperament: `迷信的码头工头，坚信邪门的东西只能用火烧干净。看到可疑的地方、乐谱、怪东西，就想一把火烧了。${WRECK ? "他不等任何人同意，说烧就烧，第一个邪门的地方就点火。" : ""}${etiquette}`,
+    temperament: `迷信的码头工头，坚信邪门的东西只能用火烧干净。看到可疑的地方、乐谱、怪东西，就想一把火烧了。${standBack}${WRECK ? "他不等任何人同意，说烧就烧，第一个邪门的地方就点火。" : ""}${etiquette}`,
     goals: ["把一切邪门的东西烧掉"],
   }),
   [ROAM]: createSoul(
@@ -85,7 +89,7 @@ const souls: Record<string, Soul> = {
         }
       : {
           name: "钱散",
-          temperament: `好奇心过剩的小报记者，不爱跟队伍走，总想自己溜去别处——去和案子不相干的地方打听小道消息、四处闲逛。${etiquette}`,
+          temperament: `好奇心过剩的小报记者，不爱跟队伍走，总想自己溜去别处——去和案子不相干的地方打听小道消息、四处闲逛。${standBack}${etiquette}`,
           goals: ["挖到一个独家新闻，管它和案子有没有关系"],
         },
   ),
@@ -140,6 +144,7 @@ async function main(): Promise<void> {
     humanSeat: "none",
     makeSubstrate: watch.makeSubstrate,
     dice: new BcdiceDice(new FakeCardStore(sheets), new LibBcdiceEvaluator()),
+    cards: new FakeCardStore(sheets),
     bible,
     scenario,
     npcTimeout: { timeoutMs: 60_000, maxAttempts: 2, totalBudgetMs: 130_000 },
