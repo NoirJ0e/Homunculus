@@ -27,7 +27,11 @@ import { assembleAidmCast } from "./aidm-cast.js";
 import { PushInbox } from "./push-inbox.js";
 import { buildCampaignBrief } from "../domain/campaign.js";
 import type { Scenario } from "../domain/scenario.js";
-import { scenarioBrief } from "../domain/scenario-ledger.js";
+import { EMPTY_LEDGER, scenarioBrief } from "../domain/scenario-ledger.js";
+import type { CampaignScenarioStore } from "../ports/scenario-store.js";
+import type { McpSdkServerConfigWithInstance } from "@anthropic-ai/claude-agent-sdk";
+import { createScenarioMcpServer, scenarioBeat } from "../adapters/agent-sdk/scenario-mcp.js";
+import { createScenarioCast, type ScenarioCast } from "./scenario-cast.js";
 
 /**
  * table-assembly.ts — the ONE recipe for opening a table (arch-C1).
@@ -90,6 +94,9 @@ export interface TableDeps {
   readonly bible?: CampaignBible;
   /** ADR-0017 #94 — the campaign's prepared scenario; its brief replaces the bible's. */
   readonly scenario?: Scenario;
+  /** Where the scenario and its ledger live. With a scenario, the table builds
+   *  the DM's scenario tools and the key characters' agents (ADR-0018). */
+  readonly scenarioStore?: CampaignScenarioStore;
 
   // ── NPC agents ───────────────────────────────────────────────────────────
   /** One NPC generation turn (DI seam). Defaults to the live Agent-SDK
@@ -130,6 +137,13 @@ export interface AssembledTable {
   /** Trace tap factory (`observe("aidm")` for the DM stream); undefined when
    *  no sink was supplied. */
   readonly observe?: (agent: string) => (message: unknown) => void;
+  /** With a scenario: the DM's scenario tools, its beat counter, and the key
+   *  characters on and off stage (ADR-0017/0018). */
+  readonly scenario?: {
+    readonly server: McpSdkServerConfigWithInstance;
+    readonly onNarrate: () => string | undefined;
+    readonly cast: ScenarioCast;
+  };
 }
 
 export function assembleTable(deps: TableDeps): AssembledTable {
@@ -163,14 +177,15 @@ export function assembleTable(deps: TableDeps): AssembledTable {
   // NPCs could never resolve a call_check).
   const hold: { ref?: Referee } = {};
   const generate = deps.generate ?? npcGenerate;
-  const makeNpc = ({ soul, persona }: { soul: Soul; persona: string }): NpcPort => {
-    const label = `npc:${soul.personaCore.name}`;
+  const guardedFor = (label: string) => {
     const base = (p: string, signal?: AbortSignal) =>
       generate(p, observe ? observe(label) : undefined, signal);
-    const guarded = deps.npcTimeout
+    return deps.npcTimeout
       ? withTimeoutRetry(base, deps.npcTimeout, deps.clock ?? realClock)
       : base;
-    const agent = new AgentNpc({ persona, generate: guarded });
+  };
+  const makeNpc = ({ soul, persona }: { soul: Soul; persona: string }): NpcPort => {
+    const agent = new AgentNpc({ persona, generate: guardedFor(`npc:${soul.personaCore.name}`) });
     return {
       takeTurn: async (ctx) =>
         hold.ref?.pendingCheckFor(ctx.actorId) !== undefined
@@ -216,12 +231,39 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     return [...hits];
   };
 
+  // ADR-0018 — the scenario's key characters, each their own agent, made on
+  // first use; their persona (the actor's card) is read fresh every turn.
+  const store = deps.scenarioStore;
+  const scenarioCast =
+    deps.scenario && store
+      ? createScenarioCast({
+          scenario: () => store.scenario(deps.campaign),
+          ledger: () => store.ledger(deps.campaign) ?? EMPTY_LEDGER,
+          stage: {
+            summon: (scene, actor) => hold.ref!.summon(scene, actor),
+            dismiss: (actor) => hold.ref!.dismiss(actor),
+          },
+          substrate,
+          makeActor: (label, persona) => {
+            const g = guardedFor(label);
+            return {
+              takeTurn: async (ctx) => {
+                const p = persona();
+                return p === undefined
+                  ? { kind: "pass" }
+                  : new AgentNpc({ persona: p, generate: g }).takeTurn(ctx);
+              },
+            };
+          },
+        })
+      : undefined;
+
   const referee = new Referee({
     aidmId: aidm,
     substrate,
     humanInbox: inbox,
     roster: mapRoster(cast.rosterKinds),
-    npcFor: cast.npcFor,
+    npcFor: (a) => cast.npcFor(a) ?? scenarioCast?.npcFor(a),
     mentionsOf,
     // #52 — the round roster `nominate` covers.
     presentActors: [
@@ -273,5 +315,13 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     degraded: cast.degraded,
     systemPrompt,
     ...(observe && { observe }),
+    ...(scenarioCast &&
+      store && {
+        scenario: {
+          server: createScenarioMcpServer(store, deps.campaign, scenarioCast),
+          onNarrate: scenarioBeat(store, deps.campaign),
+          cast: scenarioCast,
+        },
+      }),
   };
 }

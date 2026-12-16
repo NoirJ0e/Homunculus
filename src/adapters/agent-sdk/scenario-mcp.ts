@@ -5,7 +5,7 @@ import {
   type McpSdkServerConfigWithInstance,
   type SdkMcpToolDefinition,
 } from "@anthropic-ai/claude-agent-sdk";
-import type { CampaignId } from "../../domain/ids.js";
+import { sceneId as brandScene, type CampaignId, type SceneId } from "../../domain/ids.js";
 import {
   advanceClock,
   clockView,
@@ -31,9 +31,16 @@ import type { CampaignScenarioStore } from "../../ports/scenario-store.js";
  * scenario and the ledger live in the store (they survive a restart and a
  * pause); each call reads them fresh.
  */
+/** ADR-0018 — calling key characters on and off stage (the table's cast). */
+export interface ScenarioStage {
+  summon(scene: SceneId, id: string): { ok: boolean; text: string };
+  dismiss(id: string): { ok: boolean; text: string };
+}
+
 export function scenarioTools(
   store: CampaignScenarioStore,
   campaign: CampaignId,
+  stage?: ScenarioStage,
 ): SdkMcpToolDefinition<any>[] {
   const text = (t: string, error = false) => ({
     content: [{ type: "text" as const, text: t }],
@@ -47,7 +54,7 @@ export function scenarioTools(
   return [
     tool(
       "npc_card",
-      "查一个人物：动机、资源、秘密、知道什么、撒什么谎、遇到什么会怎样反应、能从他身上得到哪些线索。玩家和他打交道前先查。",
+      "查一个人物：重要还是次要、动机、资源、秘密、知道什么、撒什么谎、遇到什么会怎样反应、能从他身上得到哪些线索。玩家和他打交道前先查。",
       { id: z.string() },
       async (a) => {
         const r = read();
@@ -162,6 +169,28 @@ export function scenarioTools(
         return text(d.text, !d.ok);
       },
     ),
+    ...(stage
+      ? [
+          tool(
+            "summon_npc",
+            "让一个重要人物到场：玩家要见他、他找上门、或者他本来就在这里时调用。之后用 nominate 让他开口——他由自己的 agent 扮演，台词不要替他说，也不占每轮的点名名额。次要人物不用召唤，你直接代言。",
+            { id: z.string(), sceneId: z.string() },
+            async (a) => {
+              const r = stage.summon(brandScene(a.sceneId), a.id);
+              return text(r.text, !r.ok);
+            },
+          ),
+          tool(
+            "dismiss_npc",
+            "让一个重要人物离场（他走了，或者玩家离开了他所在的地方）。",
+            { id: z.string() },
+            async (a) => {
+              const r = stage.dismiss(a.id);
+              return text(r.text, !r.ok);
+            },
+          ),
+        ]
+      : []),
   ];
 }
 
@@ -193,16 +222,19 @@ export const SCENARIO_TOOLS = [
   "lose_carrier",
   "trigger_proactive",
   "discover_clue",
+  "summon_npc",
+  "dismiss_npc",
 ].map((t) => `mcp__scenario__${t}`);
 
 export function createScenarioMcpServer(
   store: CampaignScenarioStore,
   campaign: CampaignId,
+  stage?: ScenarioStage,
 ): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({
     name: "scenario",
     version: "0.1.0",
     alwaysLoad: true,
-    tools: scenarioTools(store, campaign),
+    tools: scenarioTools(store, campaign, stage),
   });
 }

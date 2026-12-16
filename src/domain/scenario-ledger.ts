@@ -73,7 +73,16 @@ export function scenarioBrief(s: Scenario): string {
     "【玩家要得出的核心结论】",
     ...core.map((r) => `- ${r.id}：${r.text}`),
     "",
-    "【人物】" + s.npcs.map((n) => `${n.name}(${n.id})`).join("、"),
+    "【重要人物——由各自的 agent 扮演】" +
+      (s.npcs
+        .filter((n) => npcTier(s, n) === "key")
+        .map((n) => `${n.name}(${n.id})`)
+        .join("、") || "无"),
+    "【次要人物——由你代言】" +
+      (s.npcs
+        .filter((n) => npcTier(s, n) !== "key")
+        .map((n) => `${n.name}(${n.id})`)
+        .join("、") || "无"),
     "【地点】" + s.locations.map((l) => `${l.name}(${l.id})`).join("、"),
     `【开场就能接触】${s.opening.map((o) => `${nameOf(s, o)}(${o})`).join("、")}`,
     `【世界时钟】${s.clocks.map((c) => `${c.name}(${c.id})`).join("、")}`,
@@ -121,6 +130,16 @@ export function npcCard(s: Scenario, id: string, ledger: Ledger): string | undef
       ? carried.map((c) => clueLine(s, c, ledger.discovered.includes(c.id)))
       : ["- 无"]),
   ].join("\n");
+}
+
+/** ADR-0018 — why a character can't be called on stage, or undefined if they
+ *  can: only a key character, alive, plays themselves; the DM voices the rest. */
+export function unsummonable(s: Scenario, ledger: Ledger, id: string): string | undefined {
+  const n = s.npcs.find((x) => x.id === id);
+  if (!n) return `团本里没有人物「${id}」。`;
+  if ((ledger.lost ?? []).includes(id)) return `「${n.name}」已经死了。`;
+  if (npcTier(s, n) !== "key") return `「${n.name}」是次要人物，由你直接代言，不用召唤。`;
+  return undefined;
 }
 
 /**

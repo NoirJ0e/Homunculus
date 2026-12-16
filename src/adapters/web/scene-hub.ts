@@ -83,7 +83,7 @@ export class SceneHub {
  * tagged with the speaker's persona. Unknown actors render under their id.
  */
 export class WebSubstrate implements SubstratePort {
-  private readonly speakers: ReadonlyMap<ActorId, Speaker>;
+  private readonly speakers: Map<ActorId, Speaker>;
 
   constructor(
     private readonly hub: SceneHub,
@@ -91,6 +91,10 @@ export class WebSubstrate implements SubstratePort {
     speakers: readonly Speaker[],
   ) {
     this.speakers = new Map(speakers.map((s) => [s.actorId, s]));
+  }
+
+  addSpeaker(speaker: Speaker): void {
+    this.speakers.set(speaker.actorId, speaker);
   }
 
   emit(post: Post): Promise<void> {

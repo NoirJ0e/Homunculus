@@ -248,6 +248,13 @@ export class Referee {
    * actor's TurnContext when it is next pulled up, then cleared (consumed once).
    */
   private readonly injections = new Map<ActorId, string[]>();
+  /**
+   * ADR-0018 — key scenario characters the DM has called on stage, and the
+   * scene they are in. A guest can be nominated like anyone at the table, but
+   * is not part of the round: nominating one neither uses up nor opens a
+   * round, and a round never waits for them.
+   */
+  private readonly guests = new Map<ActorId, SceneId>();
 
   constructor(private readonly deps: RefereeDeps) {
     const config = deps.scenes ?? {};
@@ -550,6 +557,9 @@ export class Referee {
    * immediately, so the next nominee's horizon already includes it.
    */
   async nominate(scene: SceneId, actor: ActorId, desc?: string): Promise<NominateResult> {
+    const guestIn = this.guests.get(actor);
+    if (guestIn !== undefined) return this.nominateGuest(scene, actor, guestIn, desc);
+
     // Open a fresh round if none is running or the previous one is complete.
     if (this.roundRemaining === null || this.roundRemaining.size === 0) {
       this.roundRemaining = new Set(this.roundRoster(scene));
@@ -606,6 +616,59 @@ export class Referee {
       return this.receipt({ kind: "acted", actor, prose: result.post.prose, remaining });
     }
     return this.receipt({ kind: "passed", actor, remaining });
+  }
+
+  /** ADR-0018 — a guest speaks without touching the round. */
+  private async nominateGuest(
+    scene: SceneId,
+    actor: ActorId,
+    guestIn: SceneId,
+    desc?: string,
+  ): Promise<NominateResult> {
+    const remaining = [...(this.roundRemaining ?? [])];
+    if (guestIn !== scene)
+      return this.receipt({
+        kind: "rejected",
+        reason: `${actor} 在场景 ${guestIn}，不在 ${scene}`,
+        remaining,
+      });
+    if (desc !== undefined && !isBlank(desc)) {
+      await this.post(scene, this.deps.aidmId, desc, [actor]);
+    }
+    const result = await this.resolveAi(scene, actor, []);
+    if (result.kind === "acted")
+      return this.receipt({ kind: "acted", actor, prose: result.post.prose, remaining });
+    return this.receipt({ kind: "passed", actor, remaining });
+  }
+
+  /**
+   * ADR-0018 — call a key scenario character on stage in a scene: they join
+   * its membership (so they see what is said there from now on) and can be
+   * nominated, outside the round. Whether they may come (key, alive) is the
+   * scenario's call; the engine only refuses someone already at the table.
+   */
+  summon(scene: SceneId, actor: ActorId): { ok: true } | { ok: false; reason: string } {
+    if (actor === this.deps.aidmId || (this.deps.presentActors ?? []).includes(actor))
+      return { ok: false, reason: `${actor} 是这桌的固定成员，不需要召唤` };
+    const was = this.guests.get(actor);
+    if (was !== undefined && was !== scene) this.scenes.removeMember(was, actor);
+    this.guests.set(actor, scene);
+    this.scenes.addMember(scene, actor);
+    return { ok: true };
+  }
+
+  /** ADR-0018 — send a guest off stage (they left, or they died). */
+  dismiss(actor: ActorId): boolean {
+    const scene = this.guests.get(actor);
+    if (scene === undefined) return false;
+    this.guests.delete(actor);
+    this.scenes.removeMember(scene, actor);
+    return true;
+  }
+
+  /** The guests on stage in a scene. */
+  guestsIn(scene: SceneId): ActorId[] {
+    return [...this.guests].filter(([, s]) => s === scene).map(([a]) => a);
   }
 
   /**

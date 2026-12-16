@@ -35,7 +35,6 @@ import type { CampaignBible } from "../src/domain/campaign.js";
 import type { Scenario } from "../src/domain/scenario.js";
 import { EMPTY_LEDGER, liveCarriers } from "../src/domain/scenario-ledger.js";
 import { MemoryCampaignScenarioStore } from "../src/adapters/store/file-scenario-store.js";
-import { createScenarioMcpServer, scenarioBeat } from "../src/adapters/agent-sdk/scenario-mcp.js";
 import { ExactSkillResolver } from "../src/adapters/skills/skill-resolvers.js";
 
 useAgentModel(process.env.AGENT_MODEL || "claude-sonnet-5-5");
@@ -147,6 +146,7 @@ async function main(): Promise<void> {
     cards: new FakeCardStore(sheets),
     bible,
     scenario,
+    scenarioStore: store,
     npcTimeout: { timeoutMs: 60_000, maxAttempts: 2, totalBudgetMs: 130_000 },
     onError: (w, e) => step(`⚠ ${w}: ${String(e)}`),
   });
@@ -164,7 +164,7 @@ async function main(): Promise<void> {
         table.referee,
         table.systemPrompt,
         { system: "coc7", resolver: new ExactSkillResolver() },
-        { server: createScenarioMcpServer(store, camp), onNarrate: scenarioBeat(store, camp) },
+        table.scenario,
         session,
       )) {
         session = sessionIdOf(msg) ?? session;

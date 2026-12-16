@@ -12,7 +12,6 @@ import type { SubstratePort } from "../ports/substrate.js";
 import type { TimeoutRetryOptions } from "../adapters/agent-sdk/timeout-npc.js";
 import type { Referee } from "../engine/referee.js";
 import { ISOLATED, dmQueryStream } from "../adapters/agent-sdk/sdk-runner.js";
-import { createScenarioMcpServer, scenarioBeat } from "../adapters/agent-sdk/scenario-mcp.js";
 import type { CampaignScenarioStore } from "../ports/scenario-store.js";
 import { buildConciergePrompt } from "../adapters/agent-sdk/concierge-prompt.js";
 import { createCardMcpServer, type CardDraftTarget } from "../adapters/agent-sdk/card-mcp.js";
@@ -238,6 +237,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
       ...(cards !== undefined && { cards }),
       ...(bible !== undefined && { bible }),
       ...(scenario !== undefined && { scenario }),
+      ...(deps.scenarios !== undefined && { scenarioStore: deps.scenarios }),
       ...(deps.npcTimeout !== undefined && { npcTimeout: deps.npcTimeout }),
       ...(sink !== undefined && { traceSink: sink, runId }),
       onError,
@@ -266,12 +266,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
             system: bible?.system ?? "coc7",
             resolver: deps.skillResolver,
           },
-          scenario && deps.scenarios
-            ? {
-                server: createScenarioMcpServer(deps.scenarios, campaign),
-                onNarrate: scenarioBeat(deps.scenarios, campaign),
-              }
-            : undefined,
+          table.scenario,
           resume,
         ),
       // #55 — the session stops when globally inactive OR this room is paused.

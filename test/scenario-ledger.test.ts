@@ -85,7 +85,14 @@ describe("the DM's scenario tools", () => {
     const store = new MemoryCampaignScenarioStore();
     store.setScenario(camp, SCENARIO);
     const tools = scenarioTools(store, camp);
-    expect(tools.map((t) => `mcp__scenario__${t.name}`)).toEqual(SCENARIO_TOOLS);
+    const stage = {
+      summon: () => ({ ok: true, text: "" }),
+      dismiss: () => ({ ok: true, text: "" }),
+    };
+    expect(scenarioTools(store, camp, stage).map((t) => `mcp__scenario__${t.name}`)).toEqual(
+      SCENARIO_TOOLS,
+    );
+    expect(tools.map((t) => t.name)).not.toContain("summon_npc");
     expect(JSON.stringify(await call(tools, "npc_card", { id: "butler" }))).toContain("沈管家");
     expect(await call(tools, "place_card", { id: "nowhere" })).toMatchObject({ isError: true });
     await call(tools, "discover_clue", { id: "c3" });
