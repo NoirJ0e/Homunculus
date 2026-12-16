@@ -22,6 +22,7 @@ test("the auditor gets the whole draft, knows covers are meant to lie, and chang
 test("an empty or clean audit finds nothing", () => {
   expect(auditFound("无矛盾")).toBe(false);
   expect(auditFound("  ")).toBe(false);
+  expect(auditFound("Hmm, need careful check.无矛盾")).toBe(false);
   expect(auditFound("- [c_unpub] 写的是「全家同时病倒」；但 [f_macario] 说「住了一年」")).toBe(
     true,
   );

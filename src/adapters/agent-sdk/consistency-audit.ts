@@ -26,10 +26,10 @@ export function buildConsistencyAuditPrompt(draft: string): string {
   ].join("\n");
 }
 
-/** Whether the auditor found anything. */
+/** Whether the auditor found anything: a line in the asked-for shape (a live
+ *  auditor once led its「无矛盾」with a stray English aside). */
 export function auditFound(audit: string): boolean {
-  const t = audit.trim();
-  return t.length > 0 && !t.startsWith("无矛盾");
+  return /^\s*-\s*\[/m.test(audit);
 }
 
 /** What the fixer is told (with the prep tools on the same draft). */
