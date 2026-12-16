@@ -115,6 +115,7 @@ export function npcCard(s: Scenario, id: string, ledger: Ledger): string | undef
   return [
     `【${n.name}】(${n.id})${dead ? `——已死亡。留下：${n.onDeath.remains}` : ""}`,
     key ? "重要人物：由独立的 agent 扮演，台词不由你代说。" : "次要人物：由你代言。",
+    ...(n.persona ? [`为人：${n.persona}`] : []),
     `动机：${n.motive}`,
     `资源：${n.resources}`,
     `秘密：${n.secret}`,
@@ -124,7 +125,9 @@ export function npcCard(s: Scenario, id: string, ledger: Ledger): string | undef
         ? `谎言：关于 ${l.about}——${l.why}（能拆穿：${l.exposedBy.join("、")}）`
         : `谎言：关于 ${l.about}，对外说「${l.cover}」——${l.why}（能拆穿：${l.exposedBy.join("、")}）`,
     ),
-    ...n.reactsTo.map((r) => `反应：${r.trigger} → ${r.action}`),
+    ...n.reactsTo.map(
+      (r) => `${r.dmOnly ? "世界后果（演员不知道）" : "反应"}：${r.trigger} → ${r.action}`,
+    ),
     `死后：${n.onDeath.remains}`,
     ...notesOn(ledger, id),
     "能从这个人身上得到的线索：",
@@ -154,21 +157,31 @@ export function unsummonable(s: Scenario, ledger: Ledger, id: string): string | 
 export function npcActorBrief(s: Scenario, id: string, ledger: Ledger): string | undefined {
   const n = s.npcs.find((x) => x.id === id);
   if (!n || (ledger.lost ?? []).includes(id)) return undefined;
+  // 【补】 tells the owner what was patched in; the actor just plays it.
+  const clean = (t: string) => t.replaceAll("【补】", "").trim();
   const text = (k: string) =>
-    s.truth.facts.find((f) => f.id === k)?.text ?? s.clues.find((c) => c.id === k)?.text ?? k;
+    clean(
+      s.truth.facts.find((f) => f.id === k)?.text ?? s.clues.find((c) => c.id === k)?.text ?? k,
+    );
   return [
     `你是「${n.name}」。`,
-    `动机：${n.motive}`,
-    `手里有：${n.resources}`,
-    `秘密：${n.secret}`,
-    `你知道的事：${n.knows.map(text).join("；") || "没什么特别的"}`,
+    ...(n.persona ? [`你是这样的人：${clean(n.persona)}`] : []),
+    `你想要的：${clean(n.motive)}`,
+    `你手里有：${clean(n.resources)}`,
+    `你藏着的事：${clean(n.secret)}`,
+    n.inMind
+      ? `你知道、你以为的：${clean(n.inMind)}`
+      : `你知道的事：${n.knows.map(text).join("；") || "没什么特别的"}`,
     ...n.lies.map(
       (l) =>
-        `被问到「${text(l.about)}」时，你的说法是：${l.cover}（因为${l.why}）。只有对方拿出这些证据时才松口：${l.exposedBy
+        `被问到「${text(l.about)}」时，你的说法是：${clean(l.cover)}（因为${clean(l.why)}）。只有对方拿出这些证据时才松口：${l.exposedBy
           .map(text)
           .join("；")}`,
     ),
-    ...n.reactsTo.map((r) => `遇到「${r.trigger}」时，你会：${r.action}`),
+    // A consequence in the world is the DM's to play: the actor must not know its fate.
+    ...n.reactsTo
+      .filter((r) => !r.dmOnly)
+      .map((r) => `遇到「${clean(r.trigger)}」时，你会：${clean(r.action)}`),
     ...(ledger.notes ?? []).filter((x) => x.on === id).map((x) => `（之前已经定下的：${x.text}）`),
     "守住秘密，按你的动机行事；被证据逼到墙角就照上面说的松口，不要死扛到底，也不要一问就全说。",
   ].join("\n");

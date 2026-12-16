@@ -65,3 +65,43 @@ describe("the actor's card", () => {
     );
   });
 });
+
+describe("#125 the actor plays a person, not the KP's notes", () => {
+  const butler = SCENARIO.npcs.find((n) => n.id === "butler")!;
+  const s: Scenario = {
+    ...SCENARIO,
+    npcs: SCENARIO.npcs.map((n) =>
+      n.id === "butler"
+        ? {
+            ...n,
+            persona: "【补】五十来岁，说话慢，爱用「这个嘛」打头。",
+            inMind: "我只知道那晚码头有灯，别的不清楚。",
+            reactsTo: [
+              ...butler.reactsTo,
+              { trigger: "教团得知他泄密", action: "他被沉进黄浦江", dmOnly: true as const },
+            ],
+          }
+        : n,
+    ),
+  };
+
+  test("voice and his own view; never his fate, never the 【补】 marks", () => {
+    const b = npcActorBrief(s, "butler", EMPTY_LEDGER)!;
+    expect(b).toContain("你是这样的人：五十来岁，说话慢");
+    expect(b).toContain("你知道、你以为的：我只知道那晚码头有灯");
+    expect(b).not.toContain("沉进黄浦江");
+    expect(b).not.toContain("【补】");
+    expect(b).toContain("遇到「被问到账本」时，你会：去灯塔报信");
+  });
+
+  test("the DM sees it all, the world's consequences marked", async () => {
+    const { npcCard } = await import("../src/domain/scenario-ledger.js");
+    const c = npcCard(s, "butler", EMPTY_LEDGER)!;
+    expect(c).toContain("为人：【补】五十来岁");
+    expect(c).toContain("世界后果（演员不知道）：教团得知他泄密 → 他被沉进黄浦江");
+  });
+
+  test("without inMind, the actor falls back to the facts he knows, as text", () => {
+    expect(npcActorBrief(SCENARIO, "butler", EMPTY_LEDGER)).toContain("你知道的事：");
+  });
+});

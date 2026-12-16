@@ -46,7 +46,19 @@ const SCHEMAS = {
   npcs: z.array(
     z.object({
       id: z.string(),
-      name: z.string(),
+      name: z
+        .string()
+        .describe("简短的显示名（如「诺特先生」），身份写进 persona，不要带括号译名和头衔后缀"),
+      persona: z
+        .string()
+        .describe(
+          "他是什么样的人、怎么说话：身份、脾气、口头禅、说话的腔调——给扮演他的 agent 定声音",
+        ),
+      inMind: z
+        .string()
+        .describe(
+          "他心里知道和以为的事，用他的视角写（「我只知道马卡里奥家住了一年就出事了」），不是给主持人的说明；他不知道的别写",
+        ),
       tier: z
         .enum(["key", "minor"])
         .describe(
@@ -64,7 +76,18 @@ const SCHEMAS = {
           exposedBy: ids.describe("能拆穿它的线索 id"),
         }),
       ),
-      reactsTo: z.array(z.object({ trigger: z.string(), action: z.string() })),
+      reactsTo: z.array(
+        z.object({
+          trigger: z.string(),
+          action: z.string(),
+          dmOnly: z
+            .literal(true)
+            .optional()
+            .describe(
+              "true = 这是世界层面的后果或给主持人的说明（他会死、警方会来、原文建议），不是他自己选择做的事；他的扮演者看不到",
+            ),
+        }),
+      ),
       onDeath: onLost,
     }),
   ),
@@ -128,7 +151,7 @@ const HINT: Record<SectionName, string> = {
   tone: "基调（年代、类型、氛围）。",
   truth: "真相：摘要 + 硬事实表。跑团中不可改，所有线索都要落在这些事实上。",
   revelations: "结论：玩家必须（core）或可以得出的结论。",
-  npcs: "人物：重要还是次要、动机、资源、秘密、知道什么、撒什么谎（及什么能拆穿）、对什么做出反应、死后留下什么。",
+  npcs: "人物：重要还是次要、为人与说话方式、他心里知道和以为的事（他的视角）、动机、资源、秘密、知道什么（id）、撒什么谎（及什么能拆穿）、对什么做出反应（世界后果标 dmOnly）、死后留下什么。",
   locations: "地点：描述，以及被毁后残留什么、线索迁往哪。",
   clues: "线索：指向哪个结论、类型、分级、载体（可多个）、找到后通向哪里、依据哪些事实。",
   clocks: "时钟：没人行动时依次发生的事，每格写具体后果和放出的线索。",

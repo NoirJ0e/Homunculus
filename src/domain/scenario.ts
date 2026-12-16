@@ -84,6 +84,10 @@ export interface Reaction {
   /** What sets them off ("被问到码头那晚", "调查员闯进教堂"). */
   readonly trigger: string;
   readonly action: string;
+  /** #125 — a consequence in the world or a note to the KP ("he is found
+   *  dead in the cellar", "the module suggests…"), not something they choose
+   *  to do: the DM sees it, their actor never does (it would know its own fate). */
+  readonly dmOnly?: true;
 }
 
 /** ADR-0018 — who plays them. A key NPC (carries core clues, tells lies that
@@ -95,6 +99,11 @@ export interface Npc {
   readonly id: string;
   readonly name: string;
   readonly tier?: NpcTier;
+  /** #125 — who they are to meet and how they talk (an actor's voice). */
+  readonly persona?: string;
+  /** #125 — what they know and believe, in their own terms (the actor's card;
+   *  `knows` stays the DM's ids). */
+  readonly inMind?: string;
   readonly motive: string;
   readonly resources: string;
   readonly secret: string;

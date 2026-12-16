@@ -1,0 +1,20 @@
+/**
+ * refine-npcs-prompt.ts — bring an older scenario's key characters up to the
+ * actor's-card shape (#125): a short name, a persona (who they are, how they
+ * talk), what they know in their own terms, and the world's consequences
+ * marked for the KP only. Everything else about them stays word for word.
+ */
+export function buildRefineNpcsPrompt(keyIds: readonly string[]): string {
+  return [
+    "你是克苏鲁的呼唤第 7 版（CoC7）的 KP。这份团本里的重要人物要交给独立的 agent 照着人物卡来演，但他们的卡是给主持人写的，演员没法用。逐个整理这些人物：",
+    `要整理的人物：${keyIds.join("、")}`,
+    "",
+    "先 read_draft 读全本。然后对每个人物用 put_npcs 重写他（同 id 就是替换），只改这几处：",
+    "- name：简短的中文显示名（如「诺特先生」「露丝」），去掉括号译名和头衔后缀。",
+    "- persona：他是什么样的人、怎么说话——身份、年纪、脾气、口头禅、说话的腔调。从团本里能看出的就照着写，看不出的按他的身份和动机合理地补，别和团本矛盾。",
+    "- inMind：他心里知道和以为的事，用他的视角写（「我只知道……」「我觉得……」）。只写他真的知道的；他不知道的真相别写进去。",
+    "- reactsTo 里，凡是世界层面的后果（他会死、警方会来、别人会怎样）或者写给主持人的说明（原文建议……），加 dmOnly: true；他自己选择做的事不加。",
+    "其他字段（动机、资源、秘密、knows、谎言、死后留下什么）一字不改，原样写回。",
+    "全部人物整理完就停。全程只用工具推进，不需要输出别的文字。",
+  ].join("\n");
+}
