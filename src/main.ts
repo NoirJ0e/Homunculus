@@ -40,6 +40,7 @@ import {
   FileCampaignScenarioStore,
   FileScenarioLibrary,
 } from "./adapters/store/file-scenario-store.js";
+import { createReplyScope } from "./runtime/reply-scope.js";
 import { createPrepCoordinator, partyKey, type AdaptMember } from "./runtime/prep-coordinator.js";
 import { EMPTY_LEDGER } from "./domain/scenario-ledger.js";
 import { createQuickPrep } from "./adapters/agent-sdk/prep-agent.js";
@@ -355,11 +356,10 @@ const readLegality = (event: CommandEvent): CampaignLegality => {
   return bible === undefined ? { bespokeRules: {}, exceptions } : buildLegality(bible, exceptions);
 };
 
-// ponytail: one reply room per in-flight command — fine for one local player;
-// a multi-user server needs the room threaded through each handler instead.
-let replyRoom = "";
+// #107 — each command replies in its own room, however long it runs.
+const replyScope = createReplyScope();
 const reply = (text: string): Promise<void> => {
-  say(replyRoom, SYSTEM, text);
+  say(replyScope.room(), SYSTEM, text);
   return Promise.resolve();
 };
 const sayAsync = (who: Speaker) => (room: string, text: string) => {
@@ -370,7 +370,7 @@ const sayAsync = (who: Speaker) => (room: string, text: string) => {
 // The player's card room in a campaign; the page that asked goes there.
 const openCardRoom = (room: string): Promise<string> => {
   const card = `card-${cfg.humanId}`;
-  hub.publish(replyRoom, { kind: "goto", campaign: campaignOf(room), scene: card });
+  hub.publish(replyScope.room(), { kind: "goto", campaign: campaignOf(room), scene: card });
   return Promise.resolve(roomOf(campaignOf(room), card));
 };
 
@@ -451,7 +451,7 @@ const commandSet = createCommandSet({
     sessionTable: cardSessions,
     newRoom: () => roomOf(VAULT.campaign, `card-${randomUUID().slice(0, 8)}`),
     goto: (room) =>
-      hub.publish(replyRoom, {
+      hub.publish(replyScope.room(), {
         kind: "goto",
         campaign: VAULT.campaign,
         scene: room.slice(room.indexOf("/") + 1),
@@ -590,33 +590,34 @@ const server = await startWebServer(
         turn: inbound.kind === "pass" ? inbound : { kind: "prose", prose: inbound.text },
       });
     },
-    onCommand: async (route, cmd) => {
-      replyRoom = roomOf(route.campaign, route.scene);
-      const event: CommandEvent = {
-        name: cmd.name,
-        invokerId: cfg.humanId,
-        channelId: tableRoomOf(route),
-        // A card room is the card thread the card commands run in (verify-card only runs there).
-        ...(route.scene.startsWith("card-") && { threadId: replyRoom }),
-        options: cmd.options,
-      };
-      console.log(`[cmd] ${cmd.name} room=${replyRoom} opts=${JSON.stringify(cmd.options)}`);
-      try {
-        const result = await commandRouter.dispatch(event);
-        if (result.kind === "denied") {
-          await reply(
-            result.scope === "owner"
-              ? `「${cmd.name}」只有战役主人能用。`
-              : `「${cmd.name}」需要你在名单里——先设置名单把自己加进来。`,
-          );
-        } else if (result.kind === "unknown-command") {
-          await reply(`未知操作「${cmd.name}」。`);
+    onCommand: (route, cmd) =>
+      replyScope.run(roomOf(route.campaign, route.scene), async () => {
+        const replyRoom = replyScope.room();
+        const event: CommandEvent = {
+          name: cmd.name,
+          invokerId: cfg.humanId,
+          channelId: tableRoomOf(route),
+          // A card room is the card thread the card commands run in (verify-card only runs there).
+          ...(route.scene.startsWith("card-") && { threadId: replyRoom }),
+          options: cmd.options,
+        };
+        console.log(`[cmd] ${cmd.name} room=${replyRoom} opts=${JSON.stringify(cmd.options)}`);
+        try {
+          const result = await commandRouter.dispatch(event);
+          if (result.kind === "denied") {
+            await reply(
+              result.scope === "owner"
+                ? `「${cmd.name}」只有战役主人能用。`
+                : `「${cmd.name}」需要你在名单里——先设置名单把自己加进来。`,
+            );
+          } else if (result.kind === "unknown-command") {
+            await reply(`未知操作「${cmd.name}」。`);
+          }
+        } catch (e) {
+          console.error(`[command-error] ${cmd.name}`, e);
+          await reply(`「${cmd.name}」处理出错：${e instanceof Error ? e.message : String(e)}`);
         }
-      } catch (e) {
-        console.error(`[command-error] ${cmd.name}`, e);
-        await reply(`「${cmd.name}」处理出错：${e instanceof Error ? e.message : String(e)}`);
-      }
-    },
+      }),
     campaignState: (campaign) => {
       const bible = campaignStore.get(campaign);
       if (bible === undefined) return undefined;
