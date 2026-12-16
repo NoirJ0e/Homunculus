@@ -94,7 +94,11 @@ export interface TableDeps {
   // ── NPC agents ───────────────────────────────────────────────────────────
   /** One NPC generation turn (DI seam). Defaults to the live Agent-SDK
    *  {@link npcGenerate}; tests/scripts may stub. */
-  readonly generate?: (prompt: string, onMessage?: (message: unknown) => void) => Promise<string>;
+  readonly generate?: (
+    prompt: string,
+    onMessage?: (message: unknown) => void,
+    signal?: AbortSignal,
+  ) => Promise<string>;
   /** #53 timeout/retry guard config. Absent → unguarded generate. */
   readonly npcTimeout?: TimeoutRetryOptions;
   /** Injected clock for the guard (tests). Defaults to the wall clock. */
@@ -161,7 +165,8 @@ export function assembleTable(deps: TableDeps): AssembledTable {
   const generate = deps.generate ?? npcGenerate;
   const makeNpc = ({ soul, persona }: { soul: Soul; persona: string }): NpcPort => {
     const label = `npc:${soul.personaCore.name}`;
-    const base = observe ? (p: string) => generate(p, observe(label)) : (p: string) => generate(p);
+    const base = (p: string, signal?: AbortSignal) =>
+      generate(p, observe ? observe(label) : undefined, signal);
     const guarded = deps.npcTimeout
       ? withTimeoutRetry(base, deps.npcTimeout, deps.clock ?? realClock)
       : base;

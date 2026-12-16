@@ -25,7 +25,7 @@ import {
 } from "./consistency-audit.js";
 import { createPrepMcpServer, prepTools, type PrepToolOptions } from "./prep-mcp.js";
 import type { PrepSeed } from "./prep-prompt.js";
-import { ISOLATED } from "./sdk-runner.js";
+import { ISOLATED, runOnce } from "./run-query.js";
 
 /**
  * full-prep-agent.ts — the LIVE full-prep relay (ADR-0017, #99): each stage
@@ -243,38 +243,15 @@ export function createRehearsal(
     resume?: string,
     model: string | undefined = opts.model,
   ): Promise<{ text: string; session?: string }> => {
-    let text = "";
-    let session: string | undefined;
-    const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), LINE_TIMEOUT_MS);
-    try {
-      for await (const message of query({
-        prompt,
-        options: {
-          ...ISOLATED,
-          systemPrompt,
-          maxTurns: 1,
-          abortController: abort,
-          ...(resume !== undefined && { resume }),
-          ...(model !== undefined && { model }),
-        },
-      })) {
-        const m = message as {
-          type: string;
-          subtype?: string;
-          session_id?: string;
-          message?: { content?: Array<{ type: string; text?: string }> };
-        };
-        if (m.type === "system" && m.subtype === "init") session = m.session_id;
-        if (m.type === "assistant")
-          for (const b of m.message?.content ?? []) if (b.type === "text") text += b.text ?? "";
-      }
-    } catch (e) {
-      if (!abort.signal.aborted) throw e;
-    } finally {
-      clearTimeout(timer);
-    }
-    return { text: text.trim(), ...(session !== undefined && { session }) };
+    const r = await runOnce({
+      systemPrompt,
+      prompt,
+      maxTurns: 1,
+      timeoutMs: LINE_TIMEOUT_MS,
+      ...(resume !== undefined && { resume }),
+      ...(model !== undefined && { model }),
+    });
+    return { text: r.text.trim(), ...(r.session !== undefined && { session: r.session }) };
   };
 
   /**

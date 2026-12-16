@@ -12,8 +12,9 @@
  * {@link realClock} (Date.now/setTimeout).
  */
 
-/** The shape of the seam this decorator wraps — same as {@link AgentNpc}'s `generate`. */
-export type Generate = (prompt: string) => Promise<string>;
+/** The shape of the seam this decorator wraps — {@link AgentNpc}'s `generate`,
+ *  plus the signal an abandoned attempt is aborted through (#108). */
+export type Generate = (prompt: string, signal?: AbortSignal) => Promise<string>;
 
 /**
  * Clock — the injectable wall-clock seam. `now()` reads virtual/real time in ms;
@@ -80,12 +81,16 @@ export function withTimeoutRetry(
       const timer = clock.delay(window);
       const timedOut = timer.promise.then(() => TIMED_OUT as typeof TIMED_OUT);
 
-      // Race a FRESH generate against this attempt's timeout. On timeout we
-      // abandon the (possibly dead) stream — we never await it — and loop.
-      const outcome = await Promise.race([generate(prompt), timedOut]);
+      // Race a FRESH generate against this attempt's timeout. On timeout the
+      // attempt is aborted (#108: walking away left it running and billing),
+      // and whatever it does next is ignored.
+      const attemptAbort = new AbortController();
+      const attemptRun = generate(prompt, attemptAbort.signal).catch(() => "");
+      const outcome = await Promise.race([attemptRun, timedOut]);
       timer.cancel();
 
       if (typeof outcome === "string") return outcome;
+      attemptAbort.abort();
     }
     return "";
   };

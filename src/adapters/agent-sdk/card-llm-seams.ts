@@ -1,5 +1,4 @@
-import { query } from "@anthropic-ai/claude-agent-sdk";
-import { ISOLATED } from "./sdk-runner.js";
+import { runOnce } from "./run-query.js";
 import type {
   CampaignLegality,
   CardVerifierLlm,
@@ -31,30 +30,9 @@ import {
  *     a human revises in-thread instead).
  */
 
-/** Collect the assistant text from a finished one-shot query stream. */
-async function collectText(stream: AsyncIterable<unknown>): Promise<string> {
-  let out = "";
-  for await (const msg of stream as AsyncIterable<{
-    type: string;
-    error?: string;
-    message?: { content?: Array<{ type: string; text?: string }> };
-  }>) {
-    if (msg.type === "assistant") {
-      if (msg.error) throw new Error(`card-llm query error: ${msg.error}`);
-      for (const block of msg.message?.content ?? []) {
-        if (block.type === "text" && block.text) out += block.text;
-      }
-    }
-  }
-  return out;
-}
-
-/** One self-contained query turn → its prose (no tools; bypasses permissions). */
-function oneShot(prompt: string): AsyncIterable<unknown> {
-  return query({
-    prompt,
-    options: { ...ISOLATED, permissionMode: "bypassPermissions", maxTurns: 1 },
-  });
+/** One self-contained query turn → its prose (no tools). Errors throw. */
+async function oneShot(prompt: string): Promise<string> {
+  return (await runOnce({ prompt, maxTurns: 1 })).text;
 }
 
 /**
@@ -66,7 +44,7 @@ function oneShot(prompt: string): AsyncIterable<unknown> {
 export function createCardVerifierLlm(): CardVerifierLlm {
   return {
     async adjudicate(card: VerifiableCard, legality: CampaignLegality): Promise<Verdict> {
-      const text = await collectText(oneShot(buildVerifierPrompt(card, legality)));
+      const text = await oneShot(buildVerifierPrompt(card, legality));
       return parseVerdict(text);
     },
   };
@@ -80,7 +58,7 @@ export function createCardVerifierLlm(): CardVerifierLlm {
  */
 export function createAiReviser(): AiReviser {
   return async (card: VerifiableCard, feedback: string): Promise<VerifiableCard> => {
-    const text = await collectText(oneShot(buildReviserPrompt(card, feedback)));
+    const text = await oneShot(buildReviserPrompt(card, feedback));
     return parseRevisedCard(text, card);
   };
 }

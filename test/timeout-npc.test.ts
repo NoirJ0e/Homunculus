@@ -140,4 +140,21 @@ describe("#53 withTimeoutRetry — agent-slot timeout + retry decorator", () => 
     // The 4s budget (not the 5-attempt cap) bounds it to 4 attempts.
     expect(call).toBe(4);
   });
+
+  test("#108 a timed-out attempt is aborted, not left running", async () => {
+    const clock = new FakeClock();
+    const signals: AbortSignal[] = [];
+    let call = 0;
+    const generate = (_p: string, signal?: AbortSignal) => {
+      signals.push(signal!);
+      call += 1;
+      return call === 1 ? new Promise<string>(() => {}) : Promise.resolve("second try");
+    };
+    const wrapped = withTimeoutRetry(generate, opts, clock);
+    const result = wrapped("prompt");
+    await clock.advance(30_000);
+    await expect(result).resolves.toBe("second try");
+    expect(signals[0]!.aborted).toBe(true);
+    expect(signals[1]!.aborted).toBe(false);
+  });
 });

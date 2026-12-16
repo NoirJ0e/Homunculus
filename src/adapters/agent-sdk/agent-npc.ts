@@ -1,6 +1,7 @@
 import type { TurnContext } from "../../domain/agent.js";
 import type { NpcPort, NpcTurn } from "../../ports/npc.js";
 import { buildNpcPrompt } from "./npc-prompt.js";
+import { dropNoteToSelf } from "./spoken-text.js";
 
 /**
  * AgentNpc — the production NpcPort (ADR-0009/0010). When the engine pulls this
@@ -39,14 +40,4 @@ export class AgentNpc implements NpcPort {
   }
 }
 
-/**
- * A model reply that opens with an English note-to-self before the line
- * ("I need to stay in character…" — seen in a #105 rehearsal) shows the table
- * the agent's reasoning. Drop leading lines without CJK when CJK follows; a
- * reply with no CJK at all is kept as is (a character may well speak English).
- */
-export function dropNoteToSelf(reply: string): string {
-  const lines = reply.split("\n");
-  const first = lines.findIndex((l) => /[\u3400-\u9fff]/.test(l));
-  return first <= 0 ? reply : lines.slice(first).join("\n").trim();
-}
+export { dropNoteToSelf } from "./spoken-text.js";

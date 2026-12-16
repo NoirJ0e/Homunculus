@@ -1,11 +1,8 @@
-import {
-  query,
-  type McpSdkServerConfigWithInstance,
-  type Options,
-} from "@anthropic-ai/claude-agent-sdk";
+import { query, type McpSdkServerConfigWithInstance } from "@anthropic-ai/claude-agent-sdk";
 import type { Referee } from "../../engine/referee.js";
 import { createDmMcpServer, type DmSkillOptions } from "./engine-mcp.js";
 import { SCENARIO_TOOLS } from "./scenario-mcp.js";
+import { ISOLATED, runOnce } from "./run-query.js";
 
 /**
  * sdk-runner.ts — the live Agent-SDK glue (ADR-0010). NOT unit-tested: it is the
@@ -14,70 +11,24 @@ import { SCENARIO_TOOLS } from "./scenario-mcp.js";
  * consume these via DI seams. Validated by the Phase-0 spike + the Phase-5 run.
  */
 
-/**
- * Every query() runs isolated from the host machine: no filesystem settings (the
- * SDK otherwise loads ~/.claude — CLAUDE.md, hooks, memory, skills — which leaked
- * into an NPC's lines in the #64 live run) and no built-in tools (bypassPermissions
- * would let any agent run Bash; allowedTools does NOT restrict under bypass). Only
- * the MCP servers a call passes are reachable.
- */
-export const ISOLATED: Pick<Options, "settingSources" | "tools" | "model"> = {
-  settingSources: [],
-  tools: [],
-};
-
-/**
- * The model every agent runs on (set once at startup from config). Unset, the
- * SDK picks its own default — claude-sonnet-4-6, an older model that wrote
- * look-alike-character typos into long Chinese text (ADR-0017 prep runs). A
- * call that passes its own `model` after spreading ISOLATED still wins.
- */
-export function useAgentModel(model: string): void {
-  ISOLATED.model = model;
-}
-
-/** Collect the assistant text from a finished one-shot query stream. `onMessage`
- *  (optional) taps each raw message for the trace before text extraction. */
-async function collectText(
-  stream: AsyncIterable<unknown>,
-  onMessage?: (message: unknown) => void,
-): Promise<string> {
-  let out = "";
-  for await (const raw of stream) {
-    onMessage?.(raw);
-    const msg = raw as {
-      type: string;
-      error?: string;
-      message?: { content?: Array<{ type: string; text?: string }> };
-    };
-    if (msg.type === "assistant") {
-      if (msg.error) throw new Error(`NPC query error: ${msg.error}`);
-      for (const block of msg.message?.content ?? []) {
-        if (block.type === "text" && block.text) out += block.text;
-      }
-    }
-  }
-  return out;
-}
+export { ISOLATED, useAgentModel } from "./run-query.js";
 
 /** The NPC's `generate` seam: one self-contained query turn → its prose.
- *  `onMessage` (optional) taps the stream for the trace. */
+ *  `onMessage` (optional) taps the stream for the trace; `signal` aborts the
+ *  call (#108: a timed-out attempt is stopped, not left running). */
 export async function npcGenerate(
   prompt: string,
   onMessage?: (message: unknown) => void,
+  signal?: AbortSignal,
 ): Promise<string> {
-  return collectText(
-    query({
-      prompt,
-      options: {
-        ...ISOLATED,
-        permissionMode: "bypassPermissions",
-        maxTurns: 1,
-        thinking: { type: "enabled" },
-      },
-    }),
-    onMessage,
-  );
+  const r = await runOnce({
+    prompt,
+    maxTurns: 1,
+    thinking: true,
+    ...(onMessage !== undefined && { onMessage }),
+    ...(signal !== undefined && { signal }),
+  });
+  return r.aborted ? "" : r.text;
 }
 
 /**

@@ -70,3 +70,12 @@ test("#105 an English note-to-self in front of the line never reaches the table"
   expect(dropNoteToSelf("「我不知道。」\nI won't say.")).toBe("「我不知道。」\nI won't say.");
   expect(dropNoteToSelf("Good evening, gentlemen.")).toBe("Good evening, gentlemen.");
 });
+
+test("#108 spokenLine and dropNoteToSelf share one rule", async () => {
+  const { spokenLine, dropNoteToSelf } = await import("../src/adapters/agent-sdk/spoken-text.js");
+  const reply = "I need to stay in character.\n我不知道你在说什么。";
+  expect(dropNoteToSelf(reply)).toBe("我不知道你在说什么。");
+  expect(spokenLine(reply)).toBe("我不知道你在说什么。");
+  expect(dropNoteToSelf("Good evening.")).toBe("Good evening.");
+  expect(spokenLine("Good evening.")).toBe("");
+});

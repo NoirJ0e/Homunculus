@@ -343,13 +343,4 @@ export function buildRehearsalJudgePrompt(s: Scenario, npcId: string, transcript
   ].join("\n");
 }
 
-/**
- * The spoken line out of a model reply: a live rehearsal reply opened with an
- * English note-to-self ("I need to stay in character…") before the line.
- * Drop leading lines with no CJK in them; keep the rest.
- */
-export function spokenLine(reply: string): string {
-  const lines = reply.trim().split("\n");
-  const first = lines.findIndex((l) => /[\u3400-\u9fff]/.test(l));
-  return (first < 0 ? "" : lines.slice(first).join("\n")).trim();
-}
+export { spokenLine } from "./spoken-text.js";
