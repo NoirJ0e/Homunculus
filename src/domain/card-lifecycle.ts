@@ -1,5 +1,5 @@
 import type { ActorId } from "./ids.js";
-import type { ActorKind } from "../engine/roster.js";
+import type { ActorKind } from "./ids.js";
 
 /**
  * An owner-sanctioned exception to a campaign's card-legality rules (ADR-0012).

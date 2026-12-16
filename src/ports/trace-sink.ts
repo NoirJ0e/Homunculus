@@ -10,7 +10,7 @@
  * the check-initiation eval harness (which scores the recorded trace).
  *
  * The event model is deliberately I/O-free and timestamp-free so the pure tap
- * ({@link import("../adapters/agent-sdk/trace-tap.js")}) that derives events from
+ * (the agent-sdk adapter's trace-tap) that derives events from
  * SDK messages stays deterministic + unit-testable; the file adapter stamps time
  * on write.
  */

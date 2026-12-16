@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { postAssistantText, buildCampaignBrief } from "../../src/runtime/runners.js";
+import { postAssistantText, buildCampaignBrief } from "../../src/composition/runners.js";
 import { genesisCampaign } from "../../src/genesis/campaign-genesis.js";
 import { FileCampaignStore } from "../../src/adapters/store/file-campaign-store.js";
 import { campaignId } from "../../src/domain/ids.js";

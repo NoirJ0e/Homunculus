@@ -1,4 +1,5 @@
-import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { ISOLATED } from "./run-query.js";
 
 /**
  * stream-input.ts — a pushed-string → `AsyncIterable<SDKUserMessage>` adapter for
@@ -63,4 +64,22 @@ export class StreamInputChannel {
       },
     }),
   };
+}
+
+/** The options a conversational agent is opened with (the SDK's, re-exported
+ *  so the composition layer never imports the SDK itself — #124). */
+export type ConversationOptions = NonNullable<Parameters<typeof query>[0]["options"]>;
+
+/**
+ * A long-lived conversational agent fed by pushed lines (the concierge, the
+ * card assistant): its messages, a way to say something to it, and to end it.
+ */
+export function openConversation(options: ConversationOptions): {
+  readonly messages: AsyncIterable<unknown>;
+  push(text: string): void;
+  close(): void;
+} {
+  const channel = new StreamInputChannel();
+  const messages = query({ prompt: channel.iterable, options: { ...ISOLATED, ...options } });
+  return { messages, push: (t) => channel.push(t), close: () => channel.close() };
 }

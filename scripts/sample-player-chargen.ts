@@ -10,7 +10,7 @@
  */
 import { actorId, campaignId } from "../src/domain/ids.js";
 import type { CampaignBible } from "../src/domain/campaign.js";
-import { makeCardCreationAssistant } from "../src/runtime/runners.js";
+import { makeCardCreationAssistant } from "../src/composition/runners.js";
 import { Coc7Chargen } from "../src/runtime/coc7-chargen.js";
 import {
   CardCreationSession,

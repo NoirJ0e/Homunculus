@@ -1,11 +1,7 @@
 import type { ActorId } from "../domain/ids.js";
 
-/**
- * Whether an awaited actor is driven by a human or an AI. The distinction is
- * load-bearing for pacing (ADR-0003): only a human can be `silent` and hold a
- * beat; an AI either acts, passes, or is filtered by the wake-gate.
- */
-export type ActorKind = "ai" | "human";
+export type { ActorKind } from "../domain/ids.js";
+import type { ActorKind } from "../domain/ids.js";
 
 /** Authoritative knowledge of who is human vs AI at the table. */
 export interface Roster {

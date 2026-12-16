@@ -1,4 +1,3 @@
-import { query } from "@anthropic-ai/claude-agent-sdk";
 import {
   sceneId as brandScene,
   campaignId,
@@ -11,7 +10,7 @@ import type { CheckCall } from "../domain/agent.js";
 import type { SubstratePort } from "../ports/substrate.js";
 import type { TimeoutRetryOptions } from "../adapters/agent-sdk/timeout-npc.js";
 import type { Referee } from "../engine/referee.js";
-import { ISOLATED, dmQueryStream } from "../adapters/agent-sdk/sdk-runner.js";
+import { dmQueryStream } from "../adapters/agent-sdk/sdk-runner.js";
 import type { CampaignScenarioStore } from "../ports/scenario-store.js";
 import { buildConciergePrompt } from "../adapters/agent-sdk/concierge-prompt.js";
 import { createCardMcpServer, type CardDraftTarget } from "../adapters/agent-sdk/card-mcp.js";
@@ -34,11 +33,16 @@ import type { CampaignStore } from "../ports/campaign-store.js";
 import type { CardStore } from "../ports/card-store.js";
 import type { SoulStore } from "../ports/soul-store.js";
 import type { RosterStore } from "../ports/roster-store.js";
-import { runDmDriver } from "./dm-driver.js";
-import { StreamInputChannel } from "./stream-input.js";
-import { CARD_ASSISTANT_PERSONA } from "./card-creation.js";
-import { CheckSessionTable } from "./check-session.js";
-import type { QueryHandle, QueryRunner, QueryRunnerContext, RoomMessage } from "./dispatcher.js";
+import { runDmDriver } from "../runtime/dm-driver.js";
+import { openConversation, type ConversationOptions } from "../adapters/agent-sdk/stream-input.js";
+import { CARD_ASSISTANT_PERSONA } from "../runtime/card-creation.js";
+import { CheckSessionTable } from "../runtime/check-session.js";
+import type {
+  QueryHandle,
+  QueryRunner,
+  QueryRunnerContext,
+  RoomMessage,
+} from "../runtime/dispatcher.js";
 import type { DicePort } from "../ports/dice.js";
 import type { SkillResolverPort } from "../ports/skill-resolver.js";
 import type { TraceSink } from "../ports/trace-sink.js";
@@ -279,12 +283,11 @@ export function makeRunners(deps: RunnerDeps): Runners {
   const runConversation = (
     ctx: QueryRunnerContext,
     speaker: Speaker,
-    options: Parameters<typeof query>[0]["options"],
+    options: ConversationOptions,
   ): QueryHandle => {
-    const channel = new StreamInputChannel();
-    const stream = query({ prompt: channel.iterable, options: { ...ISOLATED, ...options } });
-    void postAssistantText(stream, (text) => deps.say(ctx.room, speaker, text)).catch((e) =>
-      onError(`${speaker.name}:${ctx.room}`, e),
+    const channel = openConversation(options);
+    void postAssistantText(channel.messages, (text) => deps.say(ctx.room, speaker, text)).catch(
+      (e) => onError(`${speaker.name}:${ctx.room}`, e),
     );
     teardowns.set(ctx.room, () => channel.close());
     const first = textOf(ctx.firstMessage);
@@ -345,41 +348,37 @@ export function makeCardCreationAssistant(deps: {
   close: (room: string) => void;
 } {
   const onError = deps.onError ?? (() => {});
-  const channels = new Map<string, StreamInputChannel>();
+  const channels = new Map<string, ReturnType<typeof openConversation>>();
   const close = (room: string) => {
     channels.get(room)?.close();
     channels.delete(room);
   };
   const start = (room: string, campaign?: CampaignId) => {
     close(room); // re-opening a card room replaces its assistant
-    const channel = new StreamInputChannel();
-    channels.set(room, channel);
     const bible = campaign !== undefined ? deps.bibleFor?.(campaign) : undefined;
     // #84 — a CoC7 card is built in stages (the player's dice buttons + these
     // tools on the session's builder); D&D5e still holds whole drafts.
     const staged = (bible?.system ?? "coc7") === "coc7";
-    const stream = query({
-      prompt: channel.iterable,
-      options: {
-        ...ISOLATED,
-        ...(staged
-          ? {
-              systemPrompt: buildPlayerChargenPrompt(bible),
-              mcpServers: {
-                chargen: createPlayerChargenMcpServer(() => deps.resolveDraftTarget(room)?.session),
-              },
-              allowedTools: PLAYER_CHARGEN_TOOLS,
-            }
-          : {
-              systemPrompt: buildCardAssistantPrompt(bible),
-              mcpServers: { card: createCardMcpServer(() => deps.resolveDraftTarget(room)) },
-              allowedTools: ["mcp__card__hold_card"],
-            }),
-        permissionMode: "bypassPermissions",
-      },
-    });
-    void postAssistantText(stream, (text) => deps.say(room, CARD_ASSISTANT, text)).catch((e) =>
-      onError(`cardcreation-assistant:${room}`, e),
+    const channel = openConversation(
+      staged
+        ? {
+            systemPrompt: buildPlayerChargenPrompt(bible),
+            mcpServers: {
+              chargen: createPlayerChargenMcpServer(() => deps.resolveDraftTarget(room)?.session),
+            },
+            allowedTools: PLAYER_CHARGEN_TOOLS,
+            permissionMode: "bypassPermissions",
+          }
+        : {
+            systemPrompt: buildCardAssistantPrompt(bible),
+            mcpServers: { card: createCardMcpServer(() => deps.resolveDraftTarget(room)) },
+            allowedTools: ["mcp__card__hold_card"],
+            permissionMode: "bypassPermissions",
+          },
+    );
+    channels.set(room, channel);
+    void postAssistantText(channel.messages, (text) => deps.say(room, CARD_ASSISTANT, text)).catch(
+      (e) => onError(`cardcreation-assistant:${room}`, e),
     );
     return (text: string) => channel.push(text);
   };

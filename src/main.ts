@@ -25,7 +25,7 @@ import {
   makeCardCreationAssistant,
   CARD_ASSISTANT,
   type Say,
-} from "./runtime/runners.js";
+} from "./composition/runners.js";
 import { FileCampaignStore } from "./adapters/store/file-campaign-store.js";
 import { FileRosterStore } from "./adapters/store/file-roster-store.js";
 import { FileSoulStore } from "./adapters/store/file-soul-store.js";

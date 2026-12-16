@@ -15,38 +15,10 @@ import { findSkill, recordValue } from "../../domain/skills.js";
  * `NativeDice` remains the offline/test fallback on the same port.
  */
 
-/** One die BCDice rolled, from its `detailedRands` (e.g. `tens_d10` value 30). */
-export interface BcdiceRand {
-  readonly kind: string;
-  readonly sides: number;
-  readonly value: number;
-}
-
-/** BCDice's structured verdict for one evaluated command. */
-export interface BcdiceEval {
-  readonly text: string;
-  readonly success: boolean;
-  readonly failure: boolean;
-  readonly critical: boolean;
-  readonly fumble: boolean;
-  readonly detailedRands: ReadonlyArray<BcdiceRand>;
-}
-
-/**
- * The BCDice evaluation seam: load a game system and evaluate one command,
- * returning the structured verdict (or `null` if the system doesn't recognize
- * the command). The real implementation wraps npm `bcdice`; tests stub it.
- */
-export interface BcdiceEvaluator {
-  eval(systemId: string, command: string): Promise<BcdiceEval | null>;
-}
-
-/** Our {@link RuleSystem} → BCDice game-system id. Exported so the `/roll` free-
- *  expression handler can resolve the campaign's system id without re-hardcoding. */
-export const SYSTEM_ID: Readonly<Record<string, string>> = {
-  coc7: "Cthulhu7th",
-  dnd5e: "DungeonsAndDragons5",
-};
+export type { BcdiceRand, BcdiceEval, BcdiceEvaluator } from "../../ports/dice-expression.js";
+export { SYSTEM_ID } from "../../ports/dice-expression.js";
+import type { BcdiceEvaluator, BcdiceRand } from "../../ports/dice-expression.js";
+import { SYSTEM_ID } from "../../ports/dice-expression.js";
 
 /**
  * D&D5e skill → backing ability (in Chinese ability names matching CharacterSheet

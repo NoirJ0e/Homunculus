@@ -1,6 +1,6 @@
 import type { RuleSystem } from "../../domain/campaign.js";
-import type { BcdiceEvaluator } from "../../adapters/dice/bcdice-dice.js";
-import { SYSTEM_ID } from "../../adapters/dice/bcdice-dice.js";
+import type { BcdiceEvaluator } from "../../ports/dice-expression.js";
+import { SYSTEM_ID } from "../../ports/dice-expression.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
 
 /**

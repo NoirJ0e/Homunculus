@@ -243,3 +243,7 @@ export function createScenarioMcpServer(
     tools: scenarioTools(store, campaign, stage),
   });
 }
+
+/** The scenario tool server, as the composition layer holds it (#124: it never
+ *  imports the SDK itself). */
+export type ScenarioMcpServer = McpSdkServerConfigWithInstance;

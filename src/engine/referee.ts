@@ -37,7 +37,7 @@ function intentKey(actor: ActorId, skill: string): string {
  * pacing) and, on `nominate`, pulls up the one actor named — the NPCs are
  * driven by the engine, not by the DM.
  *
- * Purity (CI guard): this module lives under the engine and therefore imports
+ * Purity (checked by test/layering.test.ts): this module lives under the engine and therefore imports
  * only ports + pure kernels — never the Agent SDK or a concrete substrate. The
  * MCP wrapping lives in the agent-sdk adapter layer, one ring out.
  */

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { assembleTable } from "../../src/runtime/table-assembly.js";
+import { assembleTable } from "../../src/composition/table-assembly.js";
 import { actorId, campaignId, sceneId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
 import type { Post, Speaker } from "../../src/domain/post.js";

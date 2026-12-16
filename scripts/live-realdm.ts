@@ -20,7 +20,7 @@ import { actorId as A, campaignId, sceneId as S } from "../src/domain/ids.js";
 import { startWatch } from "./watch.js";
 import { dmQueryStream } from "../src/adapters/agent-sdk/sdk-runner.js";
 import { messageToTraceEvents } from "../src/adapters/agent-sdk/trace-tap.js";
-import { assembleTable } from "../src/runtime/table-assembly.js";
+import { assembleTable } from "../src/composition/table-assembly.js";
 import { BcdiceDice } from "../src/adapters/dice/bcdice-dice.js";
 import { LibBcdiceEvaluator } from "../src/adapters/dice/bcdice-evaluator.js";
 import { FileTraceSink } from "../src/adapters/trace/file-trace-sink.js";

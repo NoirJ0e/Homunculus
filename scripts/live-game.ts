@@ -14,7 +14,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { actorId as A, campaignId, sceneId as S, type ActorId } from "../src/domain/ids.js";
-import { assembleTable } from "../src/runtime/table-assembly.js";
+import { assembleTable } from "../src/composition/table-assembly.js";
 import { startWatch } from "./watch.js";
 import { NativeDice } from "../src/adapters/dice/native-dice.js";
 import { BcdiceDice } from "../src/adapters/dice/bcdice-dice.js";

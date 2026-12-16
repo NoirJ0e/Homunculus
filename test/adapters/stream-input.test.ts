@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { StreamInputChannel } from "../../src/runtime/stream-input.js";
+import { StreamInputChannel } from "../../src/adapters/agent-sdk/stream-input.js";
 
 /** Pull `n` messages' text from the channel's async iterable. */
 async function take(channel: StreamInputChannel, n: number): Promise<string[]> {

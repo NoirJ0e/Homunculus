@@ -12,3 +12,10 @@ export type CampaignId = string & { readonly __brand: "CampaignId" };
 export const actorId = (s: string): ActorId => s as ActorId;
 export const sceneId = (s: string): SceneId => s as SceneId;
 export const campaignId = (s: string): CampaignId => s as CampaignId;
+
+/**
+ * Whether an actor is driven by a human or an AI. The distinction is
+ * load-bearing for pacing (ADR-0003): only a human can be `silent` and hold a
+ * beat; an AI either acts or passes.
+ */
+export type ActorKind = "ai" | "human";

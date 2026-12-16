@@ -23,15 +23,18 @@ import {
 import { buildDmSystemPrompt } from "../adapters/agent-sdk/dm-prompt.js";
 import { Referee } from "../engine/referee.js";
 import { mapRoster } from "../engine/roster.js";
-import { assembleAidmCast } from "./aidm-cast.js";
-import { PushInbox } from "./push-inbox.js";
+import { assembleAidmCast } from "../runtime/aidm-cast.js";
+import { PushInbox } from "../runtime/push-inbox.js";
 import { buildCampaignBrief } from "../domain/campaign.js";
 import type { Scenario } from "../domain/scenario.js";
 import { EMPTY_LEDGER, scenarioBrief } from "../domain/scenario-ledger.js";
 import type { CampaignScenarioStore } from "../ports/scenario-store.js";
-import type { McpSdkServerConfigWithInstance } from "@anthropic-ai/claude-agent-sdk";
-import { createScenarioMcpServer, scenarioBeat } from "../adapters/agent-sdk/scenario-mcp.js";
-import { createScenarioCast, type ScenarioCast } from "./scenario-cast.js";
+import {
+  createScenarioMcpServer,
+  scenarioBeat,
+  type ScenarioMcpServer,
+} from "../adapters/agent-sdk/scenario-mcp.js";
+import { createScenarioCast, type ScenarioCast } from "../runtime/scenario-cast.js";
 
 /**
  * table-assembly.ts — the ONE recipe for opening a table (arch-C1).
@@ -140,7 +143,7 @@ export interface AssembledTable {
   /** With a scenario: the DM's scenario tools, its beat counter, and the key
    *  characters on and off stage (ADR-0017/0018). */
   readonly scenario?: {
-    readonly server: McpSdkServerConfigWithInstance;
+    readonly server: ScenarioMcpServer;
     readonly onNarrate: () => string | undefined;
     readonly cast: ScenarioCast;
   };
