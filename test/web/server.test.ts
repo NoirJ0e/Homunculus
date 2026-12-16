@@ -401,6 +401,7 @@ describe("Web substrate — the open gate over HTTP (#67)", () => {
         check: noop,
         roll: noop,
         pause: noop,
+        rePrep: noop,
         startGame: createStartGameHandler({
           rosterStore,
           resolveCampaign: () => camp,

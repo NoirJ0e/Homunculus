@@ -27,6 +27,13 @@ export interface ScenarioLibrary {
 }
 
 /** Where a campaign's prep stands (the start gate and the page read it). */
+/** What a new scenario was asked for — kept so a failed prep can be retried (#119). */
+export interface PrepSeedRecord {
+  readonly premise: string;
+  readonly tone: string;
+  readonly desiredClimax: string;
+}
+
 export type PrepStatus =
   | {
       readonly state: "prepping";
@@ -34,6 +41,7 @@ export type PrepStatus =
       readonly since: string;
       /** #99 — full prep's current stage ("线索设计 4/8"). */
       readonly stage?: string;
+      readonly seed?: PrepSeedRecord;
     }
   /** #95 — being tailored to the table's cards. */
   | { readonly state: "adapting"; readonly title: string; readonly from: string }
@@ -48,7 +56,12 @@ export type PrepStatus =
       /** #95 — set when adaptation failed and the 母本 runs as is. */
       readonly unadapted?: true;
     }
-  | { readonly state: "failed"; readonly reason: string };
+  | {
+      readonly state: "failed";
+      readonly reason: string;
+      /** #119 — how to try again (the same ask), when known. */
+      readonly retry?: { readonly seed: PrepSeedRecord; readonly mode: "quick" | "full" };
+    };
 
 export interface CampaignScenarioStore {
   status(campaign: CampaignId): PrepStatus | undefined;

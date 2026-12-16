@@ -83,6 +83,7 @@ describe("approve handler (/批准)", () => {
         check: async () => {},
         roll: async () => {},
         pause: async () => {},
+        rePrep: async () => {},
       }),
       { isOwner: () => false, inRoster: () => true },
     );
@@ -114,6 +115,7 @@ describe("approve handler (/批准)", () => {
         check: async () => {},
         roll: async () => {},
         pause: async () => {},
+        rePrep: async () => {},
       }),
       { isOwner: () => true, inRoster: () => true },
     );

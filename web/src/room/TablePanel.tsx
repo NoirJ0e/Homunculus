@@ -96,6 +96,27 @@ export function TablePanel({
             ) : (
               <span className="text-danger">团本：备团失败——{state.prep.reason}</span>
             )}
+            {/* #119 — a failed prep is not the end: the owner tries again. */}
+            {state.prep.state === "failed" && state.isOwner && !state.started && (
+              <span className="ml-2 inline-flex gap-2">
+                <button
+                  className={button}
+                  disabled={!!busy}
+                  onClick={() => void act("重新备团", "re-prep")}
+                >
+                  重新备团
+                </button>
+                {state.prep.retry?.mode === "full" && (
+                  <button
+                    className={button}
+                    disabled={!!busy}
+                    onClick={() => void act("重新备团", "re-prep", { mode: "quick" })}
+                  >
+                    改用快速备团
+                  </button>
+                )}
+              </span>
+            )}
             {state.spoiler && state.prep.state === "ready" && (
               <a
                 href={`/c/${encodeURIComponent(state.id)}/scenario`}

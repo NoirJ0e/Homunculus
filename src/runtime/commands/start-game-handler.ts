@@ -30,6 +30,9 @@ export interface StartGameDeps {
   /** ADR-0017 #94 — why the scenario isn't ready to play (still being
    *  prepped, or failed), or undefined. */
   readonly scenarioNotReady?: (event: CommandEvent) => string | undefined;
+  /** #119 — the table is already running: opening again would re-adapt the
+   *  scenario under a live DM. */
+  readonly isStarted?: (event: CommandEvent) => boolean;
 }
 
 /** A roster entry's display label for the "still missing" report. */
@@ -39,6 +42,10 @@ function label(entry: RosterEntry): string {
 
 export function createStartGameHandler(deps: StartGameDeps): CommandHandler {
   return async (event: CommandEvent): Promise<void> => {
+    if (deps.isStarted?.(event)) {
+      await deps.reply("已经开场了。");
+      return;
+    }
     const roster = deps.rosterStore.get(deps.resolveCampaign(event));
 
     if (roster === undefined || roster.length === 0) {

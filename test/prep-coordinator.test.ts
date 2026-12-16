@@ -164,7 +164,13 @@ describe("#99 full prep through the coordinator", () => {
     });
     await prep.start(camp, { seed, mode: "full" });
     expect(stages).toEqual([
-      { state: "prepping", mode: "full", since: "2026-12-15T00:00:00.000Z", stage: "线索设计 4/8" },
+      {
+        state: "prepping",
+        mode: "full",
+        since: "2026-12-15T00:00:00.000Z",
+        stage: "线索设计 4/8",
+        seed,
+      },
     ]);
     expect(told[0]).toContain("正在完整备团");
     expect(library.get("s9")?.mode).toBe("full");

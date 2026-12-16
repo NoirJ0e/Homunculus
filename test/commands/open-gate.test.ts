@@ -92,6 +92,7 @@ function makeRouter() {
     check: async () => {},
     roll: async () => {},
     pause: async () => {},
+    rePrep: async () => {},
   });
 
   const router = createCommandRouter(set, authority);

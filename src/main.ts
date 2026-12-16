@@ -41,6 +41,7 @@ import {
   FileScenarioLibrary,
 } from "./adapters/store/file-scenario-store.js";
 import { createReplyScope } from "./runtime/reply-scope.js";
+import { createRePrepHandler } from "./runtime/commands/re-prep-handler.js";
 import { createPrepCoordinator, partyKey, type AdaptMember } from "./runtime/prep-coordinator.js";
 import { EMPTY_LEDGER } from "./domain/scenario-ledger.js";
 import { createQuickPrep } from "./adapters/agent-sdk/prep-agent.js";
@@ -531,11 +532,19 @@ const commandSet = createCommandSet({
     reply,
   }),
   // #33 OPEN GATE — the only way an AIDM room starts.
+  // #119 — try a failed prep again.
+  rePrep: createRePrepHandler({
+    resolveCampaign,
+    isStarted: (event) => dispatcher.isActive(event.channelId),
+    retry: (campaign, change) => prep.retry(campaign, change),
+    reply,
+  }),
   startGame: createStartGameHandler({
     rosterStore,
     resolveCampaign,
     spawnAidm: (room) => dispatcher.startAidm(room, aidmRouting(room)),
     reply,
+    isStarted: (event) => dispatcher.isActive(event.channelId),
     scenarioNotReady: (event) => {
       const campaign = resolveCampaign(event);
       const st = scenarios.status(campaign);
@@ -553,6 +562,8 @@ const commandSet = createCommandSet({
   }),
 });
 const commandRouter = createCommandRouter(commandSet, authority);
+// #119 — nothing survives a restart mid-prep: settle what was in flight.
+prep.recover(campaignStore.list());
 
 // ── serve ──────────────────────────────────────────────────────────────────
 const server = await startWebServer(

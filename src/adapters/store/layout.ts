@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { CampaignId } from "../../domain/ids.js";
 
@@ -31,8 +31,12 @@ export function readJsonFile(path: string): string | undefined {
   }
 }
 
-/** Write a UTF-8 file, creating parent directories as needed. */
+/** Write a UTF-8 file, creating parent directories as needed. Atomic (#119):
+ *  a crash mid-write leaves the old file, never half a JSON that breaks the
+ *  next start. */
 export function writeFileEnsuringDir(path: string, contents: string): void {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, contents, "utf8");
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, contents, "utf8");
+  renameSync(tmp, path);
 }

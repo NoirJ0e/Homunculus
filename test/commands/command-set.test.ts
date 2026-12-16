@@ -24,6 +24,7 @@ function noopHandlers(): CommandSetHandlers {
     check: vi.fn(async () => {}),
     roll: vi.fn(async () => {}),
     pause: vi.fn(async () => {}),
+    rePrep: vi.fn(async () => {}),
   };
 }
 
@@ -47,7 +48,8 @@ describe("#31 createCommandSet — ADR-0012 initial command set + scopes", () =>
     expect(scopeByName.get("new-card")).toBe("any"); // #86 the vault has no roster
     expect(scopeByName.get("save-card")).toBe("any");
     expect(scopeByName.get("seat-card")).toBe("player"); // #88 带卡入座
-    expect(set).toHaveLength(15);
+    expect(scopeByName.get("re-prep")).toBe("owner"); // #119
+    expect(set).toHaveLength(16);
   });
 
   test("wired through the router, an owner invoking set-roster reaches setRoster", async () => {

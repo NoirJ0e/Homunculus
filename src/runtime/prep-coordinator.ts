@@ -1,6 +1,10 @@
 import type { CampaignId } from "../domain/ids.js";
 import type { Scenario } from "../domain/scenario.js";
-import type { CampaignScenarioStore, ScenarioLibrary } from "../ports/scenario-store.js";
+import type {
+  CampaignScenarioStore,
+  PrepSeedRecord,
+  ScenarioLibrary,
+} from "../ports/scenario-store.js";
 
 /**
  * prep-coordinator.ts — gets a campaign its scenario (ADR-0017, #93): either a
@@ -8,11 +12,7 @@ import type { CampaignScenarioStore, ScenarioLibrary } from "../ports/scenario-s
  * agent in the background (minutes) — saved to the library, then copied in.
  * The campaign's status says where it stands; the table is told when it lands.
  */
-export interface PrepSeed {
-  readonly premise: string;
-  readonly tone: string;
-  readonly desiredClimax: string;
-}
+export type PrepSeed = PrepSeedRecord;
 
 /** One investigator at the table, as the adaptation reads them. */
 export interface AdaptMember {
@@ -84,7 +84,7 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
     const full = "mode" in choice && choice.mode === "full" && deps.fullPrep !== undefined;
     const mode = full ? "full" : "quick";
     const since = deps.now().toISOString();
-    deps.store.setStatus(campaign, { state: "prepping", mode, since });
+    deps.store.setStatus(campaign, { state: "prepping", mode, since, seed: choice.seed });
     deps.announce(
       campaign,
       full
@@ -100,6 +100,7 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
               mode,
               since,
               stage: `${label} ${i}/${of}`,
+              seed: choice.seed,
             }),
           )
         : await deps.quickPrep(choice.seed);
@@ -110,6 +111,7 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
       deps.store.setStatus(campaign, {
         state: "failed",
         reason: "备团 agent 没能写出通过校验的模组。",
+        retry: { seed: choice.seed, mode },
       });
       deps.announce(campaign, "⚠️ 备团失败：没能写出通过校验的模组。");
       return;
@@ -164,5 +166,45 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
     );
   };
 
-  return { start, adapt };
+  /**
+   * #119 — after a restart nothing is running: a prep that was mid-way is
+   * failed (with how to retry), an adaptation that was mid-way goes back to
+   * the unadapted copy (the next 开场 adapts again).
+   */
+  const recover = (campaigns: readonly CampaignId[]): void => {
+    for (const campaign of campaigns) {
+      const st = deps.store.status(campaign);
+      if (st?.state === "prepping")
+        deps.store.setStatus(campaign, {
+          state: "failed",
+          reason: "备团进行到一半时程序重启了。",
+          ...(st.seed && {
+            retry: { seed: st.seed, mode: st.mode === "full" ? "full" : "quick" },
+          }),
+        });
+      if (st?.state === "adapting")
+        deps.store.setStatus(campaign, { state: "ready", title: st.title, from: st.from });
+    }
+  };
+
+  /**
+   * #119 — prep a failed campaign again: the same ask (optionally in another
+   * mode), or a library 母本 instead. Returns what to tell the player.
+   */
+  const retry = (
+    campaign: CampaignId,
+    change: { readonly mode?: "quick" | "full"; readonly libraryId?: string } = {},
+  ): string => {
+    const st = deps.store.status(campaign);
+    if (st?.state !== "failed") return "团本没有失败，不需要重新备团。";
+    if (change.libraryId !== undefined) {
+      void start(campaign, { libraryId: change.libraryId });
+      return "好，换用母本库里的这一本。";
+    }
+    if (!st.retry) return "不知道原来要的是什么样的团本，没法重来；可以从母本库里换一本。";
+    void start(campaign, { seed: st.retry.seed, mode: change.mode ?? st.retry.mode });
+    return "好，重新备团。";
+  };
+
+  return { start, adapt, recover, retry };
 }
