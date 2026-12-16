@@ -87,8 +87,14 @@ describe("three-clues — redundancy that spans carriers and kinds", () => {
 });
 
 describe("single-point — losing any one NPC or place", () => {
+  test("something is left of them", () => {
+    const s = npc(SCENARIO, "butler", {
+      onDeath: { ...SCENARIO.npcs.find((n) => n.id === "butler")!.onDeath, remains: " " },
+    });
+    expect(messages(s).join()).toContain("「butler」死后什么都没留下");
+  });
   test("a clue only one place carries, with no move written, is a single point", () => {
-    const s = place(SCENARIO, "lighthouse", { onDestroyed: { remains: "", moves: {} } });
+    const s = place(SCENARIO, "lighthouse", { onDestroyed: { remains: "一地焦木", moves: {} } });
     // c6 survives only at the lighthouse, but c4/c5 still reach r2: fine.
     expect(rules(s)).not.toContain("single-point");
 

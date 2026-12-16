@@ -9,7 +9,8 @@ import type { Clue, OnLost, Scenario } from "./scenario.js";
  *   ref            every id referenced exists
  *   three-clues    each core conclusion: ≥3 un-gated clues, ≥2 carriers, ≥2 kinds
  *   single-point   lose any one NPC or location (its clues moved as written):
- *                  every core conclusion is still reachable
+ *                  every core conclusion is still reachable; and something
+ *                  is left of it to find
  *   npc            every NPC knows something; every lie can be exposed
  *   clock          there is a clock; every step has a consequence; every
  *                  clock ends in a doom
@@ -149,6 +150,14 @@ export function checkScenario(s: Scenario): Violation[] {
         "single-point",
         `失去「${n.id}」（${"motive" in n ? "人物死亡" : "地点被毁"}）后，核心结论` +
           `${cut.map((r) => `「${r.id}」`).join("")}就到不了了。给这些线索加别的载体，或者写进它的${"motive" in n ? "死后" : "被毁后"}迁移。`,
+      );
+    // A live DM killed one and burned one, and lose_carrier handed back
+    // nothing: "留下的：" and then empty.
+    const lost = "motive" in n ? n.onDeath : n.onDestroyed;
+    if (!lost.remains.trim())
+      bad(
+        "single-point",
+        `「${n.id}」${"motive" in n ? "死后" : "被毁后"}什么都没留下：写一点能找到的痕迹（遗物、残页、目击者、传闻）。`,
       );
   }
 
