@@ -85,8 +85,14 @@ describe("#51 per-actor NpcPort (绝不共脑)", () => {
     const agentTie = new FakeNpc({ "npc-tiequan": [{ kind: "speak", prose: "铁拳攥紧了拳头。" }] });
     const ports: Record<string, NpcPort> = { [zhou]: agentZhou, [tie]: agentTie };
 
-    const referee = new Referee({ aidmId: aidm, substrate, npcFor: (a) => ports[a] });
-    await referee.awaitActors(tavern, [zhou, tie]);
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate,
+      npcFor: (a) => ports[a],
+      presentActors: [zhou, tie],
+    });
+    await referee.nominate(tavern, zhou);
+    await referee.nominate(tavern, tie);
 
     // The lock: 周慎's port only ever saw 周慎; 铁拳's port only ever saw 铁拳.
     // If they shared one brain, one port would have seen both actors.
@@ -101,14 +107,19 @@ describe("#51 per-actor NpcPort (绝不共脑)", () => {
   test("empty / whitespace NPC prose → pass, never reaches the substrate (修 Bug4)", async () => {
     const substrate = new FakeSubstrate();
     const blank = new FakeNpc({ "npc-rogue": [{ kind: "speak", prose: "   \n  " }] });
-    const referee = new Referee({ aidmId: aidm, substrate, npcFor: () => blank });
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate,
+      npcFor: () => blank,
+      presentActors: [rogue],
+    });
 
-    const out = await referee.awaitActors(tavern, [rogue]);
+    const out = await referee.nominate(tavern, rogue);
 
     // No "Cannot send an empty message" — the blank slot is a pass, not a post.
     expect(substrate.transcript).toEqual([]);
     expect(referee.fullLog()).toEqual([]);
-    expect(out.status).toBe("released");
+    expect(out.kind).toBe("passed");
   });
 });
 

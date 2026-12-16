@@ -37,7 +37,7 @@ export type TraceEvent =
       readonly tool: string;
       readonly args: unknown;
     }
-  /** A tool returned — this is where e.g. `await_actors` exposes that the AIDM
+  /** A tool returned — this is where e.g. `nominate` exposes that the AIDM
    *  only got "released: N post(s)" and not the players' prose. */
   | {
       readonly kind: "tool-result";

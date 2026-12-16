@@ -104,12 +104,16 @@ describe("check flow — DM calls, the called character rolls its own pending", 
     const dice = new FakeDice([
       { actorId: inv, skill: "侦查", total: 37, success: true, detail: "d100=37 ≤ 60 侦查 → 成功" },
     ]);
-    const referee = new Referee({ aidmId: actorId("aidm"), substrate, npcFor: () => npc, dice });
+    const referee = new Referee({
+      presentActors: [inv],
+      aidmId: actorId("aidm"),
+      substrate,
+      npcFor: () => npc,
+      dice,
+    });
 
     await referee.callCheck(inv, "侦查", "hard");
-    const flow = await runDmToolFlow(referee, [
-      { tool: "await_actors", sceneId: scene, order: [inv] },
-    ]);
+    const flow = await runDmToolFlow(referee, [{ tool: "nominate", sceneId: scene, actor: inv }]);
 
     // The dice port was asked to resolve the pending check, with its band.
     expect(dice.requests).toEqual([{ actorId: inv, skill: "侦查", difficulty: "hard" }]);
@@ -117,11 +121,10 @@ describe("check flow — DM calls, the called character rolls its own pending", 
     expect(substrate.transcript.map((p) => [p.actorId, p.prose])).toEqual([
       [inv, "d100=37 ≤ 60 侦查 → 成功"],
     ]);
-    // A check-resolved event carries the structured result.
-    const resolved = flow.awaits[0]!.events.find((e) => e.kind === "check-resolved");
-    expect(resolved).toMatchObject({
-      kind: "check-resolved",
-      actorId: inv,
+    // The DM's receipt carries the structured result.
+    expect(flow.receipts[0]).toMatchObject({
+      kind: "checked",
+      actor: inv,
       success: true,
       total: 37,
     });
@@ -133,6 +136,7 @@ describe("check flow — DM calls, the called character rolls its own pending", 
     const dice = new NativeDice(cards, () => 0.36); // d100 = 37
     const npc = new FakeNpc({ "inv-1": [{ kind: "roll" }] });
     const referee = new Referee({
+      presentActors: [inv],
       aidmId: actorId("aidm"),
       substrate,
       npcFor: () => npc,
@@ -141,7 +145,7 @@ describe("check flow — DM calls, the called character rolls its own pending", 
     });
 
     await referee.callCheck(inv, "侦查");
-    await runDmToolFlow(referee, [{ tool: "await_actors", sceneId: scene, order: [inv] }]);
+    await runDmToolFlow(referee, [{ tool: "nominate", sceneId: scene, actor: inv }]);
 
     expect(substrate.transcript[0]!.actorId).toBe(inv);
     expect(substrate.transcript[0]!.prose).toContain("d100=37");
@@ -152,17 +156,20 @@ describe("check flow — DM calls, the called character rolls its own pending", 
     const substrate = new FakeSubstrate();
     const npc = new FakeNpc({ "inv-1": [{ kind: "roll" }] });
     const dice = new FakeDice([]); // would throw if called
-    const referee = new Referee({ aidmId: actorId("aidm"), substrate, npcFor: () => npc, dice });
+    const referee = new Referee({
+      presentActors: [inv],
+      aidmId: actorId("aidm"),
+      substrate,
+      npcFor: () => npc,
+      dice,
+    });
 
     // No call_check for inv-1: the roll has nothing of its own to resolve.
-    const flow = await runDmToolFlow(referee, [
-      { tool: "await_actors", sceneId: scene, order: [inv] },
-    ]);
+    const flow = await runDmToolFlow(referee, [{ tool: "nominate", sceneId: scene, actor: inv }]);
 
     expect(dice.requests).toEqual([]); // dice never consulted
     expect(substrate.transcript).toEqual([]); // nothing posted
-    expect(flow.awaits[0]!.events).toContainEqual({ kind: "actor-passed", actorId: inv });
-    expect(flow.awaits[0]!.events.some((e) => e.kind === "check-resolved")).toBe(false);
+    expect(flow.receipts[0]!.kind).toBe("passed");
   });
 
   test("readCard returns the sheet's numbers (DM read-only view)", async () => {
@@ -196,11 +203,17 @@ describe("#44 check live loop — mode + advantage thread into the RollRequest",
         detail: "AT+5>=15 → 19 → 成功（攻击）",
       },
     ]);
-    const referee = new Referee({ aidmId: actorId("aidm"), substrate, npcFor: () => npc, dice });
+    const referee = new Referee({
+      presentActors: [hero],
+      aidmId: actorId("aidm"),
+      substrate,
+      npcFor: () => npc,
+      dice,
+    });
 
     // The AIDM declares an ATTACK check with an AC.
     await referee.callCheck(hero, "攻击", "ac15", "attack");
-    await runDmToolFlow(referee, [{ tool: "await_actors", sceneId: scene, order: [hero] }]);
+    await runDmToolFlow(referee, [{ tool: "nominate", sceneId: scene, actor: hero }]);
 
     // The pending's skill/difficulty/mode all reach the dice port.
     expect(dice.requests).toEqual([
@@ -222,6 +235,7 @@ describe("#44 check live loop — mode + advantage thread into the RollRequest",
       },
     ]);
     const referee = new Referee({
+      presentActors: [hero],
       aidmId: actorId("aidm"),
       substrate,
       humanInbox: inbox,
@@ -230,7 +244,7 @@ describe("#44 check live loop — mode + advantage thread into the RollRequest",
     });
 
     await referee.callCheck(hero, "察觉", "dc10");
-    await runDmToolFlow(referee, [{ tool: "await_actors", sceneId: scene, order: [hero] }]);
+    await runDmToolFlow(referee, [{ tool: "nominate", sceneId: scene, actor: hero }]);
 
     // skill+difficulty from the pending check, advantage from the human's roll turn.
     expect(dice.requests).toEqual([
@@ -246,6 +260,7 @@ describe("#44 check live loop — mode + advantage thread into the RollRequest",
       { actorId: hero, skill: "察觉", total: 12, success: true, detail: "成功" },
     ]);
     const referee = new Referee({
+      presentActors: [hero],
       aidmId: actorId("aidm"),
       substrate,
       humanInbox: inbox,
@@ -254,7 +269,7 @@ describe("#44 check live loop — mode + advantage thread into the RollRequest",
     });
 
     await referee.callCheck(hero, "察觉");
-    await runDmToolFlow(referee, [{ tool: "await_actors", sceneId: scene, order: [hero] }]);
+    await runDmToolFlow(referee, [{ tool: "nominate", sceneId: scene, actor: hero }]);
 
     // No mode, no difficulty, no advantage — conditional spread leaves them out.
     expect(dice.requests).toEqual([{ actorId: hero, skill: "察觉" }]);

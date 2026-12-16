@@ -4,7 +4,7 @@ import type { HumanInboxPort, HumanTurn } from "../ports/human-inbox.js";
 /**
  * push-inbox.ts — the per-room HumanInboxPort the substrate PUSHES into.
  *
- * The engine PULLS: inside `await_actors` the referee calls `poll(actor, scene)`
+ * The engine PULLS: inside `nominate` the referee calls `poll(actor, scene)`
  * and blocks on the returned promise (the ADR-0003 infinite hold). Human turns
  * arrive by PUSH (a POSTed message, a roll button). This adapter bridges the
  * two: a delivered turn resolves a waiting poll, or is buffered if no poll waits

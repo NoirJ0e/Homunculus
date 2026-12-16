@@ -2,7 +2,7 @@
  * dm-driver.ts — the DM's long-lived self-driving loop (ADR-0009/0010).
  *
  * The DM is an Agent-SDK `query()` that autonomously calls the engine's MCP
- * tools (narrate / await_actors / …). Because `await_actors` blocks (gateway-
+ * tools (narrate / nominate / …). Because `nominate` blocks (gateway-
  * awaiting the table), one `query()` can run a whole session. The risk is the
  * model ending its turn prematurely; the restart net here simply re-invokes
  * `query()` to continue while the session is still active.

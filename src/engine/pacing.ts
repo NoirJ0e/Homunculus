@@ -14,17 +14,6 @@ import type { ActorId, SceneId } from "../domain/ids.js";
 export type TurnOutcome = "acted" | "passed" | "silent";
 
 /**
- * The barrier releases iff every awaited actor has acted or explicitly passed.
- * A single silent human holds it — no timeout, no AI fallback (ADR-0003).
- */
-export function classifyBeat(outcomes: ReadonlyMap<ActorId, TurnOutcome>): "released" | "held" {
-  for (const outcome of outcomes.values()) {
-    if (outcome === "silent") return "held";
-  }
-  return "released";
-}
-
-/**
  * A held beat, captured as a plain serializable object. ADR-0003's key insight:
  * an indefinite hold IS the pause/save state, so this is literally what you
  * persist to "stop for tonight" and resume later. JSON-round-trippable.

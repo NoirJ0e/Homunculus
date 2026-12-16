@@ -9,7 +9,6 @@ import type { CardStore, CharacterSheet } from "../ports/card-store.js";
 import { SceneBook } from "./scenes.js";
 import type { Roster, ActorKind } from "./roster.js";
 import type { ControllerRegistry } from "./controller.js";
-import { runCombatRound, type SlotResult } from "./combat-round.js";
 import { pauseFrom, type PauseState } from "./pacing.js";
 import type { CampaignBible } from "../domain/campaign.js";
 import {
@@ -35,8 +34,8 @@ function intentKey(actor: ActorId, skill: string): string {
  * call (ADR-0009). The control flow is half-inverted: the DM is a self-driving
  * Agent-SDK loop that calls these tools to push the table; the engine no longer
  * directs a beat, it only referees the invariants (visibility / sole-writer /
- * pacing) and, on `await_actors`, paces a simplified combat round that pulls up
- * the NPCs itself.
+ * pacing) and, on `nominate`, pulls up the one actor named — the NPCs are
+ * driven by the engine, not by the DM.
  *
  * Purity (CI guard): this module lives under the engine and therefore imports
  * only ports + pure kernels — never the Agent SDK or a concrete substrate. The
@@ -88,6 +87,12 @@ export interface RefereeDeps {
   readonly campaign?: CampaignBible;
 }
 
+/** One actor's slot in a beat: they acted, passed, or (a human) went silent. */
+type SlotResult =
+  | { readonly kind: "acted"; readonly post: Post }
+  | { readonly kind: "passed" }
+  | { readonly kind: "silent" };
+
 /** Observable authoritative pacing transitions of an awaited round (ADR-0003). */
 export type AwaitEvent =
   | { readonly kind: "barrier-opened"; readonly waiting: readonly ActorId[] }
@@ -112,20 +117,6 @@ export type AwaitEvent =
       readonly success: boolean;
       readonly detail: string;
     };
-
-/**
- * The result of `await_actors`. `released` means every awaited actor acted or
- * explicitly passed and the tool returns to the DM. `held` means a silent human
- * — the round overflowed and the barrier holds indefinitely; in the real Agent
- * SDK the tool call simply never returns. The `pause` IS the save state.
- */
-export type AwaitOutcome =
-  | {
-      readonly status: "released";
-      readonly posts: readonly Post[];
-      readonly events: readonly AwaitEvent[];
-    }
-  | { readonly status: "held"; readonly pause: PauseState; readonly events: readonly AwaitEvent[] };
 
 /**
  * The result of one `nominate` call (#52, 串行点名). Every variant carries the
@@ -233,7 +224,7 @@ export class Referee {
   private cursor: MilestoneCursorState | null = null;
   /** The campaign's world clocks, keyed by id; advanced via `advanceClock`. */
   private readonly clocks = new Map<string, WorldClockState>();
-  /** The last barrier hold state, updated on every held `await_actors`. */
+  /** The last barrier hold state, updated on every held `nominate`. */
   private lastPause: PauseState | null = null;
   /**
    * This round's not-yet-nominated actors (#52). `null` until the first
@@ -414,7 +405,7 @@ export class Referee {
   /**
    * `call_check` — DM-only tool (ADR-0001/0002). The AIDM 喊检定 on an actor but
    * does NOT roll: it registers a pending check keyed by the actor who must roll.
-   * The actor resolves it later by emitting its own `roll` during `await_actors`.
+   * The actor resolves it later by emitting its own `roll` when next nominated.
    * A re-call on the same actor replaces the prior pending entry.
    */
   async callCheck(
@@ -507,38 +498,6 @@ export class Referee {
       detail: result.detail,
     });
     return { kind: "acted", post };
-  }
-
-  /**
-   * `await_actors` — DM-only tool (ADR-0009). Opens the barrier and paces one
-   * simplified combat round (ADR-0003) over `order`: each actor is pulled up in
-   * turn — AIs via the wake-gate then a single out-turn, humans via the inbox —
-   * with later actors seeing earlier actors' just-made posts (后手看前手). All
-   * acted/passed → released; a silent human → the round overflows to completion
-   * then holds, yielding a serializable pause.
-   */
-  async awaitActors(scene: SceneId, order: readonly ActorId[]): Promise<AwaitOutcome> {
-    const events: AwaitEvent[] = [{ kind: "barrier-opened", waiting: [...order] }];
-
-    const produce = async (actor: ActorId): Promise<SlotResult> => {
-      const drive = this.driveOf(actor);
-      if (drive === "inert") {
-        events.push({ kind: "actor-inert", actorId: actor });
-        return { kind: "passed" };
-      }
-      if (drive === "human") return this.resolveHuman(scene, actor, events);
-      return this.resolveAi(scene, actor, events);
-    };
-
-    const round = await runCombatRound(scene, this.deps.aidmId, order, (actor) => produce(actor));
-
-    if (round.status === "held") {
-      events.push({ kind: "beat-held" });
-      this.lastPause = round.pause ?? null;
-      return { status: "held", pause: round.pause!, events };
-    }
-    events.push({ kind: "barrier-released" });
-    return { status: "released", posts: round.posts, events };
   }
 
   /**

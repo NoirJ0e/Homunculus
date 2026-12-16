@@ -1,11 +1,12 @@
 import type { ActorId } from "../domain/ids.js";
 
 /**
- * 分支快照垫片 (card-snapshot shim) — the seam that keeps SealDice's card state
- * consistent with our branch decisions (ADR-0004/0001). SealDice doesn't know
- * about our branches, so at fork we snapshot the sheet and on discard we restore
- * it (undoing in-session changes, including a sheet-tearing death). On merge the
- * branch's sheet state simply stands.
+ * 卡片分支快照 (card snapshot) — keeps a character's sheet consistent with our
+ * branch decisions (ADR-0004, unintegrated): at fork the sheet is snapshotted,
+ * on discard restored (undoing in-session changes, including a death); on merge
+ * the branch's sheet simply stands. Originally a shim over SealDice's cards
+ * (ADR-0001); since ADR-0013 the sheets are ours (CardStore), and a production
+ * implementation over them comes with #59 / when branches are wired.
  */
 export interface CardSnapshot {
   readonly actorId: ActorId;

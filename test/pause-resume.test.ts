@@ -173,9 +173,9 @@ describe("#41 pause/resume — pure engine snapshot seam", () => {
     });
 
     await referee.narrate(tavern, "什么人？");
-    const outcome = await referee.awaitActors(tavern, [alice]);
+    const outcome = await referee.nominate(tavern, alice);
 
-    expect(outcome.status).toBe("held");
+    expect(outcome.kind).toBe("held");
 
     const snap = referee.snapshot();
     expect(snap.pauseState).toBeDefined();
@@ -279,7 +279,7 @@ describe("#41 pause/resume — pure engine snapshot seam", () => {
 
     await referee.narrate(tavern, "测试序列化。");
     await referee.callCheck(alice, "侦查");
-    await referee.awaitActors(tavern, [alice]); // triggers hold
+    await referee.nominate(tavern, alice); // triggers hold
 
     const snap = referee.snapshot();
     const json = JSON.stringify(snap);
@@ -319,8 +319,8 @@ describe("#41 pause/resume — pure engine snapshot seam", () => {
     });
 
     await referee.narrate(tavern, "轮到你了，Alice。");
-    const held = await referee.awaitActors(tavern, [alice]);
-    expect(held.status).toBe("held");
+    const held = await referee.nominate(tavern, alice);
+    expect(held.kind).toBe("held");
 
     const snap = referee.snapshot();
     const json = JSON.stringify(snap);
@@ -342,8 +342,8 @@ describe("#41 pause/resume — pure engine snapshot seam", () => {
     expect(referee2.fullLog()[0]?.prose).toBe("轮到你了，Alice。");
 
     // The resumed referee can drive a new beat from the same scene.
-    const released = await referee2.awaitActors(tavern, [alice]);
-    expect(released.status).toBe("released");
+    const released = await referee2.nominate(tavern, alice);
+    expect(released.kind).toBe("acted");
     expect(substrate2.transcript[0]?.prose).toBe("我查看房间四周。");
   });
 });
