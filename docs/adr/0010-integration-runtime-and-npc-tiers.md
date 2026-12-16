@@ -1,6 +1,6 @@
 # 10. Integration 运行时：Discord 可玩化 + NPC 三层模型
 
-- 状态：Accepted
+- 状态：Accepted（Discord 拓扑部分被 [ADR-0014] 取代；NPC 第 ② 层由 [ADR-0018] 落地）
 - 日期：2026-06-01
 - 关系：落地 [ADR-0009] 的 DM/NPC 驱动（把"引擎即 MCP 裁判"接到真 LLM + 真 Discord）；**细化** [ADR-0009] 的 NPC 模型为三层；消费 [ADR-0003]（节奏）、[ADR-0005]（可见性）；不改 [ADR-0001/0002/0004/0007/0008] 的内核决策。
 

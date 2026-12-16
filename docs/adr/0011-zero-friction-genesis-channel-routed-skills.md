@@ -1,6 +1,6 @@
 # 11. 零摩擦开团：bot-as-admin + 频道路由的 skill 注入
 
-- 状态：Accepted
+- 状态：Accepted（bot-as-admin / 频道路由部分被 [ADR-0014] 取代；命令驱动与 role 隔离仍有效）
 - 日期：2026-06-01
 - 关系：**泛化** [ADR-0002] 的纯洁性（从"AIDM 只有 narrate"泛化为"每个频道的 agent 只有它那个 role 的工具"）；**扩展** [ADR-0010] 的运行时拓扑（从硬编码单 session → 多频道动态 dispatcher），并**偿还**其遗留的"硬编码最小 config"债（`src/runtime/config.ts`）；消费 [ADR-0004]/[ADR-0006]（灵魂本体在 soul-store）、[ADR-0005]（thread = sub-scene）、[ADR-0007]（genesis seed 展开）；不动 [ADR-0001/0003/0008/0009] 的内核决策。
 
