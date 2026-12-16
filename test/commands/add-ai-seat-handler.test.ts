@@ -6,11 +6,7 @@ import type { SoulStore } from "../../src/ports/soul-store.js";
 import type { CardWriter } from "../../src/ports/card-writer.js";
 import type { RosterStore } from "../../src/ports/roster-store.js";
 import type { RosterEntry } from "../../src/domain/card-lifecycle.js";
-import type {
-  CampaignLegality,
-  CardVerifierLlm,
-  VerifiableCard,
-} from "../../src/runtime/card-verifier.js";
+import type { CampaignLegality, CardVerifierLlm } from "../../src/runtime/card-verifier.js";
 import type { AiReviser } from "../../src/runtime/ai-seat.js";
 import type { Soul } from "../../src/domain/soul.js";
 import type { CommandEvent } from "../../src/runtime/commands/command-router.js";

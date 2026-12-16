@@ -363,7 +363,7 @@ describe("BcdiceDice — D&D5e advantage / disadvantage", () => {
     });
 
     expect(cmd).toContain("A"); // advantage suffix
-    expect(cmd).toMatch(/AR[+\-]\d+>=\d+A$/);
+    expect(cmd).toMatch(/AR[+-]\d+>=\d+A$/);
     expect(r.total).toBe(14 + 2); // max(14,7) + mod(敏捷 14→+2)
   });
 
@@ -385,7 +385,7 @@ describe("BcdiceDice — D&D5e advantage / disadvantage", () => {
     });
 
     expect(cmd).toContain("D");
-    expect(cmd).toMatch(/AR[+\-]?\d*>=\d+D$/);
+    expect(cmd).toMatch(/AR[+-]?\d*>=\d+D$/);
     expect(r.total).toBe(7); // min(14,7) + mod 0
   });
 });
@@ -451,6 +451,6 @@ describe("BcdiceDice — D&D5e attack (AT)", () => {
       advantage: "advantage",
     });
 
-    expect(cmd).toMatch(/AT[+\-]?\d*>=\d+A$/);
+    expect(cmd).toMatch(/AT[+-]?\d*>=\d+A$/);
   });
 });

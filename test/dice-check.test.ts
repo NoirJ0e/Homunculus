@@ -9,7 +9,7 @@ import { FakeDice } from "../src/adapters/memory/fake-dice.js";
 import { FakeHumanInbox } from "../src/adapters/memory/fake-human-inbox.js";
 import { mapRoster } from "../src/engine/roster.js";
 import { runDmToolFlow } from "../src/adapters/memory/fake-tool-flow.js";
-import { dmTools, npcTools } from "../src/adapters/agent-sdk/engine-mcp.js";
+import { dmTools } from "../src/adapters/agent-sdk/engine-mcp.js";
 
 /**
  * #18 — TS-native dice + check-flow tooling (ADR-0001 修订, ADR-0002/0009).
@@ -172,7 +172,7 @@ describe("check flow — DM calls, the called character rolls its own pending", 
   });
 });
 
-describe("tool partition — DM gets read_card/call_check, never write_card; NPC gets roll", () => {
+describe("tool partition — DM gets read_card/call_check, never write_card", () => {
   const referee = new Referee({ aidmId: actorId("aidm"), substrate: new FakeSubstrate() });
 
   test("dmTools exposes read_card and call_check but NOT write_card", () => {
@@ -180,14 +180,6 @@ describe("tool partition — DM gets read_card/call_check, never write_card; NPC
     expect(names).toContain("read_card");
     expect(names).toContain("call_check");
     expect(names).not.toContain("write_card");
-  });
-
-  test("npcTools exposes roll and never the DM-only tools", () => {
-    const names = npcTools(referee).map((t) => t.name);
-    expect(names).toContain("roll");
-    expect(names).not.toContain("narrate");
-    expect(names).not.toContain("call_check");
-    expect(names).not.toContain("read_card");
   });
 });
 

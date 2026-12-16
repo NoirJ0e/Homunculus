@@ -13,7 +13,7 @@
  */
 import type { HumanTurn } from "../ports/human-inbox.js";
 
-export type Role = "aidm" | "concierge" | "cardcreation";
+export type Role = "aidm" | "concierge";
 
 /** Which campaign / scene / role a room belongs to. */
 export interface Routing {
@@ -54,7 +54,6 @@ export interface CardSessionHandle {
 export interface DispatcherDeps {
   readonly runConciergeQuery: QueryRunner;
   readonly runAidmQuery: QueryRunner;
-  readonly runCardCreationQuery: QueryRunner;
   /** Tear down a query's SDK session (called on close). */
   readonly deleteSession: (room: string) => void;
   /**
@@ -116,8 +115,6 @@ export class Dispatcher {
         return this.deps.runConciergeQuery;
       case "aidm":
         return this.deps.runAidmQuery;
-      case "cardcreation":
-        return this.deps.runCardCreationQuery;
     }
   }
 }

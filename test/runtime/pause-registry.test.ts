@@ -29,7 +29,7 @@ describe("/pause stops the DM driver loop", () => {
     let runs = 0;
 
     // The session is globally active; the gate is the pause registry.
-    const isSessionActive = () => true && !reg.isHeld(chan);
+    const isSessionActive = () => !reg.isHeld(chan);
 
     await runDmDriver({
       runQuery: () => {

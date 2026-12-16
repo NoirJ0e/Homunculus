@@ -104,7 +104,7 @@ export class BcdiceDice implements DicePort {
     if (sheet.system === "coc7") return this.rollCoc7(req, sheet);
     if (sheet.system === "dnd5e") return this.rollDnd5e(req, sheet);
 
-    throw new Error(`BcdiceDice: system "${sheet.system}" not supported`);
+    throw new Error(`BcdiceDice: system "${String(sheet.system)}" not supported`);
   }
 
   // ── CoC7 path ─────────────────────────────────────────────────────────────

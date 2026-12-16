@@ -36,7 +36,6 @@ npm run e2e               # Playwright smoke against the fake DM (needs vp build
 | `OPENROUTER_KEY` | optional | Check-name judge (ADR-0015, TypeSafe Jev): maps a non-standard check name (目击) to the standard entry (侦查). Unset → exact standard names only; others are refused with the list. |
 | `AGENT_MODEL` | optional | Model every agent runs on (DM, NPCs, assistants, verifier). Default `claude-sonnet-5-5`. Use full ids: the SDK default and the `sonnet` alias are still claude-sonnet-4-6, which writes look-alike-character typos into long Chinese text. |
 | `PREP_MODEL` | optional | Scenario-prep model (ADR-0017). Default `claude-opus-5-5`: prep runs once per campaign and is the core of the game. |
-| `HOMUNCULUS_DEFAULT_ARCHETYPE` | optional | Default AI-seat / genesis archetype (default `战士`). |
 
 The server binds loopback by default and has no auth — it is a single-player app.
 

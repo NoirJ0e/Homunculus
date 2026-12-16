@@ -292,7 +292,6 @@ const runners = makeRunners({
   listLibrary: () => library.list().map((e) => ({ id: e.id, title: e.title, premise: e.premise })),
   soulStoreFor,
   rosterStore,
-  defaultArchetype: cfg.defaultArchetype,
   isSessionActive: () => active,
   isPaused: (room) => pauseRegistry.isHeld(room),
   onError: (where, error) => reportError("runner-error", where, error),
@@ -338,7 +337,6 @@ const cardAssistant = makeCardCreationAssistant({
 const dispatcher = new Dispatcher({
   runConciergeQuery: runners.runConciergeQuery,
   runAidmQuery: runners.runAidmQuery,
-  runCardCreationQuery: runners.runCardCreationQuery,
   deleteSession: runners.deleteSession,
   cardSessionFor: (room) => cardSessions.get(room),
 });

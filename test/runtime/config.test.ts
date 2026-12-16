@@ -10,7 +10,6 @@ describe("buildRuntimeConfig — process knobs with working defaults (ADR-0014)"
     expect(cfg.host).toBe("127.0.0.1");
     expect(cfg.humanId).toBe("player");
     expect(cfg.humanName).toBe("玩家");
-    expect(cfg.defaultArchetype.length).toBeGreaterThan(0);
   });
 
   test("port and the local human's seat come from env", () => {
@@ -34,14 +33,6 @@ describe("buildRuntimeConfig — process knobs with working defaults (ADR-0014)"
       expect(isLoopbackHost(h)).toBe(true);
     for (const h of ["0.0.0.0", "::", "100.64.0.7", "192.168.1.5"])
       expect(isLoopbackHost(h)).toBe(false);
-  });
-
-  test("lets the default archetype be overridden by env", () => {
-    const cfg = buildRuntimeConfig({
-      ...fullEnv,
-      HOMUNCULUS_DEFAULT_ARCHETYPE: "法师",
-    });
-    expect(cfg.defaultArchetype).toBe("法师");
   });
 
   test("#53 applies NPC-gen timeout/retry/budget defaults when unset", () => {

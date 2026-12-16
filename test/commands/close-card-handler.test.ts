@@ -33,7 +33,6 @@ describe("close-card — the card panel's explicit session teardown", () => {
     const dispatcher = new Dispatcher({
       runConciergeQuery: runner,
       runAidmQuery: runner,
-      runCardCreationQuery: runner,
       deleteSession: () => {},
       cardSessionFor: (r) => table.get(r),
     });

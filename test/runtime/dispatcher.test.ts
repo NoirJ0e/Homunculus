@@ -33,7 +33,6 @@ function makeHarness(cardSessions: Map<string, string[]> = new Map()) {
   const dispatcher = new Dispatcher({
     runConciergeQuery: concierge.run,
     runAidmQuery: aidm.run,
-    runCardCreationQuery: card.run,
     deleteSession: (room) => void deleted.push(room),
     cardSessionFor: (room) => {
       const sink = cardSessions.get(room);
@@ -77,14 +76,14 @@ describe("Dispatcher — room → role → query with on-demand lifecycle", () =
 
   test("close tears the query down; a later message spins up afresh", () => {
     const h = makeHarness();
-    const cardRoom: Routing = { campaign: "mine-01", role: "cardcreation" };
-    h.dispatcher.deliver(cardRoom, msg("mine-01/card/u1"));
-    h.dispatcher.close("mine-01/card/u1");
-    expect(h.deleted).toEqual(["mine-01/card/u1"]);
+    const lobby: Routing = { campaign: "lobby", role: "concierge" };
+    h.dispatcher.deliver(lobby, msg("lobby/main"));
+    h.dispatcher.close("lobby/main");
+    expect(h.deleted).toEqual(["lobby/main"]);
 
-    h.dispatcher.deliver(cardRoom, msg("mine-01/card/u1"));
-    expect(h.card.spinUps).toHaveLength(2);
-    expect(h.card.delivered).toHaveLength(0);
+    h.dispatcher.deliver(lobby, msg("lobby/main"));
+    expect(h.concierge.spinUps).toHaveLength(2);
+    expect(h.concierge.delivered).toHaveLength(0);
   });
 
   test("closing a room with no live query is a no-op", () => {

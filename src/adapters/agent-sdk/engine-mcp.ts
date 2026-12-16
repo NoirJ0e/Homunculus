@@ -163,29 +163,6 @@ export function dmTools(
   return spine ? all : all.filter((t) => !spineTools.has(t.name));
 }
 
-/**
- * The NPC's in-process MCP tool surface (ADR-0009). The DM/NPC partition is
- * physical: NPCs get `roll` and NOTHING else — never `narrate`, `call_check`,
- * or `read_card`. `roll` resolves only the calling character's OWN pending
- * check (enforced in the referee); there is no way to roll another's.
- */
-export function npcTools(referee: Referee): SdkMcpToolDefinition<any>[] {
-  return [
-    tool(
-      "roll",
-      "角色掷骰：解析 AIDM 对自己喊的待掷检定（.ra）。只能掷自己的待掷检定。掷骰的实际裁决发生在引擎拉起该角色的出手槽时。",
-      { actor: z.string() },
-      async (args) => {
-        // The roll is resolved by the engine during `await_actors` (the round
-        // pulls the actor up and consumes its own pending check). This tool is
-        // the NPC-side signal of intent; it carries no resolution itself.
-        void referee;
-        return { content: [{ type: "text", text: `roll intent: ${args.actor}` }] };
-      },
-    ),
-  ];
-}
-
 /** Build the DM's in-process MCP tool server (the engine's referee surface). */
 export function createDmMcpServer(
   referee: Referee,
@@ -198,9 +175,4 @@ export function createDmMcpServer(
     version: "0.1.0",
     tools: dmTools(referee, skills, onNarrate, spine),
   });
-}
-
-/** Build the NPC's in-process MCP tool server — the `roll`-only partition. */
-export function createNpcMcpServer(referee: Referee): McpSdkServerConfigWithInstance {
-  return createSdkMcpServer({ name: "engine-npc", version: "0.1.0", tools: npcTools(referee) });
 }

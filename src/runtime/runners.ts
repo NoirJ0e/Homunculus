@@ -107,8 +107,6 @@ export interface RunnerDeps {
    * which seats are approved AI teammates whose souls to load into the cast.
    */
   readonly rosterStore: RosterStore;
-  /** Default archetype for v1 one-click teammate genesis. */
-  readonly defaultArchetype?: string;
   /** Whether the AIDM session is still live (drives the dm-driver restart net). */
   readonly isSessionActive: () => boolean;
   /**
@@ -163,7 +161,6 @@ export interface RunnerDeps {
 export interface Runners {
   readonly runConciergeQuery: QueryRunner;
   readonly runAidmQuery: QueryRunner;
-  readonly runCardCreationQuery: QueryRunner;
   readonly deleteSession: (room: string) => void;
 }
 
@@ -314,18 +311,6 @@ export function makeRunners(deps: RunnerDeps): Runners {
       permissionMode: "bypassPermissions",
     });
 
-  /**
-   * Card-creation runner: a thin conversational query (v1 SHORTCUT, flagged —
-   * no tools; the command-bound assistant below is the real open-card path).
-   */
-  const runCardCreationQuery = (ctx: QueryRunnerContext): QueryHandle =>
-    runConversation(ctx, CARD_ASSISTANT, {
-      systemPrompt:
-        "你是开卡向导：用轻松对话帮玩家把一个角色的概念落成一句话设定（名字、性格、目标）。" +
-        "不要主持游戏、不要叙事。聊清楚后复述确认即可。",
-      permissionMode: "bypassPermissions",
-    });
-
   const deleteSession = (room: string): void => {
     const teardown = teardowns.get(room);
     if (teardown) {
@@ -334,7 +319,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
     }
   };
 
-  return { runConciergeQuery, runAidmQuery, runCardCreationQuery, deleteSession };
+  return { runConciergeQuery, runAidmQuery, deleteSession };
 }
 
 /**

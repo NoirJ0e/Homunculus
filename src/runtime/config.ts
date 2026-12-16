@@ -15,8 +15,6 @@ export interface RuntimeConfig {
   readonly humanId: string;
   /** The local human's display name at the table. */
   readonly humanName: string;
-  /** Default archetype for v1 one-click teammate genesis. */
-  readonly defaultArchetype: string;
   /** #81 OpenRouter key for the Jev skill judge; absent → exact names only. */
   readonly openrouterKey?: string;
   /** The model every agent runs on (DM, NPCs, assistants, verifier). The
@@ -53,7 +51,6 @@ export function buildRuntimeConfig(env: NodeJS.ProcessEnv): RuntimeConfig {
     host: env.HOST?.trim() || "127.0.0.1",
     humanId: env.HUMAN_ID || "player",
     humanName: env.HUMAN_NAME || "玩家",
-    defaultArchetype: env.HOMUNCULUS_DEFAULT_ARCHETYPE ?? "战士",
     ...(env.OPENROUTER_KEY?.trim() && { openrouterKey: env.OPENROUTER_KEY.trim() }),
     agentModel: env.AGENT_MODEL?.trim() || "claude-sonnet-5-5",
     prepModel: env.PREP_MODEL?.trim() || "claude-opus-5-5",
