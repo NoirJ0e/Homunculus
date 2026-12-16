@@ -1,6 +1,6 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { Scenario } from "../../domain/scenario.js";
-import { checkAdaptation } from "../../domain/scenario-check.js";
+import { checkAdaptation, pickHooked } from "../../domain/scenario-check.js";
 import { ScenarioPrep } from "../../runtime/scenario-prep.js";
 import { buildAdaptPrompt, type AdaptInvestigator } from "./adapt-prompt.js";
 import { createPrepMcpServer, prepToolNames } from "./prep-mcp.js";
@@ -21,6 +21,7 @@ export function createAdapt(
   opts: { readonly model?: string; readonly onMessage?: (m: unknown) => void } = {},
 ): Adapt {
   return async (master, party) => {
+    const hooked = pickHooked(party).map((m) => m.actorId);
     const prep = new ScenarioPrep({
       from: master,
       check: (s) =>
@@ -35,7 +36,7 @@ export function createAdapt(
       prompt: "开始改编。",
       options: {
         ...ISOLATED,
-        systemPrompt: buildAdaptPrompt(party),
+        systemPrompt: buildAdaptPrompt(party, hooked),
         mcpServers: { prep: createPrepMcpServer(prep, (s) => (done = s), { hooks: true }) },
         allowedTools: prepToolNames(true),
         permissionMode: "bypassPermissions",

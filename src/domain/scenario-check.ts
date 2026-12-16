@@ -257,13 +257,31 @@ export interface PartyMember {
   readonly name: string;
 }
 
+/** ADR-0018 — how many investigators get hooks: at least one, at most ⌊n/2⌋+1. */
+export function hookBounds(n: number): { min: number; max: number } {
+  return n === 0 ? { min: 0, max: 0 } : { min: 1, max: Math.floor(n / 2) + 1 };
+}
+
+/** Pick who gets hooks: a random count within {@link hookBounds}, random people. */
+export function pickHooked<T>(party: readonly T[], random: () => number = Math.random): T[] {
+  const { min, max } = hookBounds(party.length);
+  const k = min + Math.floor(random() * (max - min + 1));
+  const pool = [...party];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+  }
+  return pool.slice(0, k);
+}
+
 /**
  * The adaptation's limits (#95, ADR-0017): the table may get hooks, new
  * people, places, clues and facts, and clues may change carriers — but the
  * 母本's truth stands (every fact, word for word), every core conclusion
  * stays core, every core clue stays a core clue to the same conclusion, and
- * every investigator gets at least one hook. The adapted copy must also pass
- * {@link checkScenario} on its own.
+ * between one and ⌊n/2⌋+1 investigators get hooks (ADR-0018: hooks on
+ * everyone crowd the story into personal subplots). The adapted copy must
+ * also pass {@link checkScenario} on its own.
  */
 export function checkAdaptation(
   master: Scenario,
@@ -286,9 +304,13 @@ export function checkAdaptation(
       bad(`母本的核心线索「${c.id}」被删掉、降级或改指了别的结论；只能换载体。`);
   }
   const hooks = adapted.hooks ?? [];
-  for (const m of party)
-    if (!hooks.some((h) => h.investigator === m.actorId))
-      bad(`调查员「${m.name}」（${m.actorId}）还没有钩子。`);
+  const hooked = party.filter((m) => hooks.some((h) => h.investigator === m.actorId));
+  const { min, max } = hookBounds(party.length);
+  if (hooked.length < min) bad(`还没有任何调查员有钩子；至少给 ${min} 人埋一个。`);
+  if (hooked.length > max)
+    bad(
+      `${hooked.length} 位调查员都有钩子，太多会把故事挤成个人戏；这桌 ${party.length} 人，最多 ${max} 人有钩子。`,
+    );
   for (const h of hooks)
     if (!party.some((m) => m.actorId === h.investigator))
       bad(`钩子「${h.id}」挂在了不在这桌的「${h.investigator}」身上。`);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { Scenario } from "../src/domain/scenario.js";
-import { checkAdaptation } from "../src/domain/scenario-check.js";
+import { checkAdaptation, hookBounds, pickHooked } from "../src/domain/scenario-check.js";
 import { scenarioBrief } from "../src/domain/scenario-ledger.js";
 import { ScenarioPrep } from "../src/runtime/scenario-prep.js";
 import { prepTools, prepToolNames, PREP_TOOLS } from "../src/adapters/agent-sdk/prep-mcp.js";
@@ -56,14 +56,39 @@ describe("checkAdaptation — what the table may and may not change", () => {
     expect(checkAdaptation(SCENARIO, more, PARTY)).toEqual([]);
   });
 
-  test("an investigator without a hook, or a hook on a stranger", () => {
+  test("a hook on a stranger; not everyone needs one", () => {
     const v = checkAdaptation(
       SCENARIO,
       { ...SCENARIO, hooks: [HOOKS[0]!, { ...HOOKS[1]!, investigator: "ghost" }] },
       PARTY,
     );
-    expect(v.map((x) => x.message).join()).toContain("调查员「周慎」（ai-1）还没有钩子");
     expect(v.map((x) => x.message).join()).toContain("挂在了不在这桌的「ghost」身上");
+    expect(checkAdaptation(SCENARIO, { ...SCENARIO, hooks: [HOOKS[0]!] }, PARTY)).toEqual([]);
+  });
+
+  test("ADR-0018: at least one hooked investigator, at most ⌊n/2⌋+1", () => {
+    const none = checkAdaptation(SCENARIO, { ...SCENARIO, hooks: [] }, PARTY);
+    expect(none.map((x) => x.message).join()).toContain("还没有任何调查员有钩子");
+    const four = ["a", "b", "c", "d"].map((id) => ({ actorId: id, name: id }));
+    const all = four.map((m, i) => ({ ...HOOKS[0]!, id: `k${i}`, investigator: m.actorId }));
+    const v = checkAdaptation(SCENARIO, { ...SCENARIO, hooks: all }, four);
+    expect(v.map((x) => x.message).join()).toContain("最多 3 人有钩子");
+    expect(checkAdaptation(SCENARIO, { ...SCENARIO, hooks: all.slice(0, 3) }, four)).toEqual([]);
+  });
+
+  test("who gets hooks is picked at random within the bounds", () => {
+    expect(hookBounds(1)).toEqual({ min: 1, max: 1 });
+    expect(hookBounds(4)).toEqual({ min: 1, max: 3 });
+    expect(hookBounds(5)).toEqual({ min: 1, max: 3 });
+    const party = ["a", "b", "c", "d", "e"];
+    expect(pickHooked(party, () => 0)).toHaveLength(1);
+    expect(pickHooked(party, () => 0.999)).toHaveLength(3);
+    for (let i = 0; i < 50; i++) {
+      const picked = pickHooked(party);
+      expect(picked.length).toBeGreaterThanOrEqual(1);
+      expect(picked.length).toBeLessThanOrEqual(3);
+      expect(new Set(picked).size).toBe(picked.length);
+    }
   });
 
   test("the truth stands; core conclusions and core clues stay", () => {
@@ -125,23 +150,26 @@ test("the DM's brief carries the table's ties", () => {
 });
 
 test("the adaptation prompt reads every card and states the limits", () => {
-  const p = buildAdaptPrompt([
-    {
-      actorId: "player",
-      name: "林默",
-      human: true,
-      occupation: "记者",
-      background: "跑社会版",
-      temperament: "沉默",
-      goals: ["找到弟弟"],
-      skills: { 侦查: 60 },
-    },
-    { actorId: "ai-1", name: "周慎", human: false, temperament: "多疑", goals: [], skills: {} },
-  ]);
+  const p = buildAdaptPrompt(
+    [
+      {
+        actorId: "player",
+        name: "林默",
+        human: true,
+        occupation: "记者",
+        background: "跑社会版",
+        temperament: "沉默",
+        goals: ["找到弟弟"],
+        skills: { 侦查: 60 },
+      },
+      { actorId: "ai-1", name: "周慎", human: false, temperament: "多疑", goals: [], skills: {} },
+    ],
+    ["player"],
+  );
   expect(p).toContain("林默（actorId: player，真人玩家）");
   expect(p).toContain("周慎（actorId: ai-1，AI 队友）");
   expect(p).toContain("擅长：侦查 60");
-  expect(p).toContain("给每位调查员至少一个钩子");
+  expect(p).toContain("这次只给这几位调查员各埋一个钩子（put_hooks）：林默。其他人不要钩子");
   expect(p).toContain("母本的硬事实一字不改");
   expect(p).toContain("这桌 2 个人");
   // A human player's open mysteries are tied in, never answered for them.
