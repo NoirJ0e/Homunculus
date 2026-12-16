@@ -144,7 +144,7 @@ describe("#105 NPC rehearsal", () => {
       await import("../src/adapters/agent-sdk/full-prep-plan.js");
     const { SCENARIO } = await import("./fixtures/scenario.js");
     const actor = buildNpcActorPrompt(SCENARIO, "butler");
-    expect(actor).toContain("你在扮演「沈管家」");
+    expect(actor).toContain("你是「沈管家」");
     expect(actor).toContain("秘密：收了教团的钱");
     expect(actor).toContain(
       "被问到「沈管家收了教团的钱」时，你的说法是：我在码头干了二十年，教团的人我一个不认识，那天夜里我在家睡觉。（因为怕丢命）。只有对方拿出这些证据时才松口：管家袖口里的银元",

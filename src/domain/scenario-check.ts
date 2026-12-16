@@ -1,4 +1,4 @@
-import type { Clue, OnLost, Scenario } from "./scenario.js";
+import { mustBeKey, type Clue, type OnLost, type Scenario } from "./scenario.js";
 
 /**
  * scenario-check.ts — what the engine verifies about a scenario before anyone
@@ -164,6 +164,12 @@ export function checkScenario(s: Scenario): Violation[] {
   // ── npc ──────────────────────────────────────────────────────────────────
   for (const n of s.npcs) {
     if (n.knows.length === 0) bad("npc", `人物「${n.id}」什么都不知道，问话没有抓手。`);
+    // ADR-0018: the DM voices minor characters; a load-bearing one needs an actor.
+    if (n.tier === "minor" && mustBeKey(s, n))
+      bad(
+        "npc",
+        `人物「${n.id}」承载核心线索或在撒谎，却标成次要人物：改成重要人物（tier: key），由独立 agent 扮演。`,
+      );
     for (const l of n.lies) {
       if (l.exposedBy.length === 0)
         bad("npc", `人物「${n.id}」关于「${l.about}」的谎言没有任何线索能拆穿。`);

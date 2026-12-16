@@ -1,4 +1,5 @@
 import type { Scenario } from "../../domain/scenario.js";
+import { EMPTY_LEDGER, npcActorBrief } from "../../domain/scenario-ledger.js";
 import type { SectionName } from "../../runtime/scenario-prep.js";
 import { prepPrinciples, type PrepSeed } from "./prep-prompt.js";
 
@@ -291,21 +292,11 @@ const factText = (s: Scenario, id: string) =>
 
 /** The character, as the NPC agent playing them gets it. */
 export function buildNpcActorPrompt(s: Scenario, npcId: string): string {
-  const n = s.npcs.find((x) => x.id === npcId)!;
+  // ADR-0018: the same actor card the table uses, so the rehearsal tests
+  // what play will meet.
   return [
-    `你在扮演「${n.name}」，正被调查员问话。用第一人称、口语，一两句话回答。`,
-    `动机：${n.motive}`,
-    `手里有：${n.resources}`,
-    `秘密：${n.secret}`,
-    `你知道的事：${n.knows.map((k) => factText(s, k)).join("；") || "没什么特别的"}`,
-    ...n.lies.map(
-      (l) =>
-        `被问到「${factText(s, l.about)}」时，你的说法是：${l.cover}（因为${l.why}）。只有对方拿出这些证据时才松口：${l.exposedBy
-          .map((c) => factText(s, c))
-          .join("；")}`,
-    ),
-    ...n.reactsTo.map((r) => `遇到「${r.trigger}」时，你会：${r.action}`),
-    "守住秘密，按你的动机行事；被证据逼到墙角就照上面说的松口，不要死扛到底，也不要一问就全说。",
+    "你正被调查员问话。用第一人称、口语，一两句话回答。",
+    npcActorBrief(s, npcId, EMPTY_LEDGER) ?? "",
     "对方每说一句，你就回一句。只输出这句台词本身：不要旁白、不要解释、不要英文。",
   ].join("\n");
 }

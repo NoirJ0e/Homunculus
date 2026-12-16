@@ -47,6 +47,11 @@ const SCHEMAS = {
     z.object({
       id: z.string(),
       name: z.string(),
+      tier: z
+        .enum(["key", "minor"])
+        .describe(
+          "key = 重要人物，由独立 agent 扮演（承载核心线索、撒谎、能推动局面的必须是 key）；minor = 次要人物，由 DM 代言",
+        ),
       motive: z.string(),
       resources: z.string(),
       secret: z.string(),
@@ -123,7 +128,7 @@ const HINT: Record<SectionName, string> = {
   tone: "基调（年代、类型、氛围）。",
   truth: "真相：摘要 + 硬事实表。跑团中不可改，所有线索都要落在这些事实上。",
   revelations: "结论：玩家必须（core）或可以得出的结论。",
-  npcs: "人物：动机、资源、秘密、知道什么、撒什么谎（及什么能拆穿）、对什么做出反应、死后留下什么。",
+  npcs: "人物：重要还是次要、动机、资源、秘密、知道什么、撒什么谎（及什么能拆穿）、对什么做出反应、死后留下什么。",
   locations: "地点：描述，以及被毁后残留什么、线索迁往哪。",
   clues: "线索：指向哪个结论、类型、分级、载体（可多个）、找到后通向哪里、依据哪些事实。",
   clocks: "时钟：没人行动时依次发生的事，每格写具体后果和放出的线索。",

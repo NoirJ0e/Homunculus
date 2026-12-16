@@ -1,4 +1,4 @@
-import type { Clue, Scenario } from "./scenario.js";
+import { npcTier, type Clue, type Scenario } from "./scenario.js";
 
 /**
  * scenario-ledger.ts — the running state of a campaign's scenario and what the
@@ -89,20 +89,29 @@ export function scenarioBrief(s: Scenario): string {
   ].join("\n");
 }
 
+/**
+ * The DM's card for a character. ADR-0018: a key character is played by their
+ * own agent, so the DM gets what it needs to run the table — what they want,
+ * hide, know, and what exposes their lies — but not the cover story itself,
+ * which is the actor's line. A minor character the DM voices: they get it all.
+ */
 export function npcCard(s: Scenario, id: string, ledger: Ledger): string | undefined {
   const n = s.npcs.find((x) => x.id === id);
   if (!n) return undefined;
   const carried = s.clues.filter((c) => liveCarriers(c, ledger).includes(id));
   const dead = (ledger.lost ?? []).includes(id);
+  const key = npcTier(s, n) === "key";
   return [
     `【${n.name}】(${n.id})${dead ? `——已死亡。留下：${n.onDeath.remains}` : ""}`,
+    key ? "重要人物：由独立的 agent 扮演，台词不由你代说。" : "次要人物：由你代言。",
     `动机：${n.motive}`,
     `资源：${n.resources}`,
     `秘密：${n.secret}`,
     `知道：${n.knows.join("、") || "无"}`,
-    ...n.lies.map(
-      (l) =>
-        `谎言：关于 ${l.about}，对外说「${l.cover}」——${l.why}（能拆穿：${l.exposedBy.join("、")}）`,
+    ...n.lies.map((l) =>
+      key
+        ? `谎言：关于 ${l.about}——${l.why}（能拆穿：${l.exposedBy.join("、")}）`
+        : `谎言：关于 ${l.about}，对外说「${l.cover}」——${l.why}（能拆穿：${l.exposedBy.join("、")}）`,
     ),
     ...n.reactsTo.map((r) => `反应：${r.trigger} → ${r.action}`),
     `死后：${n.onDeath.remains}`,
@@ -111,6 +120,36 @@ export function npcCard(s: Scenario, id: string, ledger: Ledger): string | undef
     ...(carried.length > 0
       ? carried.map((c) => clueLine(s, c, ledger.discovered.includes(c.id)))
       : ["- 无"]),
+  ].join("\n");
+}
+
+/**
+ * The actor's card (ADR-0018): what the agent playing this character is
+ * given — who they are, what they know (as text, not ids), how they lie and
+ * what would make them give way, how they react, and whatever the DM has
+ * improvised about them since. Read fresh each time they speak. Nobody plays
+ * the dead: undefined.
+ */
+export function npcActorBrief(s: Scenario, id: string, ledger: Ledger): string | undefined {
+  const n = s.npcs.find((x) => x.id === id);
+  if (!n || (ledger.lost ?? []).includes(id)) return undefined;
+  const text = (k: string) =>
+    s.truth.facts.find((f) => f.id === k)?.text ?? s.clues.find((c) => c.id === k)?.text ?? k;
+  return [
+    `你是「${n.name}」。`,
+    `动机：${n.motive}`,
+    `手里有：${n.resources}`,
+    `秘密：${n.secret}`,
+    `你知道的事：${n.knows.map(text).join("；") || "没什么特别的"}`,
+    ...n.lies.map(
+      (l) =>
+        `被问到「${text(l.about)}」时，你的说法是：${l.cover}（因为${l.why}）。只有对方拿出这些证据时才松口：${l.exposedBy
+          .map(text)
+          .join("；")}`,
+    ),
+    ...n.reactsTo.map((r) => `遇到「${r.trigger}」时，你会：${r.action}`),
+    ...(ledger.notes ?? []).filter((x) => x.on === id).map((x) => `（之前已经定下的：${x.text}）`),
+    "守住秘密，按你的动机行事；被证据逼到墙角就照上面说的松口，不要死扛到底，也不要一问就全说。",
   ].join("\n");
 }
 

@@ -1,5 +1,5 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import type { Scenario } from "../../domain/scenario.js";
+import { npcTier, type Scenario } from "../../domain/scenario.js";
 import { ScenarioPrep } from "../../runtime/scenario-prep.js";
 import {
   buildRedTeamPrompt,
@@ -171,9 +171,10 @@ export function createFullPrep(
         if (!s) continue;
         const found = (
           await Promise.all(
-            s.npcs.map((n) =>
-              rehearse(s, n.id).catch((e) => `## ${n.id}\n（自演出错：${String(e)}）`),
-            ),
+            // ADR-0018: only key characters get an actor; the DM voices the rest.
+            s.npcs
+              .filter((n) => npcTier(s, n) === "key")
+              .map((n) => rehearse(s, n.id).catch((e) => `## ${n.id}\n（自演出错：${String(e)}）`)),
           )
         ).filter(Boolean);
         if (found.length > 0) redTeam += `\n\n# 人物自演检验\n${found.join("\n\n")}`;

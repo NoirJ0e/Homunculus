@@ -86,9 +86,15 @@ export interface Reaction {
   readonly action: string;
 }
 
+/** ADR-0018 — who plays them. A key NPC (carries core clues, tells lies that
+ *  matter, moves the situation) is played by their own agent; a minor one
+ *  is voiced by the DM. Absent on older scenarios: see {@link npcTier}. */
+export type NpcTier = "key" | "minor";
+
 export interface Npc {
   readonly id: string;
   readonly name: string;
+  readonly tier?: NpcTier;
   readonly motive: string;
   readonly resources: string;
   readonly secret: string;
@@ -188,4 +194,16 @@ export interface Scenario {
   readonly opening: readonly string[];
   /** The adaptation's ties to this table's investigators (campaign copy only). */
   readonly hooks?: readonly Hook[];
+}
+
+/** A character's tier: as written, or — on a scenario written before tiers —
+ *  key when they carry a core clue or hold a lie, else minor. */
+export function npcTier(s: Scenario, n: Npc): NpcTier {
+  if (n.tier) return n.tier;
+  return mustBeKey(s, n) ? "key" : "minor";
+}
+
+/** Carries a core clue or holds a lie: too load-bearing for the DM to voice. */
+export function mustBeKey(s: Scenario, n: Npc): boolean {
+  return n.lies.length > 0 || s.clues.some((c) => c.tier === "core" && c.carriers.includes(n.id));
 }
