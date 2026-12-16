@@ -66,7 +66,9 @@ async function pass(
         if (b.type === "tool_use") calls += 1;
         if (b.type === "text") said += b.text ?? "";
       }
-    if (done) break;
+    // Only a pass that can finish stops on a finished scenario (the audit
+    // runs after one, and would stop at its first message).
+    if (tools && done) break;
   }
   return { calls, said };
 }
