@@ -92,7 +92,6 @@ const newCard = createNewCardHandler({
       campaign: VAULT.campaign,
       scene: room.slice(room.indexOf("/") + 1),
     }),
-  actorId: human.actorId,
   chargen: () => new Coc7Chargen(seededRng(), "player"),
   startAssistant: () => () => {},
   post: async (room, prose) => void cardSay(prose, room),
@@ -152,7 +151,7 @@ const server = await startWebServer(
     humanFor: () => human,
     onInbound: (route, turn) => {
       if (route.campaign === LOBBY.campaign) {
-        const lobby = roomOf(LOBBY.campaign, LOBBY.scene);
+        const lobby = roomOf(LOBBY.campaign, route.scene);
         const concierge: Speaker = { actorId: actorId("concierge"), name: "门房", kind: "system" };
         hub.publish(lobby, { kind: "post", speaker: concierge, prose: "（假门房）团建好了。" });
         hub.publish(lobby, { kind: "goto", campaign: camp, scene });

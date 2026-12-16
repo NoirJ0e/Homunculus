@@ -12,6 +12,8 @@ import type {
   Speaker,
   VaultCardView,
 } from "./protocol.js";
+import { LOBBY } from "./protocol.js";
+import { randomUUID } from "node:crypto";
 
 export type { Inbound } from "./protocol.js";
 
@@ -27,7 +29,11 @@ export type { Inbound } from "./protocol.js";
  *   GET  /api/campaigns/:id/scenario         the whole scenario — spoiler owners only (#100)
  *   GET  anything else                       the built SPA (index.html fallback)
  *
- * Single-user local v1: binds loopback only, no auth. Multi-user MUST add both.
+ * Who is asking (ADR-0018, #114): a player id from the `hp` cookie — handed out
+ * on first visit, or adopted with `?player=<id>` (to keep an identity across
+ * devices). No accounts, no auth: serve it on a private network only. The
+ * lobby is per player (its scene IS the player id), so each has their own
+ * concierge.
  * Everything behind the routes is injected, so the whole surface is testable
  * with a real socket and fake collaborators.
  */
@@ -35,12 +41,14 @@ export type { Inbound } from "./protocol.js";
 export interface Route {
   readonly campaign: CampaignId;
   readonly scene: SceneId;
+  /** #114 — who is asking. */
+  readonly player: string;
 }
 
 export interface WebServerDeps {
   readonly hub: SceneHub;
-  /** The local human's persona in a campaign — their own posts are echoed as it. */
-  readonly humanFor: (campaign: CampaignId) => Speaker;
+  /** A player's persona in a campaign — their own posts are echoed as it. */
+  readonly humanFor: (campaign: CampaignId, player: string) => Speaker;
   /** Hand an in-character turn / pass to the table (the dispatcher in production). */
   readonly onInbound: (route: Route, inbound: Exclude<Inbound, { kind: "ooc" }>) => void;
   /** Run a control action (the command router in production). Absent → 404. */
@@ -48,12 +56,19 @@ export interface WebServerDeps {
   /** The lobby's campaign list. Absent → empty. */
   readonly listCampaigns?: () => readonly CampaignSummary[];
   /** One campaign's table state; undefined → 404. */
-  readonly campaignState?: (campaign: CampaignId) => CampaignState | undefined;
+  readonly campaignState?: (campaign: CampaignId, player: string) => CampaignState | undefined;
   /** #100 — the whole scenario for a spoiler owner; "blind" = not theirs to
    *  see (403); undefined = none (404). */
-  readonly scenarioView?: (campaign: CampaignId) => ScenarioView | "blind" | undefined;
+  readonly scenarioView?: (
+    campaign: CampaignId,
+    player: string,
+  ) => ScenarioView | "blind" | undefined;
   /** The player's card vault, newest first. Absent → empty. */
-  readonly listCards?: () => readonly VaultCardView[];
+  readonly listCards?: (player: string) => readonly VaultCardView[];
+  /** #116 — may this player follow this room? Absent → yes. */
+  readonly canSee?: (route: Route) => boolean;
+  /** A fresh player id for a first visit (tests pin it). */
+  readonly newPlayer?: () => string;
   /** Built SPA directory (web/dist). Absent → API only (dev uses Vite's proxy). */
   readonly staticDir?: string;
 }
@@ -112,7 +127,9 @@ export function startWebServer(
   });
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const rawPath = new URL(req.url ?? "/", "http://x").pathname;
+    const url = new URL(req.url ?? "/", "http://x");
+    const rawPath = url.pathname;
+    const player = playerOf(req, res, url);
     const m = ROUTE.exec(rawPath);
     if (m) {
       // Decode per segment: an encoded "/" must never forge a room separator.
@@ -121,7 +138,12 @@ export function startWebServer(
       if (c === undefined || sc === undefined || c.includes("/") || sc.includes("/")) {
         return void res.writeHead(400).end();
       }
-      const route = { campaign: campaignId(c), scene: sceneId(sc) };
+      // The lobby is per player: its scene is who is asking.
+      const route = {
+        campaign: campaignId(c),
+        scene: sceneId(c === LOBBY.campaign ? player : sc),
+        player,
+      };
       if (m[3] === "events" && req.method === "GET") return events(req, res, route);
       if (m[3] === "inbound" && req.method === "POST") return inbound(req, res, route);
       if (m[3] === "command" && req.method === "POST" && deps.onCommand) {
@@ -135,12 +157,12 @@ export function startWebServer(
     }
     if (rawPath === "/api/cards" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json" });
-      return void res.end(JSON.stringify(deps.listCards?.() ?? []));
+      return void res.end(JSON.stringify(deps.listCards?.(player) ?? []));
     }
     const scn = /^\/api\/campaigns\/([^/]+)\/scenario$/.exec(rawPath);
     if (scn && req.method === "GET") {
       const id = decodeURIComponentSafe(scn[1]!);
-      const view = id === undefined ? undefined : deps.scenarioView?.(campaignId(id));
+      const view = id === undefined ? undefined : deps.scenarioView?.(campaignId(id), player);
       if (view === undefined) return void res.writeHead(404).end();
       if (view === "blind") return void res.writeHead(403).end();
       res.writeHead(200, { "content-type": "application/json" });
@@ -149,7 +171,7 @@ export function startWebServer(
     const one = /^\/api\/campaigns\/([^/]+)$/.exec(rawPath);
     if (one && req.method === "GET") {
       const id = decodeURIComponentSafe(one[1]!);
-      const state = id === undefined ? undefined : deps.campaignState?.(campaignId(id));
+      const state = id === undefined ? undefined : deps.campaignState?.(campaignId(id), player);
       if (state === undefined) return void res.writeHead(404).end();
       res.writeHead(200, { "content-type": "application/json" });
       return void res.end(JSON.stringify(state));
@@ -161,7 +183,24 @@ export function startWebServer(
     return serveStatic(deps.staticDir, path, res);
   }
 
+  /** #114 — the asking player: `?player=` adopts an id, else the cookie, else a new one. */
+  function playerOf(req: IncomingMessage, res: ServerResponse, url: URL): string {
+    const asked = url.searchParams.get("player");
+    const cookie = /(?:^|;\s*)hp=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
+    const valid = (id: string | null | undefined): id is string =>
+      id !== null && id !== undefined && /^[A-Za-z0-9_-]{1,40}$/.test(id);
+    if (valid(asked) && asked !== cookie) return remember(res, asked);
+    if (valid(cookie)) return cookie;
+    return remember(res, (deps.newPlayer ?? (() => `p-${randomUUID().slice(0, 8)}`))());
+  }
+  function remember(res: ServerResponse, id: string): string {
+    res.setHeader("set-cookie", `hp=${id}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly`);
+    return id;
+  }
+
   function events(req: IncomingMessage, res: ServerResponse, route: Route): void {
+    // #116 — a room you may not see (someone's card room, a scene you're not in).
+    if (deps.canSee && !deps.canSee(route)) return void res.writeHead(403).end();
     const room = roomOf(route.campaign, route.scene);
     const lastId = Number(req.headers["last-event-id"] ?? 0) || 0;
     res.writeHead(200, {
@@ -204,7 +243,7 @@ export function startWebServer(
     // Show the human's line now (the engine may only consume the turn later);
     // its re-emit of the same line is absorbed by the hub.
     const room = roomOf(route.campaign, route.scene);
-    const me = deps.humanFor(route.campaign);
+    const me = deps.humanFor(route.campaign, route.player);
     if (turn.kind === "prose") deps.hub.noteEcho(room, me.actorId, turn.text);
     deps.hub.publish(room, {
       kind: "post",

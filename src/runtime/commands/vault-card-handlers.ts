@@ -1,4 +1,4 @@
-import type { ActorId } from "../../domain/ids.js";
+import { actorId } from "../../domain/ids.js";
 import type { DiceSystem } from "../../ports/card-store.js";
 import type { CardVault } from "../../ports/card-vault.js";
 import { CardCreationSession, type CardCreationSessionTable } from "../card-creation-session.js";
@@ -30,7 +30,6 @@ export interface NewCardDeps {
   readonly newRoom: () => string;
   /** Send the page that asked into the new room. */
   readonly goto: (room: string) => void;
-  readonly actorId: ActorId;
   readonly chargen: (system: DiceSystem) => Coc7Chargen;
   /** Start the open-card assistant for the room, with no campaign. */
   readonly startAssistant: (room: string) => (text: string) => void;
@@ -48,7 +47,8 @@ export function createNewCardHandler(deps: NewCardDeps): CommandHandler {
     const room = deps.newRoom();
     const session = new CardCreationSession({
       threadId: room,
-      actorId: deps.actorId,
+      // #114 — the card is the invoker's.
+      actorId: actorId(event.invokerId),
       system,
       deliver: deps.startAssistant(room),
       chargen: deps.chargen(system),

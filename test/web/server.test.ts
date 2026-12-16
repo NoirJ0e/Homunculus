@@ -37,6 +37,7 @@ async function boot(staticDir?: string) {
     humanFor: () => me,
     onInbound: (route, inbound) => received.push({ route, inbound }),
     onCommand: async (route, command) => void commands.push({ route, command }),
+    newPlayer: () => "p-test",
     ...(staticDir !== undefined && { staticDir }),
   });
   return { hub, received, commands, url: server.url };
@@ -156,7 +157,10 @@ describe("Web substrate — POST in", () => {
     const { hub, received, url } = await boot();
     expect((await post(url, { kind: "prose", text: "  我推开门。 " })).status).toBe(204);
     expect(received).toEqual([
-      { route: { campaign: camp, scene }, inbound: { kind: "prose", text: "我推开门。" } },
+      {
+        route: { campaign: camp, scene, player: "p-test" },
+        inbound: { kind: "prose", text: "我推开门。" },
+      },
     ]);
     expect(hub.since(room, 0).map((e) => e.event)).toEqual([
       { kind: "post", speaker: me, prose: "我推开门。" },
@@ -223,10 +227,13 @@ describe("Web substrate — control actions", () => {
     expect((await command(url, { name: "start-game" })).status).toBe(204);
     expect(commands).toEqual([
       {
-        route: { campaign: camp, scene },
+        route: { campaign: camp, scene, player: "p-test" },
         command: { name: "check", options: { advantage: "advantage" } },
       },
-      { route: { campaign: camp, scene }, command: { name: "start-game", options: {} } },
+      {
+        route: { campaign: camp, scene, player: "p-test" },
+        command: { name: "start-game", options: {} },
+      },
     ]);
   });
 
@@ -280,11 +287,13 @@ describe("Web substrate — lobby (#65)", () => {
   test("a concierge's genesis registers the campaign and sends the live page there; a reconnect is not sent again", async () => {
     const hub = new SceneHub();
     const store = new FileCampaignStore(mkdtempSync(join(tmpdir(), "homunculus-lobby-")));
-    const lobby = roomOf(LOBBY.campaign, LOBBY.scene);
+    // #114 — the lobby is per player: its room's scene is who is asking.
+    const lobby = roomOf(LOBBY.campaign, "p-test");
     server = await startWebServer({
       hub,
       humanFor: () => me,
       onInbound: () => {},
+      newPlayer: () => "p-test",
       listCampaigns: () => store.list().map((id) => ({ id, title: `t-${id}` })),
     });
     const lobbyEvents = `${server.url}/api/c/${LOBBY.campaign}/s/${LOBBY.scene}/events`;
@@ -541,5 +550,51 @@ describe("Web substrate — reconnect, pause, errors (#69)", () => {
     });
     const [err] = await readEvents(eventsUrl(url), 1);
     expect(err!.data).toEqual({ kind: "error", message: "aidm 出错：模型连接断了" });
+  });
+});
+
+describe("#114 who is asking — a player id per browser", () => {
+  test("a first visit gets a player cookie; it is kept; ?player= adopts another", async () => {
+    let n = 0;
+    const seen: string[] = [];
+    server = await startWebServer({
+      hub: new SceneHub(),
+      humanFor: () => me,
+      onInbound: () => {},
+      newPlayer: () => `p-${++n}`,
+      listCards: (player) => (seen.push(player), []),
+    });
+    const first = await fetch(`${server.url}/api/cards`);
+    expect(first.headers.get("set-cookie")).toMatch(/^hp=p-1; Path=\/;.*HttpOnly/);
+    const again = await fetch(`${server.url}/api/cards`, { headers: { cookie: "hp=p-1" } });
+    expect(again.headers.get("set-cookie")).toBeNull();
+    const adopt = await fetch(`${server.url}/api/cards?player=player`, {
+      headers: { cookie: "hp=p-1" },
+    });
+    expect(adopt.headers.get("set-cookie")).toMatch(/^hp=player;/);
+    expect(seen).toEqual(["p-1", "p-1", "player"]);
+  });
+
+  test("two players' turns carry who sent them; each has their own lobby", async () => {
+    const got: Route[] = [];
+    server = await startWebServer({
+      hub: new SceneHub(),
+      humanFor: (_c, player) => ({ actorId: actorId(player), name: player, kind: "human" }),
+      onInbound: (route) => void got.push(route),
+    });
+    const say = (player: string, c: string, sc: string) =>
+      fetch(`${server!.url}/api/c/${c}/s/${sc}/inbound`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: `hp=${player}` },
+        body: JSON.stringify({ kind: "prose", text: "你好" }),
+      });
+    await say("alice", "camp", "main");
+    await say("bob", "camp", "main");
+    await say("alice", LOBBY.campaign, LOBBY.scene);
+    expect(got.map((r) => [r.player, r.campaign, r.scene])).toEqual([
+      ["alice", "camp", "main"],
+      ["bob", "camp", "main"],
+      ["alice", LOBBY.campaign, "alice"],
+    ]);
   });
 });

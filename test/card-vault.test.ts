@@ -103,7 +103,6 @@ function harness() {
     sessionTable: table,
     newRoom: () => "vault/card-1",
     goto: (r) => void log.gotos.push(r),
-    actorId: actorId("player"),
     chargen: () => new Coc7Chargen(Math.random, "player"),
     startAssistant: () => () => {},
     post: async (_r, t) => void log.posts.push(t),

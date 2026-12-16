@@ -93,7 +93,11 @@ export interface RunnerDeps {
    */
   readonly campaignStore: CampaignStore;
   /** The concierge just registered a campaign (owner/title + navigate the page). */
-  readonly onCampaignCreated?: Parameters<typeof genesisTools>[1];
+  /** A campaign was opened from a lobby; `room` is whose lobby (#114: the
+   *  opener owns it). */
+  readonly onCampaignCreated?: (
+    ...args: [...Parameters<NonNullable<Parameters<typeof genesisTools>[1]>>, room: string]
+  ) => void;
   /** Each campaign's prepared scenario + ledger (ADR-0017 #94). */
   readonly scenarios?: CampaignScenarioStore;
   /** The 母本 library, as the concierge may list it (ADR-0017). */
@@ -308,7 +312,11 @@ export function makeRunners(deps: RunnerDeps): Runners {
     runConversation(ctx, CONCIERGE, {
       systemPrompt: buildConciergePrompt(),
       mcpServers: {
-        genesis: createGenesisMcpServer(campaignStore, deps.onCampaignCreated, deps.listLibrary),
+        genesis: createGenesisMcpServer(
+          campaignStore,
+          deps.onCampaignCreated && ((...a) => deps.onCampaignCreated!(...a, ctx.room)),
+          deps.listLibrary,
+        ),
       },
       allowedTools: [...CONCIERGE_TOOLS],
       permissionMode: "bypassPermissions",

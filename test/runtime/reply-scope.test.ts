@@ -29,3 +29,9 @@ test("interleaved commands reply to their own rooms", async () => {
 test("no reply room outside a command", () => {
   expect(() => createReplyScope().room()).toThrow("reply outside a command");
 });
+
+test("#114 the command also knows who asked", async () => {
+  const scope = createReplyScope();
+  await scope.run("a/main", async () => expect(scope.player()).toBe("p-1"), "p-1");
+  await scope.run("a/main", async () => expect(() => scope.player()).toThrow());
+});

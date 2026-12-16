@@ -36,6 +36,7 @@ import { FileTraceSink } from "./adapters/trace/file-trace-sink.js";
 import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
 import { LOBBY, VAULT, type VaultCardView } from "./adapters/web/protocol.js";
 import { FileCardVault } from "./adapters/store/file-card-vault.js";
+import type { CardVault } from "./ports/card-vault.js";
 import {
   FileCampaignScenarioStore,
   FileScenarioLibrary,
@@ -105,7 +106,10 @@ useAgentModel(cfg.agentModel);
 const dataDir = process.env.DATA_DIR ?? "data";
 
 // ── the local player + the table's own voices ──────────────────────────────
-const human: Speaker = { actorId: actorId(cfg.humanId), name: cfg.humanName, kind: "human" };
+// #114 — players are who the request says (a cookie); HUMAN_ID is just the
+// first, local one's id. Who a player is at a table: their seated card's name.
+const playerName = (player: string) =>
+  player === cfg.humanId ? cfg.humanName : `玩家${player.slice(-4)}`;
 const systemVoice = (name: string): Speaker => ({
   actorId: actorId(`system:${name}`),
   name,
@@ -122,7 +126,8 @@ const say: Say = (room, who, text) => {
 };
 /** A room is "<campaign>/<scene>" (see roomOf); the server rejects "/" in ids. */
 const campaignOf = (room: string): CampaignId => campaignId(room.slice(0, room.indexOf("/")));
-const lobbyRoom = roomOf(LOBBY.campaign, LOBBY.scene);
+/** Each player has their own lobby (its scene is their id). */
+const lobbyOf = (player: string) => roomOf(LOBBY.campaign, player);
 /**
  * A campaign's table lives in its main room: ONE referee/AIDM serves every scene
  * of the campaign (the DM narrates into scenes by id), so a turn or a table
@@ -137,7 +142,7 @@ const tableRoomOf = (route: { campaign: string; scene: string }): string =>
 const referees = new Map<string, Referee>();
 /** The campaign's scenes that have a record, minus any the local player is
  *  not a member of (a scene with no declared members is the open table). */
-const scenesFor = (campaign: CampaignId): string[] => {
+const scenesFor = (campaign: CampaignId, player: string): string[] => {
   const members = referees.get(campaign)?.snapshot().sceneMembership ?? {};
   const prefix = `${campaign}/`;
   const seen = hub
@@ -147,7 +152,7 @@ const scenesFor = (campaign: CampaignId): string[] => {
     .filter((s) => !s.startsWith("card-") && s !== "main")
     .filter((s) => {
       const m = members[sceneId(s)];
-      return m === undefined || m.length === 0 || m.includes(human.actorId);
+      return m === undefined || m.length === 0 || m.includes(actorId(player));
     });
   return ["main", ...seen];
 };
@@ -183,12 +188,20 @@ const rosterStore = new FileRosterStore(dataDir);
 const soulStoreFor = (campaign: CampaignId) => new FileSoulStore(dataDir, campaign);
 const cardWriter = new FileCardWriter(dataDir);
 // ADR-0016 — the player's own cards, outside any campaign.
-const vault = new FileCardVault(dataDir, cfg.humanId);
+// #114 — each player's own vault; a command acts on its invoker's.
+const vaultOf = (player: string) => new FileCardVault(dataDir, player);
 // ADR-0017 — 母本 library + each campaign's own scenario copy and prep status.
 const library = new FileScenarioLibrary(dataDir);
 const scenarios = new FileCampaignScenarioStore(dataDir);
 const exceptionStore = new FileExceptionStore(dataDir);
 const metaStore = new FileCampaignMetaStore(dataDir);
+
+/** #114 — who a player is at a table: their seated card's name, else a default. */
+const speakerFor = (campaign: CampaignId, player: string): Speaker => ({
+  actorId: actorId(player),
+  name: soulStoreFor(campaign).load(actorId(player))?.personaCore.name ?? playerName(player),
+  kind: "human",
+});
 
 // #44 — the live check loop: BCDice over the campaign's READ-ONLY card store.
 const bcdiceEvaluator = new LibBcdiceEvaluator();
@@ -270,19 +283,21 @@ const runners = makeRunners({
       ...(check && { check: { skill: check.skill, ...(check.mode && { mode: check.mode }) } }),
     });
   },
-  humanSeat: { id: human.actorId, username: human.name },
+  humanSeat: { id: actorId(cfg.humanId), username: cfg.humanName },
   campaignStore,
   // The local player opened it → they own it (the owner capture ADR-0012 left
   // for provisioning); then send the lobby page to the new campaign.
-  onCampaignCreated: (campaign, seed, choice, spoiler) => {
+  onCampaignCreated: (campaign, seed, choice, spoiler, room) => {
+    // The lobby room's scene is the opener's player id.
+    const opener = room.slice(room.indexOf("/") + 1);
     metaStore.set(campaign, {
-      ownerId: cfg.humanId,
+      ownerId: opener,
       title: seed.premise,
       ...(spoiler && { spoiler: true }),
     });
     // The opener is seated (to 开卡, a player must be on the roster).
-    rosterStore.set(campaign, [{ actorId: human.actorId, kind: "human", approved: false }]);
-    hub.publish(lobbyRoom, { kind: "goto", campaign, scene: "main" });
+    rosterStore.set(campaign, [{ actorId: actorId(opener), kind: "human", approved: false }]);
+    hub.publish(lobbyOf(opener), { kind: "goto", campaign, scene: "main" });
     // ADR-0017 — the campaign's scenario: a library 母本, or written now in the
     // background. CoC7 only for now; other systems keep the template bible.
     if (campaignStore.get(campaign)?.system === "coc7")
@@ -358,6 +373,12 @@ const readLegality = (event: CommandEvent): CampaignLegality => {
 
 // #107 — each command replies in its own room, however long it runs.
 const replyScope = createReplyScope();
+// #114 — the vault a command reads and writes is its invoker's.
+const vault: CardVault = {
+  list: () => vaultOf(replyScope.player()).list(),
+  get: (id) => vaultOf(replyScope.player()).get(id),
+  save: (card) => vaultOf(replyScope.player()).save(card),
+};
 const reply = (text: string): Promise<void> => {
   say(replyScope.room(), SYSTEM, text);
   return Promise.resolve();
@@ -369,7 +390,7 @@ const sayAsync = (who: Speaker) => (room: string, text: string) => {
 
 // The player's card room in a campaign; the page that asked goes there.
 const openCardRoom = (room: string): Promise<string> => {
-  const card = `card-${cfg.humanId}`;
+  const card = `card-${replyScope.player()}`;
   hub.publish(replyScope.room(), { kind: "goto", campaign: campaignOf(room), scene: card });
   return Promise.resolve(roomOf(campaignOf(room), card));
 };
@@ -456,7 +477,6 @@ const commandSet = createCommandSet({
         campaign: VAULT.campaign,
         scene: room.slice(room.indexOf("/") + 1),
       }),
-    actorId: human.actorId,
     chargen: () => new Coc7Chargen(Math.random, "player"),
     startAssistant: (room) => cardAssistant.start(room),
     post: sayAsync(CARD_ASSISTANT),
@@ -568,7 +588,7 @@ prep.recover(campaignStore.list());
 const server = await startWebServer(
   {
     hub,
-    humanFor: () => human,
+    humanFor: (campaign, player) => speakerFor(campaign, player),
     onInbound: (route, inbound) => {
       const room =
         route.campaign === LOBBY.campaign
@@ -591,44 +611,48 @@ const server = await startWebServer(
         return;
       }
       const routing: Routing =
-        room === lobbyRoom
+        route.campaign === LOBBY.campaign
           ? { campaign: route.campaign, role: "concierge", scene: route.scene }
           : aidmRouting(room);
       dispatcher.deliver(routing, {
         room,
-        userId: cfg.humanId,
+        userId: route.player,
         turn: inbound.kind === "pass" ? inbound : { kind: "prose", prose: inbound.text },
       });
     },
     onCommand: (route, cmd) =>
-      replyScope.run(roomOf(route.campaign, route.scene), async () => {
-        const replyRoom = replyScope.room();
-        const event: CommandEvent = {
-          name: cmd.name,
-          invokerId: cfg.humanId,
-          channelId: tableRoomOf(route),
-          // A card room is the card thread the card commands run in (verify-card only runs there).
-          ...(route.scene.startsWith("card-") && { threadId: replyRoom }),
-          options: cmd.options,
-        };
-        console.log(`[cmd] ${cmd.name} room=${replyRoom} opts=${JSON.stringify(cmd.options)}`);
-        try {
-          const result = await commandRouter.dispatch(event);
-          if (result.kind === "denied") {
-            await reply(
-              result.scope === "owner"
-                ? `「${cmd.name}」只有战役主人能用。`
-                : `「${cmd.name}」需要你在名单里——先设置名单把自己加进来。`,
-            );
-          } else if (result.kind === "unknown-command") {
-            await reply(`未知操作「${cmd.name}」。`);
+      replyScope.run(
+        roomOf(route.campaign, route.scene),
+        async () => {
+          const replyRoom = replyScope.room();
+          const event: CommandEvent = {
+            name: cmd.name,
+            invokerId: route.player,
+            channelId: tableRoomOf(route),
+            // A card room is the card thread the card commands run in (verify-card only runs there).
+            ...(route.scene.startsWith("card-") && { threadId: replyRoom }),
+            options: cmd.options,
+          };
+          console.log(`[cmd] ${cmd.name} room=${replyRoom} opts=${JSON.stringify(cmd.options)}`);
+          try {
+            const result = await commandRouter.dispatch(event);
+            if (result.kind === "denied") {
+              await reply(
+                result.scope === "owner"
+                  ? `「${cmd.name}」只有战役主人能用。`
+                  : `「${cmd.name}」需要你在名单里——先设置名单把自己加进来。`,
+              );
+            } else if (result.kind === "unknown-command") {
+              await reply(`未知操作「${cmd.name}」。`);
+            }
+          } catch (e) {
+            console.error(`[command-error] ${cmd.name}`, e);
+            await reply(`「${cmd.name}」处理出错：${e instanceof Error ? e.message : String(e)}`);
           }
-        } catch (e) {
-          console.error(`[command-error] ${cmd.name}`, e);
-          await reply(`「${cmd.name}」处理出错：${e instanceof Error ? e.message : String(e)}`);
-        }
-      }),
-    campaignState: (campaign) => {
+        },
+        route.player,
+      ),
+    campaignState: (campaign, player) => {
       const bible = campaignStore.get(campaign);
       if (bible === undefined) return undefined;
       const meta = metaStore.get(campaign);
@@ -639,17 +663,16 @@ const server = await startWebServer(
         system: bible.system,
         ...(scenarios.status(campaign) && { prep: scenarios.status(campaign)! }),
         spoiler: meta?.spoiler === true,
-        isOwner: meta?.ownerId === cfg.humanId,
-        seated: (rosterStore.get(campaign) ?? []).some((e) => e.actorId === human.actorId),
+        isOwner: meta?.ownerId === player,
+        seated: (rosterStore.get(campaign) ?? []).some((e) => e.actorId === player),
         started: dispatcher.isActive(roomOf(campaign, "main")),
         paused: pauseRegistry.isHeld(roomOf(campaign, "main")),
-        scenes: scenesFor(campaign),
+        scenes: scenesFor(campaign, player),
         roster: (rosterStore.get(campaign) ?? []).map((e) => ({
           actorId: e.actorId,
           name:
-            e.actorId === human.actorId
-              ? human.name
-              : (souls.load(e.actorId)?.personaCore.name ?? e.actorId),
+            souls.load(e.actorId)?.personaCore.name ??
+            (e.kind === "human" ? playerName(e.actorId) : e.actorId),
           kind: e.kind === "ai" ? "ai" : "human",
           approved: e.approved,
         })),
@@ -657,11 +680,11 @@ const server = await startWebServer(
       };
     },
     // #100 — blindbox by default: only an owner who chose spoilers sees it.
-    scenarioView: (campaign) => {
+    scenarioView: (campaign, player) => {
       const scenario = scenarios.scenario(campaign);
       if (!scenario) return undefined;
       const meta = metaStore.get(campaign);
-      if (meta?.ownerId !== cfg.humanId || !meta.spoiler) return "blind";
+      if (meta?.ownerId !== player || !meta.spoiler) return "blind";
       const st = scenarios.status(campaign);
       const report = st?.state === "ready" ? library.get(st.from)?.report : undefined;
       return {
@@ -670,15 +693,17 @@ const server = await startWebServer(
         ...(report && { report }),
       };
     },
-    listCards: () =>
-      vault.list().map((c): VaultCardView => ({
-        id: c.id,
-        system: c.system,
-        createdAt: c.createdAt,
-        ...(c.origin !== undefined && { origin: c.origin }),
-        persona: c.soul.personaCore,
-        sheet: c.sheet,
-      })),
+    listCards: (player) =>
+      vaultOf(player)
+        .list()
+        .map((c): VaultCardView => ({
+          id: c.id,
+          system: c.system,
+          createdAt: c.createdAt,
+          ...(c.origin !== undefined && { origin: c.origin }),
+          persona: c.soul.personaCore,
+          sheet: c.sheet,
+        })),
     listCampaigns: () =>
       campaignStore.list().map((id) => ({ id, title: metaStore.get(id)?.title ?? id })),
     staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),
@@ -686,7 +711,7 @@ const server = await startWebServer(
   cfg.port,
   cfg.host,
 );
-console.log(`[ready] ${server.url}  (player: ${human.name} / ${human.actorId})`);
+console.log(`[ready] ${server.url}  (local player: ${cfg.humanName} / ${cfg.humanId})`);
 if (!isLoopbackHost(cfg.host)) {
   // #73 — reachable from other machines, and there is no auth: say so loudly.
   console.warn(
