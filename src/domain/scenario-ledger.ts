@@ -26,6 +26,8 @@ export interface Ledger {
   readonly notes?: readonly { readonly on: string; readonly text: string }[];
   /** The ending the table reached (#101: a win is a win). */
   readonly ending?: string;
+  /** #122 — how the players got there, when it wasn't the written way. */
+  readonly endingHow?: string;
 }
 
 const notesOn = (ledger: Ledger, id: string) =>
@@ -472,11 +474,18 @@ export function endingView(s: Scenario, ledger: Ledger): string {
     .join("\n");
 }
 
-/** Record the ending the table reached. */
+/**
+ * Record the ending the table reached. #122: its written conditions are
+ * checked — each conclusion it needs has a clue found, a doom's clock has
+ * run out — so the DM can't call an ending early. But a win is a win: the
+ * players may get there by a road the scenario never wrote (burn the thing
+ * before reading about it). Then `how` says how, and it goes on record.
+ */
 export function reachEnding(
   s: Scenario,
   ledger: Ledger,
   id: string,
+  how?: string,
 ): { ok: true; ledger: Ledger; text: string } | { ok: false; text: string } {
   const e = s.endings.find((x) => x.id === id);
   if (!e)
@@ -485,9 +494,23 @@ export function reachEnding(
       text: `没有结局「${id}」。可选：${s.endings.map((x) => x.id).join("、")}。`,
     };
   if (ledger.ending) return { ok: false, text: `已经达成过结局「${ledger.ending}」。` };
+  const has = (r: string) =>
+    s.clues.some((c) => c.revelation === r && ledger.discovered.includes(c.id));
+  const clock = e.clock ? s.clocks.find((c) => c.id === e.clock) : undefined;
+  const unmet = e.bad
+    ? clock && (ledger.clocks?.[clock.id] ?? 0) < clock.segments.length
+      ? [`时钟 ${clock.id} 还没走满`]
+      : []
+    : e.requires.filter((r) => !has(r)).map((r) => `结论 ${r} 还没有任何线索`);
+  const why = how?.trim();
+  if (unmet.length > 0 && !why)
+    return {
+      ok: false,
+      text: `结局「${id}」的条件还不具备：${unmet.join("；")}。如果玩家确实用别的办法走到了这里，带上 how 写明他们是怎么做到的。`,
+    };
   return {
     ok: true,
-    ledger: { ...ledger, ending: id },
+    ledger: { ...ledger, ending: id, ...(unmet.length > 0 && why && { endingHow: why }) },
     text: `已记下结局「${id}」：${e.text}\n照它主持收尾和余波；结局已定的事不再翻案。`,
   };
 }

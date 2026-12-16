@@ -297,12 +297,23 @@ export function checkAdaptation(
   const revelations = new Map(adapted.revelations.map((r) => [r.id, r]));
   for (const r of master.revelations.filter((x) => x.core))
     if (!revelations.get(r.id)?.core) bad(`母本的核心结论「${r.id}」被删掉或降成了非核心。`);
+  for (const r of master.revelations.filter((x) => x.core))
+    if (revelations.get(r.id)?.core && revelations.get(r.id)?.text !== r.text)
+      bad(`母本的核心结论「${r.id}」的内容被改写了；改编不能改玩家要得出的结论。`);
+  if (adapted.truth.summary !== master.truth.summary)
+    bad("母本的真相摘要被改写了；改编只能新增事实，不能改真相。");
   const clues = new Map(adapted.clues.map((c) => [c.id, c]));
   for (const c of master.clues.filter((x) => x.tier === "core")) {
     const now = clues.get(c.id);
     if (!now || now.tier !== "core" || now.revelation !== c.revelation)
       bad(`母本的核心线索「${c.id}」被删掉、降级或改指了别的结论；只能换载体。`);
+    else if (now.text !== c.text) bad(`母本的核心线索「${c.id}」的内容被改写了；只能换载体。`);
   }
+  const endings = new Set(adapted.endings.map((e) => e.id));
+  for (const e of master.endings) if (!endings.has(e.id)) bad(`母本的结局「${e.id}」被删掉了。`);
+  const clocks = new Set(adapted.clocks.map((c) => c.id));
+  for (const c of master.clocks)
+    if (!clocks.has(c.id)) bad(`母本的时钟「${c.id}」被删掉了；世界不能因为改编就不动了。`);
   const hooks = adapted.hooks ?? [];
   const hooked = party.filter((m) => hooks.some((h) => h.investigator === m.actorId));
   const { min, max } = hookBounds(party.length);

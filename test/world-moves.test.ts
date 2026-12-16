@@ -154,3 +154,28 @@ test("with a scenario the engine server has no bare spine tools to call by mista
   expect(staged).not.toContain("advance_milestone");
   expect(staged).toContain("narrate");
 });
+
+describe("#122 an ending is checked, but a win off the written road still counts", () => {
+  test("a good ending needs its conclusions — unless the DM says how the players got there", async () => {
+    const { reachEnding } = await import("../src/domain/scenario-ledger.js");
+    const early = reachEnding(SCENARIO, EMPTY_LEDGER, "e1");
+    expect(early).toMatchObject({ ok: false });
+    expect(early.text).toContain("结论 r1 还没有任何线索");
+    const offroad = reachEnding(SCENARIO, EMPTY_LEDGER, "e1", "他们直接炸了灯塔");
+    expect(offroad.ok && offroad.ledger).toMatchObject({
+      ending: "e1",
+      endingHow: "他们直接炸了灯塔",
+    });
+    const written = reachEnding(SCENARIO, { ...EMPTY_LEDGER, discovered: ["c1", "c5"] }, "e1");
+    expect(written.ok && written.ledger.endingHow).toBeUndefined();
+  });
+
+  test("a doom needs its clock run out", async () => {
+    const { reachEnding } = await import("../src/domain/scenario-ledger.js");
+    expect(reachEnding(SCENARIO, EMPTY_LEDGER, "e2").text).toContain("时钟 ritual 还没走满");
+    const full = SCENARIO.clocks.find((c) => c.id === "ritual")!.segments.length;
+    expect(
+      reachEnding(SCENARIO, { ...EMPTY_LEDGER, clocks: { ritual: full } }, "e2"),
+    ).toMatchObject({ ok: true });
+  });
+});

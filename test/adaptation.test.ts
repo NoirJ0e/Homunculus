@@ -66,6 +66,29 @@ describe("checkAdaptation — what the table may and may not change", () => {
     expect(checkAdaptation(SCENARIO, { ...SCENARIO, hooks: [HOOKS[0]!] }, PARTY)).toEqual([]);
   });
 
+  test("#122 the 母本's conclusions, core clues, summary, endings and clocks stand", () => {
+    const rewritten: Scenario = {
+      ...adapted,
+      truth: { ...adapted.truth, summary: "另一个真相" },
+      revelations: adapted.revelations.map((r) => (r.core ? { ...r, text: "别的结论" } : r)),
+      clues: adapted.clues.map((c) => (c.id === "c1" ? { ...c, text: "改过的线索" } : c)),
+      endings: adapted.endings.filter((e) => e.id !== "e2"),
+    };
+    const v = checkAdaptation(SCENARIO, rewritten, PARTY)
+      .map((x) => x.message)
+      .join();
+    expect(v).toContain("真相摘要被改写了");
+    expect(v).toContain("核心结论「r1」的内容被改写了");
+    expect(v).toContain("核心线索「c1」的内容被改写了");
+    expect(v).toContain("结局「e2」被删掉了");
+    const noClock = { ...adapted, clocks: [] };
+    expect(
+      checkAdaptation(SCENARIO, noClock, PARTY)
+        .map((x) => x.message)
+        .join(),
+    ).toContain("时钟「ritual」被删掉了");
+  });
+
   test("ADR-0018: at least one hooked investigator, at most ⌊n/2⌋+1", () => {
     const none = checkAdaptation(SCENARIO, { ...SCENARIO, hooks: [] }, PARTY);
     expect(none.map((x) => x.message).join()).toContain("还没有任何调查员有钩子");

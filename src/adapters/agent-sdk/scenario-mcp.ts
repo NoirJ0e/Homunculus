@@ -113,12 +113,12 @@ export function scenarioTools(
     ),
     tool(
       "reach_ending",
-      "玩家走到了一个结局（达成了它的条件，或者时钟走满）：记下它。之后照它主持收尾和余波，结局已定的事不再翻案。",
-      { id: z.string() },
+      "玩家走到了一个结局（达成了它的条件，或者时钟走满）：记下它。之后照它主持收尾和余波，结局已定的事不再翻案。条件还不具备、但玩家确实用别的办法做到了（比如没查清就先烧了它）时，用 how 写明他们怎么做到的。",
+      { id: z.string(), how: z.string().optional() },
       async (a) => {
         const r = read();
         if (!r) return none;
-        const d = reachEnding(r.s, r.ledger, a.id);
+        const d = reachEnding(r.s, r.ledger, a.id, a.how);
         if (d.ok) store.setLedger(campaign, d.ledger);
         return text(d.text, !d.ok);
       },
