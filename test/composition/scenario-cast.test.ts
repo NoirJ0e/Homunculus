@@ -6,6 +6,7 @@ import type { Post, Speaker } from "../../src/domain/post.js";
 import type { Scenario } from "../../src/domain/scenario.js";
 import { MemoryCampaignScenarioStore } from "../../src/adapters/store/file-scenario-store.js";
 import { SCENARIO } from "../fixtures/scenario.js";
+import type { NpcRequest } from "../../src/adapters/agent-sdk/npc-prompt.js";
 
 // ADR-0018 / #110 — key scenario characters are their own agents: the DM
 // calls them on stage, nominates them outside the round, sends them off.
@@ -15,7 +16,7 @@ const MAIN = sceneId("main");
 const HUMAN = actorId("player");
 const ZHOU = actorId("npc-zhoushen");
 
-function table(scenario: Scenario = SCENARIO, generate = async (_p: string) => "我在家睡觉。") {
+function table(scenario: Scenario = SCENARIO, generate = async (_p: NpcRequest) => "我在家睡觉。") {
   const store = new MemoryCampaignScenarioStore();
   store.setScenario(CAMP, scenario);
   const posts: Array<Post & { name: string | undefined }> = [];
@@ -48,7 +49,7 @@ function table(scenario: Scenario = SCENARIO, generate = async (_p: string) => "
       };
     },
     generate: async (p) => {
-      prompts.push(p);
+      prompts.push(`${p.system}\n${p.prompt}`);
       return generate(p);
     },
     scenario,

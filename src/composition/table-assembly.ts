@@ -12,6 +12,7 @@ import type { Speaker } from "../domain/post.js";
 import type { CheckCall } from "../domain/agent.js";
 import type { SubstratePort } from "../ports/substrate.js";
 import { AgentNpc } from "../adapters/agent-sdk/agent-npc.js";
+import type { NpcRequest } from "../adapters/agent-sdk/npc-prompt.js";
 import { npcGenerate } from "../adapters/agent-sdk/sdk-runner.js";
 import { messageToTraceEvents } from "../adapters/agent-sdk/trace-tap.js";
 import {
@@ -105,7 +106,7 @@ export interface TableDeps {
   /** One NPC generation turn (DI seam). Defaults to the live Agent-SDK
    *  {@link npcGenerate}; tests/scripts may stub. */
   readonly generate?: (
-    prompt: string,
+    req: NpcRequest,
     onMessage?: (message: unknown) => void,
     signal?: AbortSignal,
   ) => Promise<string>;
@@ -180,15 +181,24 @@ export function assembleTable(deps: TableDeps): AssembledTable {
   // NPCs could never resolve a call_check).
   const hold: { ref?: Referee } = {};
   const generate = deps.generate ?? npcGenerate;
+  // Who is who, by name — the scene an NPC reads is 「赵铁：……」, not ids.
+  // Filled from the speakers below, and as key characters come on stage.
+  const names = new Map<string, string>();
+  const nameOf = (id: string) => names.get(id) ?? id;
   const guardedFor = (label: string) => {
-    const base = (p: string, signal?: AbortSignal) =>
+    const base = (p: NpcRequest, signal?: AbortSignal) =>
       generate(p, observe ? observe(label) : undefined, signal);
     return deps.npcTimeout
       ? withTimeoutRetry(base, deps.npcTimeout, deps.clock ?? realClock)
       : base;
   };
   const makeNpc = ({ soul, persona }: { soul: Soul; persona: string }): NpcPort => {
-    const agent = new AgentNpc({ persona, generate: guardedFor(`npc:${soul.personaCore.name}`) });
+    const agent = new AgentNpc({
+      persona,
+      kind: "investigator",
+      nameOf,
+      generate: guardedFor(`npc:${soul.personaCore.name}`),
+    });
     return {
       takeTurn: async (ctx) =>
         hold.ref?.pendingCheckFor(ctx.actorId) !== undefined
@@ -212,7 +222,16 @@ export function assembleTable(deps: TableDeps): AssembledTable {
   // On an all-AI table the human speaker is simply unused; what matters is
   // presentActors below (the nominate round never points at an absent human).
   const speakers: Speaker[] = [{ actorId: aidm, name: "地下城主", kind: "dm" }, ...cast.personas];
-  const substrate = deps.makeSubstrate(speakers);
+  for (const sp of speakers) names.set(sp.actorId, sp.name);
+  const inner = deps.makeSubstrate(speakers);
+  const substrate: SubstratePort = {
+    emit: (post) => inner.emit(post),
+    addSpeaker: (sp) => {
+      names.set(sp.actorId, sp.name);
+      inner.addSpeaker?.(sp);
+    },
+    ...(inner.presence && { presence: (scene, guests) => inner.presence!(scene, guests) }),
+  };
 
   const onAwaiting = deps.onAwaiting;
   const inbox = new PushInbox(
@@ -255,7 +274,9 @@ export function assembleTable(deps: TableDeps): AssembledTable {
                 const p = persona();
                 return p === undefined
                   ? { kind: "pass" }
-                  : new AgentNpc({ persona: p, generate: g }).takeTurn(ctx);
+                  : new AgentNpc({ persona: p, kind: "character", nameOf, generate: g }).takeTurn(
+                      ctx,
+                    );
               },
             };
           },

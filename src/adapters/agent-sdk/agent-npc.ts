@@ -1,6 +1,11 @@
 import type { TurnContext } from "../../domain/agent.js";
 import type { NpcPort, NpcTurn } from "../../ports/npc.js";
-import { buildNpcPrompt } from "./npc-prompt.js";
+import {
+  buildNpcSystemPrompt,
+  buildNpcTurnPrompt,
+  type NpcKind,
+  type NpcRequest,
+} from "./npc-prompt.js";
 import { dropNoteToSelf } from "./spoken-text.js";
 
 /**
@@ -13,10 +18,16 @@ import { dropNoteToSelf } from "./spoken-text.js";
  * is deferred (always speaks), per ADR-0010's first-slice scope.
  */
 export interface AgentNpcDeps {
-  /** The NPC's resident persona core. */
+  /** Who they are (the persona block / the actor's card) — the end of the
+   *  system prompt. */
   readonly persona: string;
-  /** Run one NPC turn from a prompt, returning its prose (empty = nothing to add). */
-  readonly generate: (prompt: string) => Promise<string>;
+  /** An AI teammate (investigator) or a scenario character (ADR-0018). */
+  readonly kind?: NpcKind;
+  /** Who an actor id is, so the scene reads by name. */
+  readonly nameOf?: (actorId: string) => string;
+  /** Run one turn (system + this turn's prompt), returning its prose
+   *  (empty = nothing to add). */
+  readonly generate: (req: NpcRequest) => Promise<string>;
 }
 
 export class AgentNpc implements NpcPort {
@@ -27,14 +38,17 @@ export class AgentNpc implements NpcPort {
   }
 
   async takeTurn(ctx: TurnContext): Promise<NpcTurn> {
-    const prompt = buildNpcPrompt({
-      persona: this.deps.persona,
-      transcript: ctx.transcript,
-      ...(ctx.extraInstructions !== undefined && { extraInstructions: ctx.extraInstructions }),
-    });
-    const prose = dropNoteToSelf((await this.deps.generate(prompt)).trim());
-    // The prompt says 「回复空（什么都不输出）」— models sometimes answer the
-    // literal 「空」 (live, 2026-12-02); that is a pass, not a line.
+    const req: NpcRequest = {
+      system: buildNpcSystemPrompt(this.deps.kind ?? "investigator", this.deps.persona),
+      prompt: buildNpcTurnPrompt({
+        transcript: ctx.transcript,
+        ...(this.deps.nameOf !== undefined && { nameOf: this.deps.nameOf }),
+        ...(ctx.extraInstructions !== undefined && { extraInstructions: ctx.extraInstructions }),
+      }),
+    };
+    const prose = dropNoteToSelf((await this.deps.generate(req)).trim());
+    // Models sometimes answer a literal 「空」 for "nothing" (live, 2026-12-02):
+    // that is a pass, not a line.
     if (prose.length === 0 || /^[（(]?空[）)]?$/.test(prose)) return { kind: "pass" };
     return { kind: "speak", prose };
   }

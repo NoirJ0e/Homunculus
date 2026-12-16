@@ -3,7 +3,11 @@ import { actorId, sceneId } from "../src/domain/ids.js";
 import type { Post } from "../src/domain/post.js";
 import type { TurnContext } from "../src/domain/agent.js";
 import { AgentNpc } from "../src/adapters/agent-sdk/agent-npc.js";
-import { buildNpcPrompt } from "../src/adapters/agent-sdk/npc-prompt.js";
+import {
+  buildNpcSystemPrompt,
+  buildNpcTurnPrompt,
+  type NpcRequest,
+} from "../src/adapters/agent-sdk/npc-prompt.js";
 
 const scene = sceneId("scene-tavern");
 const npc = actorId("npc-merc");
@@ -19,11 +23,12 @@ const ctx = (over: Partial<TurnContext> = {}): TurnContext => ({
 
 describe("#21 AgentNpc — single-turn NPC backed by a generate() seam", () => {
   test("takeTurn returns the generated prose as a speak", async () => {
-    const seen: string[] = [];
+    const seen: NpcRequest[] = [];
     const sut = new AgentNpc({
       persona: "你是一名老练佣兵，话少、刀快。",
-      generate: async (prompt) => {
-        seen.push(prompt);
+      nameOf: (id) => (id === "aidm" ? "地下城主" : id),
+      generate: async (req) => {
+        seen.push(req);
         return "  哼，下次踹门我就拔刀。  ";
       },
     });
@@ -31,9 +36,9 @@ describe("#21 AgentNpc — single-turn NPC backed by a generate() seam", () => {
     const turn = await sut.takeTurn(ctx());
     expect(turn).toEqual({ kind: "speak", prose: "哼，下次踹门我就拔刀。" }); // trimmed
 
-    // The prompt it was handed carries persona + the scene transcript.
-    expect(seen[0]).toContain("老练佣兵");
-    expect(seen[0]).toContain("酒馆的门被一脚踹开。");
+    // The system prompt ends in who they are; the turn carries the scene, by name.
+    expect(seen[0]!.system).toMatch(/## 这是你的角色身份\n你是一名老练佣兵，话少、刀快。$/);
+    expect(seen[0]!.prompt).toContain("地下城主：酒馆的门被一脚踹开。");
   });
 
   test("empty / whitespace generation maps to an explicit pass (nothing to add)", async () => {
@@ -53,14 +58,27 @@ describe("#21 AgentNpc — single-turn NPC backed by a generate() seam", () => {
   });
 });
 
-describe("#21 buildNpcPrompt — pure assembly", () => {
-  test("embeds the persona and the visible transcript", () => {
-    const prompt = buildNpcPrompt({
-      persona: "你是吟游诗人 Lyra，爱用比喻。",
+describe("the actor's prompts — craft and format, then who they are", () => {
+  test("the system prompt: format and rules, the identity last", () => {
+    const sys = buildNpcSystemPrompt("character", "你是「沈管家」。");
+    expect(sys).toContain("动作、神态写在全角括号（）里");
+    expect(sys).toContain("不替 DM 宣布你行动的结果");
+    expect(sys).toContain("守住你的秘密");
+    expect(sys.endsWith("## 这是你的角色身份\n你是「沈管家」。")).toBe(true);
+    const inv = buildNpcSystemPrompt("investigator", "你是周慎。");
+    expect(inv).toContain("你是调查员");
+    expect(inv).not.toContain("守住你的秘密");
+  });
+
+  test("the turn: the scene by name, and what was asked of them", () => {
+    const p = buildNpcTurnPrompt({
       transcript,
+      nameOf: () => "地下城主",
+      extraInstructions: ["周慎 对你说：你盯着门"],
     });
-    expect(prompt).toContain("吟游诗人 Lyra");
-    expect(prompt).toContain("酒馆的门被一脚踹开。");
+    expect(p).toContain("地下城主：酒馆的门被一脚踹开。");
+    expect(p).toContain("- 周慎 对你说：你盯着门");
+    expect(p.endsWith("现在轮到你。")).toBe(true);
   });
 });
 

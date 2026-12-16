@@ -1,52 +1,90 @@
 import type { Post } from "../../domain/post.js";
 
 /**
- * npc-prompt.ts — pure assembly of an NPC's single-turn prompt (ADR-0010).
+ * npc-prompt.ts — pure assembly of an agent-played character's prompts
+ * (ADR-0010, ADR-0018).
  *
- * The NPC sees only its persona core + the transcript it's allowed to see (its
- * scene horizon — the engine passes the visibility-scoped slice). Kept pure +
- * tested so the persona and the just-seen posts are guaranteed present.
+ * Two parts, so the stable one caches: the SYSTEM prompt is the craft and the
+ * format, ending in 「这是你的角色身份」 — it changes only when the identity
+ * does (a branch settled, something improvised about them); each turn's USER
+ * prompt is what they can see right now and what was asked of them.
+ *
+ * Two kinds of character: an investigator (an AI teammate, a player character
+ * at the table) and a scenario character (a key NPC the DM called on stage).
  */
-export interface NpcPromptInput {
-  /** The NPC's resident persona core (who it is, how it acts). */
-  readonly persona: string;
-  /** Posts visible to this NPC right now (its horizon, incl. this round's). */
+export type NpcKind = "investigator" | "character";
+
+export interface NpcRequest {
+  readonly system: string;
+  readonly prompt: string;
+}
+
+const CRAFT = [
+  "## 你在做什么",
+  "你在一张克苏鲁的呼唤（CoC 第 7 版）的跑团桌上扮演一个角色。主持人（DM）负责世界、环境，以及所有人行动的结果；你只负责你这个角色此刻说什么、做什么。",
+  "",
+  "## 每次回复的格式",
+  "- 只写你这个角色这一拍的言行，一到三句，口语，第一人称。",
+  "- 说的话直接写；动作、神态写在全角括号（）里，简短。例如：（压低声音）这可不合规矩啊……",
+  "- 不写旁白、不描写环境，不替别人说话或行动，不替 DM 宣布你行动的结果（打没打中、找没找到，由 DM 和骰子定）。",
+  "- 不写规则和数值，不写英文，不写任何解释、思考过程或括号外的说明。",
+  "- 这一拍确实没有要说或做的，就什么都不输出。",
+  "",
+  "## 规矩",
+  "- 你只知道「角色身份」里写的，加上你在场上亲眼看到、亲耳听到的。不知道的事不要当成事实说出来——可以猜，可以含糊，可以说不知道。",
+  "- 前后一致：已经说过的话、已经定下的事，后面不能自相矛盾。",
+];
+
+const AS_INVESTIGATOR = [
+  "- 你是调查员，和队友一起查案。可以主动提出想法和下一步；想做需要判定的事，就说出你要做什么，由 DM 决定要不要掷骰。",
+  "- 队友在这一拍请你帮忙时，回应他：答应、推脱或拒绝，贴合你的性格。",
+  "- 桌上有真人玩家，他们也是主角：别一个人把推理全做完、把线索全说破，给别人留出手的余地。",
+];
+
+const AS_CHARACTER = [
+  "- 你是这个故事里的一个人物，不是调查员的帮手：按你自己想要的、你怕的、你藏着的来行事。",
+  "- 守住你的秘密。被问到你要撒谎的事，就照「角色身份」里写的说法说，说得自然、经得起追问；对方拿出身份里写明的那些证据时，才照写好的那样松口——不死扛到底，也不一问就全说。",
+  "- 被威胁、收买、动手时，按你的性格和处境真实地反应：害怕、愤怒、求饶、逃跑、叫人都可以。",
+];
+
+/** The stable part: the craft, the format, then who they are — last. */
+export function buildNpcSystemPrompt(kind: NpcKind, identity: string): string {
+  return [
+    ...CRAFT,
+    ...(kind === "investigator" ? AS_INVESTIGATOR : AS_CHARACTER),
+    "",
+    "## 这是你的角色身份",
+    identity,
+  ].join("\n");
+}
+
+export interface NpcTurnInput {
+  /** Posts visible to this character right now (its horizon, incl. this round's). */
   readonly transcript: readonly Post[];
+  /** Who an actor id is at the table (falls back to the id). */
+  readonly nameOf?: (actorId: string) => string;
   /**
-   * Directed asks queued by teammates who @-mentioned this NPC (#57 协商通道) —
-   * injected as a strong nudge it should weigh this turn (it still acts in
-   * character; it may comply, deflect, or refuse).
+   * Directed asks queued by teammates who @-mentioned this character (#57 协商通道) —
+   * a strong nudge it should weigh this turn (it may comply, deflect, or refuse).
    */
   readonly extraInstructions?: readonly string[];
 }
 
-export function buildNpcPrompt(input: NpcPromptInput): string {
+/** One turn: what they can see, and what was asked of them. */
+export function buildNpcTurnPrompt(input: NpcTurnInput): string {
+  const name = input.nameOf ?? ((id: string) => id);
   const log =
     input.transcript.length > 0
-      ? input.transcript.map((p) => `${p.actorId}：${p.prose}`).join("\n")
+      ? input.transcript.map((p) => `${name(p.actorId)}：${p.prose}`).join("\n")
       : "（场景刚开始，还没有人发言。）";
-
   const asks = input.extraInstructions ?? [];
-  const asksBlock =
-    asks.length > 0
-      ? [
-          "",
-          "## 队友刚刚对你说的话（请把它纳入你这一拍的考量）",
-          ...asks.map((a) => `<extraInstruction>${a}</extraInstruction>`),
-        ]
-      : [];
-
   return [
-    "## 你是谁",
-    input.persona,
-    "",
-    "## 此刻场上发生了什么（只有你能看到的部分）",
+    "## 此刻场上发生了什么（你能看到的部分）",
     log,
-    ...asksBlock,
+    ...(asks.length > 0
+      ? ["", "## 刚刚有人对你说的话（这一拍要回应）", ...asks.map((a) => `- ${a}`)]
+      : []),
     "",
-    "## 现在轮到你",
-    "用第一人称、贴合你人格地行动或发言一句——只出你这个角色会说/做的纯叙事，不要写旁白、不要替别人发言、不要描述规则数值。",
-    "如果队友请你帮忙（比如让你掷个检定/帮忙调查），就在这一拍回应他——可以答应、推脱或拒绝，但要贴合你的人格。",
-    "如果此刻你这个角色确实没有任何要说或做的，就回复空（什么都不输出）。",
+    "现在轮到你。",
   ].join("\n");
 }

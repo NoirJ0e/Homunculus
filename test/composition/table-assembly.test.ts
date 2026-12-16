@@ -188,7 +188,8 @@ describe("assembleTable — 牌桌装配 deep module", () => {
     const prompts: string[] = [];
     let zhouLine = "铁拳·冈，你盯着门，我来看这封信。";
     const table = base({
-      generate: async (p) => {
+      generate: async (req) => {
+        const p = `${req.system}\n${req.prompt}`;
         prompts.push(p);
         return p.includes("铁拳·冈") && prompts.length > 1 ? "好。" : zhouLine;
       },

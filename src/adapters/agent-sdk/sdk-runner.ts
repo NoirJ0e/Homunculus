@@ -3,6 +3,7 @@ import type { Referee } from "../../engine/referee.js";
 import { createDmMcpServer, type DmSkillOptions } from "./engine-mcp.js";
 import { SCENARIO_TOOLS } from "./scenario-mcp.js";
 import { buildDmKickoff } from "./dm-prompt.js";
+import type { NpcRequest } from "./npc-prompt.js";
 import { ISOLATED, runOnce } from "./run-query.js";
 
 /**
@@ -18,12 +19,13 @@ export { ISOLATED, useAgentModel } from "./run-query.js";
  *  `onMessage` (optional) taps the stream for the trace; `signal` aborts the
  *  call (#108: a timed-out attempt is stopped, not left running). */
 export async function npcGenerate(
-  prompt: string,
+  req: NpcRequest,
   onMessage?: (message: unknown) => void,
   signal?: AbortSignal,
 ): Promise<string> {
   const r = await runOnce({
-    prompt,
+    systemPrompt: req.system,
+    prompt: req.prompt,
     maxTurns: 1,
     thinking: true,
     ...(onMessage !== undefined && { onMessage }),

@@ -14,7 +14,7 @@
 
 /** The shape of the seam this decorator wraps — {@link AgentNpc}'s `generate`,
  *  plus the signal an abandoned attempt is aborted through (#108). */
-export type Generate = (prompt: string, signal?: AbortSignal) => Promise<string>;
+export type Generate<R = string> = (req: R, signal?: AbortSignal) => Promise<string>;
 
 /**
  * Clock — the injectable wall-clock seam. `now()` reads virtual/real time in ms;
@@ -58,15 +58,15 @@ export interface TimeoutRetryOptions {
  * Wrap a `generate` seam so each attempt is bounded by `timeoutMs`, retried up to
  * `maxAttempts` times, and capped by `totalBudgetMs`. Exhaustion → `""` (a pass).
  */
-export function withTimeoutRetry(
-  generate: Generate,
+export function withTimeoutRetry<R>(
+  generate: Generate<R>,
   opts: TimeoutRetryOptions,
   clock: Clock,
-): Generate {
+): Generate<R> {
   /** Sentinel resolved by a tripped per-attempt timeout (distinct from any prose). */
   const TIMED_OUT = Symbol("timed-out");
 
-  return async (prompt: string): Promise<string> => {
+  return async (prompt: R): Promise<string> => {
     const startedAt = clock.now();
 
     for (let attempt = 0; attempt < opts.maxAttempts; attempt += 1) {
