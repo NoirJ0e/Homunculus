@@ -393,8 +393,14 @@ const vault: CardVault = {
   get: (id) => vaultOf(replyScope.player()).get(id),
   save: (card) => vaultOf(replyScope.player()).save(card),
 };
+// #117 — a command's outcome is for whoever ran it, not the whole table.
 const reply = (text: string): Promise<void> => {
-  say(replyScope.room(), SYSTEM, text);
+  hub.publish(replyScope.room(), {
+    kind: "post",
+    speaker: SYSTEM,
+    prose: text,
+    to: replyScope.player(),
+  });
   return Promise.resolve();
 };
 const sayAsync = (who: Speaker) => (room: string, text: string) => {
@@ -677,6 +683,7 @@ const server = await startWebServer(
         system: bible.system,
         ...(scenarios.status(campaign) && { prep: scenarios.status(campaign)! }),
         spoiler: meta?.spoiler === true,
+        me: player,
         isOwner: meta?.ownerId === player,
         seated: (rosterStore.get(campaign) ?? []).some((e) => e.actorId === player),
         started: dispatcher.isActive(roomOf(campaign, "main")),

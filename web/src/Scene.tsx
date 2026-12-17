@@ -35,7 +35,11 @@ export function Scene({
   const room = useRoom(campaign, scene, chat);
   const command = (name: string, options?: Record<string, string>) => void room.run(name, options);
 
-  const waitingOnMe = room.waiting.actors.length > 0;
+  // #117 — several people sit at a table: the wait is mine only if it names me
+  // (no table state yet, or an older server → the old single-seat reading).
+  const me = room.table?.me;
+  const waitingOnMe =
+    me === undefined ? room.waiting.actors.length > 0 : room.waiting.actors.some((a) => a === me);
   const check = waitingOnMe ? room.waiting.check : undefined;
   const desktop = useIsDesktop();
 

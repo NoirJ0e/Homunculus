@@ -211,7 +211,12 @@ export function startWebServer(
     // Headers otherwise wait for the first write — an empty room would leave
     // the client "connecting" until something happens.
     res.flushHeaders();
-    const send = (e: Envelope) => res.write(`id: ${e.id}\ndata: ${JSON.stringify(e.event)}\n\n`);
+    // #117 — a post addressed to one player reaches only them.
+    const forMe = (e: Envelope) =>
+      !(e.event.kind === "post" && e.event.to !== undefined && e.event.to !== route.player);
+    const send = (e: Envelope) => {
+      if (forMe(e)) res.write(`id: ${e.id}\ndata: ${JSON.stringify(e.event)}\n\n`);
+    };
     // Subscribe before replaying so nothing published in between is lost;
     // the replay's last id dedupes the overlap.
     let replayedUpTo = lastId;

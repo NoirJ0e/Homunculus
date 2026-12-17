@@ -31,6 +31,9 @@ export type SceneEvent =
       /** An explicit pass (ADR-0003: distinct from silence). */
       readonly pass?: boolean;
       readonly mentions?: readonly ActorId[];
+      /** #117 — a reply meant for one player only (a command's outcome):
+       *  only their page gets it. */
+      readonly to?: string;
     }
   /** Which actors the table is blocked on right now (empty = nobody), and the
    *  check they must roll, if any (never its difficulty — players don't see DCs). */
@@ -77,6 +80,9 @@ export interface VaultCardView {
  *  controls and the open gate read it; the server stays the gate's authority. */
 export interface CampaignState {
   readonly id: string;
+  /** #117 — who is looking (their actor id at this table): the page shows
+   *  「轮到你了」 only when the table waits on them. */
+  readonly me?: string;
   readonly title: string;
   /** The rule system — which vault cards can be seated here (#88). */
   readonly system: string;

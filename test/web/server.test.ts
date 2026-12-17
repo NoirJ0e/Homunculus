@@ -613,3 +613,26 @@ test("#116 a room the player may not see is refused before any event", async () 
   expect(mine.status).toBe(200);
   await mine.body?.cancel();
 });
+
+test("#117 a post addressed to one player reaches only them", async () => {
+  const hub = new SceneHub();
+  server = await startWebServer({ hub, humanFor: () => me, onInbound: () => {} });
+  const sys = { actorId: actorId("system:系统"), name: "系统", kind: "system" as const };
+  hub.publish(roomOf(camp, scene), { kind: "post", speaker: sys, prose: "给 bob 的", to: "bob" });
+  hub.publish(roomOf(camp, scene), { kind: "post", speaker: sys, prose: "给大家的" });
+  const read = async (player: string) => {
+    const ctrl = new AbortController();
+    const res = await fetch(eventsUrl(server!.url), {
+      headers: { cookie: `hp=${player}` },
+      signal: ctrl.signal,
+    });
+    const reader = res.body!.getReader();
+    let text = "";
+    while (!text.includes("给大家的"))
+      text += new TextDecoder().decode((await reader.read()).value);
+    ctrl.abort();
+    return text;
+  };
+  expect(await read("bob")).toContain("给 bob 的");
+  expect(await read("alice")).not.toContain("给 bob 的");
+});
