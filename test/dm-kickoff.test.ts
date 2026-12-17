@@ -52,7 +52,7 @@ describe("the DM's check rules", () => {
     expect(coc).toContain("连续 N 次大成功（N = 相关线索的条数）");
     expect(coc).toContain("空口白话 → `critical`（需要大成功）");
     expect(coc).toContain("在 cue 里告诉他结果");
-    expect(coc).toContain("只交出他卡上写明会松口的内容");
+    expect(coc).toContain("只交出他身上带着的线索");
     // …and the character's actor plays the result it is handed.
     expect(buildNpcSystemPrompt("coc7", "character", "I")).toContain("DM 点你时会告诉你检定结果");
   });

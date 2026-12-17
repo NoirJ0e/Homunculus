@@ -94,7 +94,7 @@ function rateContest(
   return {
     kind: "rated",
     difficulty,
-    why: `难度由证据定：${r.text} → ${difficulty.label}。${overridden}成功也只给到他卡上写明会松口的内容；点他时在 cue 里告诉他检定结果。`,
+    why: `难度由证据定：${r.text} → ${difficulty.label}。${overridden}成功也只交出他身上带着的线索（npc_card 里列的那几条），不把他知道的整个真相说破；点他时在 cue 里告诉他检定结果。`,
   };
 }
 
