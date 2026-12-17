@@ -208,3 +208,27 @@ test("the verifier, the seat, the vault and the adaptation roster show the same 
     ),
   );
 });
+
+describe("strengths — what the adaptation reads", () => {
+  test("CoC: the occupation and skills of 50+ only; D&D: what they are and their proficiencies", () => {
+    expect(
+      ruleSystem("coc7").sheet.strengths({
+        system: "coc7",
+        occupation: "记者",
+        skills: { 侦查: 60, 图书馆使用: 50, 潜行: 20 },
+      }),
+    ).toEqual(["职业：记者", "擅长：侦查 60、图书馆使用 50"]);
+    expect(ruleSystem("coc7").sheet.strengths({ system: "coc7", skills: { 潜行: 20 } })).toEqual([
+      "擅长：无",
+    ]);
+    expect(
+      ruleSystem("dnd5e").sheet.strengths({
+        system: "dnd5e",
+        race: "半精灵",
+        characterClass: "游侠",
+        level: 3,
+        proficiencies: ["察觉", "隐匿"],
+      }),
+    ).toEqual(["是：半精灵 游侠 3 级", "熟练：察觉、隐匿"]);
+  });
+});

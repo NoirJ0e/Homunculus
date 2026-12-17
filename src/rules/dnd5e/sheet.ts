@@ -143,6 +143,10 @@ export const dnd5eSheet: SheetModule<Dnd5eSheet> = {
     [s.race, s.characterClass, s.level !== undefined ? `${s.level} 级` : undefined]
       .filter((x) => x !== undefined)
       .join(" ") || undefined,
+  strengths: (s) => [
+    ...(dnd5eSheet.headline(s) ? [`是：${dnd5eSheet.headline(s)}`] : []),
+    `熟练：${s.proficiencies?.join("、") || "无"}`,
+  ],
   summary: (s) => [
     `种族：${s.race ?? "未写"}`,
     `职业：${s.characterClass ?? "未写"}`,

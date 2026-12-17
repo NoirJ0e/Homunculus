@@ -22,7 +22,8 @@ export interface AdaptMember {
   readonly background?: string;
   readonly temperament: string;
   readonly goals: readonly string[];
-  /** Their sheet, as its system shows it (#131) — to see what this table can do. */
+  /** What they are strong at, as their system says (CoC: occupation and skills
+   *  of 50+) — what this table can do, without the noise of base values. */
   readonly sheet: readonly string[];
 }
 

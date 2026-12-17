@@ -135,7 +135,7 @@ export function createCampaignInstances(deps: CampaignInstanceDeps) {
                 ...(p.background && { background: p.background }),
                 temperament: p.temperament,
                 goals: p.goals,
-                sheet: sheet ? ruleSystem(sheet.system).sheet.summary(sheet) : [],
+                sheet: sheet ? ruleSystem(sheet.system).sheet.strengths(sheet) : [],
               },
             ];
           });

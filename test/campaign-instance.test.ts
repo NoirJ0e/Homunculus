@@ -105,7 +105,7 @@ describe("the instance's rules", () => {
     });
   });
 
-  test("the party the adaptation reads: approved seats with a soul, their sheet's summary", () => {
+  test("the party the adaptation reads: approved seats with a soul, only their strengths", () => {
     const h = setup();
     const c = h.campaigns.open("alice", h.book);
     h.campaigns.stores.rosters.set(c.id, [
@@ -128,7 +128,8 @@ describe("the instance's rules", () => {
         human: true,
         temperament: "沉默",
         goals: [],
-        sheet: ["职业：记者", "属性：未写", "技能：侦查 60、潜行 20"],
+        // Only the strong skills (50+): base values would drown them.
+        sheet: ["职业：记者", "擅长：侦查 60"],
       },
     ]);
   });
