@@ -35,6 +35,7 @@ import {
   type ScenarioMcpServer,
 } from "../adapters/agent-sdk/scenario-mcp.js";
 import { createScenarioCast, type ScenarioCast } from "../runtime/scenario-cast.js";
+import { ruleSystem } from "../rules/index.js";
 
 /**
  * table-assembly.ts — the ONE recipe for opening a table (arch-C1).
@@ -93,7 +94,8 @@ export interface TableDeps {
    *  only the scripts used to wire — production `read_card` always came back
    *  empty. Absent → the tool reports no card. */
   readonly cards?: CardStore;
-  /** The campaign's rule system (the DM's dice language). */
+  /** The campaign's rule system (the DM's dice language; everyone's words,
+   *  #134). Absent: the default system. */
   readonly system?: RuleSystem;
   /** ADR-0017 #94 — the campaign's scenario: the DM's brief. Production
    *  always has one (ADR-0020); a diagnostic engine-only table may not, and
@@ -153,6 +155,8 @@ export interface AssembledTable {
 
 export function assembleTable(deps: TableDeps): AssembledTable {
   const onError = deps.onError ?? (() => {});
+  // #134 — the campaign's system: its own id, its words.
+  const rules = ruleSystem(deps.system);
   const aidm = actorId("aidm");
   const seat = deps.humanSeat ?? {};
   // The human seat's engine id MUST be the roster's actorId — the `/check`
@@ -213,6 +217,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     const agent = new AgentNpc({
       persona,
       kind: "investigator",
+      system: rules.id,
       nameOf,
       generate: guardedFor(`npc:${soul.personaCore.name}`),
     });
@@ -294,9 +299,13 @@ export function assembleTable(deps: TableDeps): AssembledTable {
                 const p = persona();
                 return p === undefined
                   ? { kind: "pass" }
-                  : new AgentNpc({ persona: p, kind: "character", nameOf, generate: g }).takeTurn(
-                      ctx,
-                    );
+                  : new AgentNpc({
+                      persona: p,
+                      kind: "character",
+                      system: rules.id,
+                      nameOf,
+                      generate: g,
+                    }).takeTurn(ctx);
               },
             };
           },
@@ -319,14 +328,14 @@ export function assembleTable(deps: TableDeps): AssembledTable {
 
   // ADR-0017 #94 — the brief is the scenario's.
   const campaignBrief = deps.scenario
-    ? scenarioBrief(deps.scenario)
+    ? scenarioBrief(deps.scenario, rules.vocabulary)
     : `战役 ${deps.campaign}：没有团本。`;
   const teammateNames = cast.teammates.map((t) => t.personaCore.name).join("、");
   const opening =
     cast.teammates.length > 0
       ? humanId !== undefined
         ? `在主线频道开场，承接玩家与队友 ${teammateNames} 的行动。`
-        : `在主线频道开场，这桌全员为 AI 调查员（${teammateNames}），逐个点名推进。`
+        : `在主线频道开场，这桌全员为 AI ${rules.vocabulary.character}（${teammateNames}），逐个点名推进。`
       : "在主线频道开场，承接玩家的行动（暂无 AI 队友，独自开场）。";
   const systemPrompt = buildDmSystemPrompt({
     brief: `${campaignBrief}\n\n${opening}`,

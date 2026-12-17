@@ -59,8 +59,9 @@ const clueLine = (s: Scenario, c: Clue, found: boolean) =>
     : "");
 
 /** What the DM opens the campaign with: the public side, the truth in brief,
- *  and an index of the nodes — the details are a tool call away. */
-export function scenarioBrief(s: Scenario): string {
+ *  and an index of the nodes — the details are a tool call away. `words`:
+ *  the book's system's (#134 — 「这桌调查员」 at a CoC table). */
+export function scenarioBrief(s: Scenario, words: { readonly character: string }): string {
   const core = s.revelations.filter((r) => r.core);
   return [
     `【团本】《${s.title}》——${s.tone}`,
@@ -93,7 +94,7 @@ export function scenarioBrief(s: Scenario): string {
     ...((s.hooks ?? []).length > 0
       ? [
           "",
-          "【这桌调查员和故事的牵连——在合适的时候让它们浮出水面】",
+          `【这桌${words.character}和故事的牵连——在合适的时候让它们浮出水面】`,
           ...(s.hooks ?? []).map((h) => `- ${h.name}：${h.text}`),
         ]
       : []),
@@ -251,7 +252,8 @@ export function placeCard(s: Scenario, id: string, ledger: Ledger): string | und
   if (!l) return undefined;
   const carried = s.clues.filter((c) => liveCarriers(c, ledger).includes(id));
   const gone = (ledger.lost ?? []).includes(id);
-  const horror = s.horror.filter((h) => h.at === id);
+  // CoC's horror beats (#134: a system section — other books have none).
+  const horror = (s.horror ?? []).filter((h) => h.at === id);
   return [
     `【${l.name}】(${l.id})${gone ? `——已被毁。残留：${l.onDestroyed.remains}` : ""}`,
     l.description,

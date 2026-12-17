@@ -1,12 +1,17 @@
+import type { RuleSystem } from "../../domain/campaign.js";
+import { ruleSystem } from "../../rules/index.js";
+
 /**
  * refine-npcs-prompt.ts — bring an older scenario's key characters up to the
  * actor's-card shape (#125): a short name, a persona (who they are, how they
  * talk), what they know in their own terms, and the world's consequences
- * marked for the KP only. Everything else about them stays word for word.
+ * marked for the game master only. Everything else about them stays word
+ * for word. The words are the scenario's system's (#134).
  */
-export function buildRefineNpcsPrompt(keyIds: readonly string[]): string {
+export function buildRefineNpcsPrompt(system: RuleSystem, keyIds: readonly string[]): string {
+  const r = ruleSystem(system);
   return [
-    "你是克苏鲁的呼唤第 7 版（CoC7）的 KP。这份团本里的重要人物要交给独立的 agent 照着人物卡来演，但他们的卡是给主持人写的，演员没法用。逐个整理这些人物：",
+    `你是${r.label}（${r.shortLabel}）的 ${r.vocabulary.host}。这份团本里的重要人物要交给独立的 agent 照着人物卡来演，但他们的卡是给主持人写的，演员没法用。逐个整理这些人物：`,
     `要整理的人物：${keyIds.join("、")}`,
     "",
     "先 read_draft 读全本。然后对每个人物用 put_npcs 重写他（同 id 就是替换），只改这几处：",

@@ -203,6 +203,7 @@ test("the verifier, the seat, the vault and the adaptation roster show the same 
   expect(vaultCardView(card)).toMatchObject({ headline: "记者", summary });
   contains(
     buildAdaptPrompt(
+      "coc7",
       [{ actorId: "p", name: "林默", human: true, temperament: "沉默", goals: [], sheet: summary }],
       ["p"],
     ),

@@ -14,12 +14,13 @@ import { buildDmSystemPrompt } from "../src/adapters/agent-sdk/dm-prompt.js";
 import { createStartGameHandler } from "../src/runtime/commands/start-game-handler.js";
 import { actorId } from "../src/domain/ids.js";
 import { SCENARIO } from "./fixtures/scenario.js";
+import { ruleSystem } from "../src/rules/index.js";
 
 // ADR-0017 / #94 — the DM runs the scenario: reads it through tools, records clues.
 
 describe("what the DM reads", () => {
   test("the brief: public side, truth, hard facts, core conclusions, a node index — not the details", () => {
-    const b = scenarioBrief(SCENARIO);
+    const b = scenarioBrief(SCENARIO, ruleSystem("coc7").vocabulary);
     expect(b).toContain("《雾港账本》");
     expect(b).toContain("港务局的会计失踪三天了。");
     expect(b).toContain("严禁对玩家泄露");

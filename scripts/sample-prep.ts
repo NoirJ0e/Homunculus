@@ -7,8 +7,10 @@
 import { writeFileSync } from "node:fs";
 import { createQuickPrep } from "../src/adapters/agent-sdk/prep-agent.js";
 import { checkScenario } from "../src/domain/scenario-check.js";
+import { scenarioTerms } from "../src/rules/index.js";
 
 const seed = {
+  system: "coc7" as const,
   premise: process.argv[2] || "1925 年上海法租界，一位白俄钢琴师在演出后失踪",
   tone: process.argv[3] || "1920 年代上海，克系悬疑",
   desiredClimax: process.argv[4] || "在苏州河上的废船里阻止一场召唤",
@@ -41,7 +43,9 @@ if (!scenario) {
 }
 const out = process.argv[5] || "scenario-sample.json";
 writeFileSync(out, JSON.stringify(scenario, null, 2));
-console.log(`✅ 交稿：${scenario.title}，违规 ${checkScenario(scenario).length} 处，已写入 ${out}`);
+console.log(
+  `✅ 交稿：${scenario.title}，违规 ${checkScenario(scenario, scenarioTerms(scenario.system).sections).length} 处，已写入 ${out}`,
+);
 console.log(
   `结论 ${scenario.revelations.length}（核心 ${scenario.revelations.filter((r) => r.core).length}）· 线索 ${scenario.clues.length} · 人物 ${scenario.npcs.length} · 地点 ${scenario.locations.length} · 时钟 ${scenario.clocks.length} · 主动节点 ${scenario.proactive.length} · 结局 ${scenario.endings.length}`,
 );

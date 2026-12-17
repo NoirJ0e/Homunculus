@@ -1,10 +1,17 @@
 import type { RuleSystem } from "../domain/campaign.js";
+import type { ScenarioTerms } from "../domain/scenario-check.js";
 import type { CharacterSheet } from "../domain/sheet.js";
 import { coc7 } from "./coc7/index.js";
 import { dnd5e } from "./dnd5e/index.js";
 import type { RuleSystemModule } from "./types.js";
 
-export type { RuleSystemModule, SheetModule } from "./types.js";
+export type {
+  BookModule,
+  BookSection,
+  RuleSystemModule,
+  SheetModule,
+  Vocabulary,
+} from "./types.js";
 
 /**
  * index.ts — the rule-system registry (ADR-0019). Asked whenever something
@@ -20,6 +27,13 @@ export function ruleSystem(id?: string): RuleSystemModule {
   return (
     RULE_SYSTEMS.find((s) => s.id === id) ?? RULE_SYSTEMS.find((s) => s.id === DEFAULT_SYSTEM)!
   );
+}
+
+/** #134 — what the scenario checker is told about a book's system: what a
+ *  player character is called, and the sections only its books have. */
+export function scenarioTerms(id?: string): ScenarioTerms {
+  const r = ruleSystem(id);
+  return { character: r.vocabulary.character, sections: r.books?.sections ?? [] };
 }
 
 /** Whether an id names a registered system. */

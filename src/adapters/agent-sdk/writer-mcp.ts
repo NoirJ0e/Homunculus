@@ -16,8 +16,12 @@ import type { BookSeed } from "../../ports/writing-job-store.js";
  */
 export const WRITER_TOOLS = ["mcp__writer__write_book"] as const;
 
-/** Systems the prep agents can write a book for today. */
-export const WRITABLE = RULE_SYSTEMS.filter((r) => r.capabilities.writeBooks);
+/** Systems the prep agents can write a book for today: those with books (#134). */
+export const WRITABLE = RULE_SYSTEMS.filter((r) => r.books !== undefined);
+
+/** Tones to give as examples: 「黑色侦探」, then each writable system's genre. */
+export const toneExamples = () =>
+  ["黑色侦探", ...WRITABLE.map((r) => r.vocabulary.genre)].map((t) => `「${t}」`).join("");
 
 export function writerTools(
   write: (seed: BookSeed, mode: "quick" | "full") => string,
@@ -29,7 +33,7 @@ export function writerTools(
       {
         system: z.enum(WRITABLE.map((r) => r.id) as [RuleSystem, ...RuleSystem[]]),
         premise: z.string().describe("一句话前提：这本讲什么。也是书架上的一句话介绍，不剧透。"),
-        tone: z.string().describe("基调 / 类型（如「黑色侦探」「克系恐怖」）"),
+        tone: z.string().describe(`基调 / 类型（如${toneExamples()}）`),
         desiredClimax: z.string().describe("期望的高潮一拍"),
         era: z
           .string()

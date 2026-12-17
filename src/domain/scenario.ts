@@ -1,3 +1,5 @@
+import type { RuleSystem } from "./campaign.js";
+
 /**
  * scenario.ts — an investigation scenario as a SITUATION, not a plot (ADR-0017).
  *
@@ -173,12 +175,20 @@ export interface ProactiveNode {
   readonly delivers: readonly string[];
 }
 
+/** A moment planted on a node — the items of a system section (CoC's 恐怖时刻). */
 export interface HorrorBeat {
   readonly id: string;
   readonly text: string;
   /** The node it happens at. */
   readonly at: string;
 }
+
+/**
+ * #134 — a section only some rule systems' books have (ADR-0019 写本): CoC's
+ * horror beats. Which system's books have which is `src/rules`' to say; a
+ * book of that system must write it, other books never do.
+ */
+export type SystemSectionName = "horror";
 
 export interface Ending {
   readonly id: string;
@@ -212,7 +222,8 @@ export interface Hook {
 
 export interface Scenario {
   readonly title: string;
-  readonly system: "coc7";
+  /** The book's rule system (#134: any of them, not only CoC). */
+  readonly system: RuleSystem;
   readonly tone: string;
   readonly public: PublicPart;
   readonly truth: Truth;
@@ -222,7 +233,8 @@ export interface Scenario {
   readonly locations: readonly Location[];
   readonly clocks: readonly Clock[];
   readonly proactive: readonly ProactiveNode[];
-  readonly horror: readonly HorrorBeat[];
+  /** A system section (#134): CoC's 恐怖时刻; absent from other systems' books. */
+  readonly horror?: readonly HorrorBeat[];
   readonly endings: readonly Ending[];
   /** The nodes open from the first scene. */
   readonly opening: readonly string[];

@@ -180,7 +180,7 @@ function Map({ view: { scenario: s, ledger } }: { view: ScenarioView }) {
           <div key={l.id} className="mt-2">
             <p className={lost.has(l.id) ? "text-subtle line-through" : "font-medium"}>{l.name}</p>
             <p className="text-muted">{l.description}</p>
-            {s.horror
+            {(s.horror ?? [])
               .filter((h) => h.at === l.id)
               .map((h) => (
                 <p key={h.id} className="text-danger">

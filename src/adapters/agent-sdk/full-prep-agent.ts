@@ -4,7 +4,7 @@ import {
   buildRedTeamPrompt,
   buildStagePrompt,
   buildTruthJudgePrompt,
-  FULL_PREP_STAGES,
+  fullPrepStages,
   mergeRedTeam,
   parseTruthPick,
   RED_TEAM_ROLES,
@@ -25,11 +25,12 @@ import {
 import { createPrepMcpServer, prepTools, type PrepToolOptions } from "./prep-mcp.js";
 import type { PrepSeed } from "./prep-prompt.js";
 import { runOnce } from "./run-query.js";
+import { ruleSystem } from "../../rules/index.js";
 import type { PrepReport } from "../../ports/scenario-store.js";
 
 /**
  * full-prep-agent.ts — the LIVE full-prep relay (ADR-0017, #99): each stage
- * of {@link FULL_PREP_STAGES} is one query() on the shared draft, holding only
+ * of {@link fullPrepStages} is one query() on the shared draft, holding only
  * its own tools; the red team's report is handed to the reviser. HITL glue
  * like `prep-agent.ts`. Resolves `undefined` if the editor never handed a
  * scenario past the checker.
@@ -68,7 +69,9 @@ export function createFullPrep(
   } = {},
 ): FullPrep {
   return async (seed, onStage) => {
-    const prep = new ScenarioPrep();
+    const prep = new ScenarioPrep(seed.system);
+    // #134 — the book's system's relay: its words, its own sections.
+    const relay = fullPrepStages(seed.system);
     let done: Scenario | undefined;
     let redTeam = "";
     // #121 — the report, kept with the 母本 (it used to go nowhere).
@@ -127,15 +130,15 @@ export function createFullPrep(
       stages.push({ label, seconds: Math.round((Date.now() - started) / 1000) });
       started = Date.now();
     };
-    for (const [i, stage] of FULL_PREP_STAGES.entries()) {
-      if (i > 0) finishStage(FULL_PREP_STAGES[i - 1]!.label);
-      opts.onStage?.(stage, i, FULL_PREP_STAGES.length);
-      onStage?.(stage.label, i + 1, FULL_PREP_STAGES.length);
+    for (const [i, stage] of relay.entries()) {
+      if (i > 0) finishStage(relay[i - 1]!.label);
+      opts.onStage?.(stage, i, relay.length);
+      onStage?.(stage.label, i + 1, relay.length);
       const toolOpts = { only: stage.sections, check: stage.check, finish: stage.finish };
 
       if (stage.id === "truth") {
         // #104 — several authors draft the truth independently; a judge picks.
-        const drafts = Array.from({ length: TRUTH_DRAFTS }, () => new ScenarioPrep());
+        const drafts = Array.from({ length: TRUTH_DRAFTS }, () => new ScenarioPrep(seed.system));
         await Promise.all(
           drafts.map((d, k) =>
             run(
@@ -224,7 +227,7 @@ export function createFullPrep(
         audit = await run(
           stage,
           prep,
-          buildConsistencyAuditPrompt(prep.render()),
+          buildConsistencyAuditPrompt(seed.system, prep.render()),
           "请校对。",
           "none",
           1,
@@ -232,7 +235,7 @@ export function createFullPrep(
         ).catch((e) => (notes.push(`一致性校对出错：${String(e)}`), ""));
         if (!audit.trim()) notes.push("一致性校对没有返回结果，主编没拿到校对清单。");
         opts.onReport?.("audit", audit);
-        if (auditFound(audit)) extra = consistencyFixBrief(audit);
+        if (auditFound(audit)) extra = consistencyFixBrief(seed.system, audit);
       }
       await run(
         stage,
@@ -242,7 +245,7 @@ export function createFullPrep(
         toolOpts,
       );
     }
-    finishStage(FULL_PREP_STAGES.at(-1)!.label);
+    finishStage(relay.at(-1)!.label);
     // The editor ran out of time but the draft already passes: take it.
     if (!done && prep.check().ok) {
       done = prep.scenario();
@@ -300,7 +303,7 @@ export function createRehearsal(
       const q = await chat(buildInterrogatorPrompt(s, npcId), heard, asker);
       asker = q.session ?? asker;
       const question = spokenLine(q.text);
-      lines.push(`调查员：${question}`);
+      lines.push(`${ruleSystem(s.system).vocabulary.character}：${question}`);
       const a = await chat(buildNpcActorPrompt(s, npcId, variant), question, actor);
       actor = a.session ?? actor;
       heard = spokenLine(a.text);
@@ -308,7 +311,7 @@ export function createRehearsal(
     }
     const verdict = (
       await chat(
-        "你是挑刺的老 KP，在检查一份模组里的人物写得好不好。",
+        `你是挑刺的老 ${ruleSystem(s.system).vocabulary.host}，在检查一份模组里的人物写得好不好。`,
         buildRehearsalJudgePrompt(s, npcId, lines.join("\n")),
         undefined,
         opts.judgeModel ?? opts.model,

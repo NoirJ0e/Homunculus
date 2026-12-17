@@ -1,14 +1,20 @@
 import { describe, expect, test } from "vite-plus/test";
-import { buildStagePrompt, FULL_PREP_STAGES } from "../src/adapters/agent-sdk/full-prep-plan.js";
+import { buildStagePrompt, fullPrepStages } from "../src/adapters/agent-sdk/full-prep-plan.js";
 import { prepTools } from "../src/adapters/agent-sdk/prep-mcp.js";
 import { ScenarioPrep } from "../src/runtime/scenario-prep.js";
 
 // ADR-0017 / #99 — full prep: a relay of specialists on one draft.
 
-const seed = { premise: "钢琴师失踪", tone: "上海克系", desiredClimax: "废船召唤" };
+const FULL_PREP_STAGES = fullPrepStages("coc7");
+const seed = {
+  system: "coc7" as const,
+  premise: "钢琴师失踪",
+  tone: "上海克系",
+  desiredClimax: "废船召唤",
+};
 const toolsOf = (i: number) => {
   const st = FULL_PREP_STAGES[i]!;
-  return prepTools(new ScenarioPrep(), () => {}, {
+  return prepTools(new ScenarioPrep("coc7"), () => {}, {
     only: st.sections,
     check: st.check,
     finish: st.finish,
@@ -119,10 +125,10 @@ describe("#104 the truth tournament", () => {
 
   test("the winning draft becomes the shared one", async () => {
     const { SCENARIO } = await import("./fixtures/scenario.js");
-    const winner = new ScenarioPrep();
+    const winner = new ScenarioPrep("coc7");
     winner.write("title", "胜出稿");
     winner.write("truth", SCENARIO.truth);
-    const shared = new ScenarioPrep();
+    const shared = new ScenarioPrep("coc7");
     shared.write("title", "旧稿");
     shared.write("tone", "旧基调");
     shared.adopt(winner);

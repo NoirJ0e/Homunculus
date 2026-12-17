@@ -1,8 +1,11 @@
+import { ruleSystem } from "../../rules/index.js";
+
 /**
  * dm-prompt.ts — pure assembly of the DM's Agent-SDK system prompt (ADR-0010).
  *
  * Kept pure + tested so the load-bearing tool protocol (narrate → nominate, #52
  * 串行点名) and the cast are guaranteed present regardless of how the runtime wires up.
+ * The words are the campaign's system's (#134; absent: the default system's).
  */
 export interface DmCastMember {
   readonly actorId: string;
@@ -26,14 +29,16 @@ export interface DmPromptInput {
 
 /** ADR-0017 #94 — how the DM runs the campaign's scenario (a situation, not a
  *  plot) through its tools. */
-function scenarioSection(): readonly string[] {
+function scenarioSection(system?: string): readonly string[] {
+  // #134 — what a place card holds besides its clues: the system's own beats.
+  const own = (ruleSystem(system).books?.sections ?? []).map((s) => `、有没有预埋的${s.label}`);
   return [
     "## 团本：你主持的是一个局面，不是一条剧情线",
     "- 上面的团本给了你真相、硬事实、核心结论和人物/地点索引。细节不在这里，用工具查：",
     "  - `npc_card(id)`：玩家和某人打交道前查——重要还是次要、动机、资源、秘密、知道什么、撒什么谎、遇到什么会怎样反应、能从他身上得到哪些线索。",
     "- **团本里的重要人物各有自己的扮演者**（团本的人物表里写明了谁是重要人物）。玩家去见他、他找上门、或者他就在玩家到的地方时，先 `summon_npc(id, sceneId)` 让他到场，再用 `nominate(sceneId, id, desc)` 让他开口——他自己守秘密、自己撒谎、被证据逼到墙角自己松口，**你绝不替他说台词**。他不占每轮的点名名额，想让他说话时随时点他。他离开或玩家离开时 `dismiss_npc(id)`。次要人物照旧由你在叙事里代言。",
     "- 有的人物是哪一种人要看场上情况（npc_card 会列出分支，比如「检定成功：热情友好；失败：索贿后反悔」）：先照情况喊检定或观察局势，再用 `settle_npc(id, variant)` 定下，然后才召他上场。",
-    "  - `place_card(id)`：玩家到某个地方时查——这里有什么、有哪些线索、有没有预埋的恐怖时刻。",
+    `  - \`place_card(id)\`：玩家到某个地方时查——这里有什么、有哪些线索${own.join("")}。`,
     "  - `discover_clue(id)`：玩家拿到一条线索时按 id 记下；返回它指向的结论进度、它把调查引向哪里。",
     "  - `gap_view()`：觉得玩家卡住时查——每个核心结论还差哪些线索、在哪。",
     "- **没有「下一场景」**：玩家可以按任何顺序去任何地方、找任何人。不要把他们拽回你以为的路线。",
@@ -113,8 +118,8 @@ export function buildDmSystemPrompt(input: DmPromptInput): string {
     "",
     ...difficultySection(input.system),
     "",
-    ...scenarioSection(),
-    "- 这是一场持续进行的牌局：每一拍之后都继续主持，直到外部停止你。达成结局之后也继续——主持余波、让玩家收尾，但不要再为结局已定的事翻案，也不要再编新的真相、幕后黑手或悬念（后日谈只讲结局里已有的事和调查员自己的去向）。",
+    ...scenarioSection(input.system),
+    `- 这是一场持续进行的牌局：每一拍之后都继续主持，直到外部停止你。达成结局之后也继续——主持余波、让玩家收尾，但不要再为结局已定的事翻案，也不要再编新的真相、幕后黑手或悬念（后日谈只讲结局里已有的事和${ruleSystem(input.system).vocabulary.character}自己的去向）。`,
   ].join("\n");
 }
 

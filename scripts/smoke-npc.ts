@@ -28,7 +28,7 @@ for (const [kind, identity] of [
   ],
 ] as const) {
   const t0 = Date.now();
-  const out = await npcGenerate({ system: buildNpcSystemPrompt(kind, identity), prompt });
+  const out = await npcGenerate({ system: buildNpcSystemPrompt("coc7", kind, identity), prompt });
   console.log(`[${kind} ${Date.now() - t0}ms]:`, out);
 }
 process.exit(0);

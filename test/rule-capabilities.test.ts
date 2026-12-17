@@ -2,15 +2,20 @@ import { describe, expect, test } from "vite-plus/test";
 import { RULE_SYSTEMS } from "../src/rules/index.js";
 import { prepBlocksStart } from "../src/runtime/prep-coordinator.js";
 
-// ADR-0019 #130 — what a system can do is the system's to say; writing books,
-// the vault, seating and staged chargen all ask it.
+// ADR-0019 #130 — what a system can do is the system's to say; the vault,
+// seating and staged chargen ask it. Writing books asks whether it has a
+// books module (#134).
 
 describe("capabilities", () => {
-  test("CoC7 has books written for it, keeps a vault, seats vault cards, builds in stages; D&D5e none yet", () => {
+  test("CoC7 keeps a vault, seats vault cards, builds in stages; D&D5e none yet", () => {
     expect(RULE_SYSTEMS.map((r) => [r.id, r.capabilities])).toEqual([
-      ["coc7", { writeBooks: true, vault: true, seat: true, stagedChargen: true }],
-      ["dnd5e", { writeBooks: false, vault: false, seat: false, stagedChargen: false }],
+      ["coc7", { vault: true, seat: true, stagedChargen: true }],
+      ["dnd5e", { vault: false, seat: false, stagedChargen: false }],
     ]);
+  });
+
+  test("#134 CoC7 has books written for it; D&D5e has no books module yet", () => {
+    expect(RULE_SYSTEMS.filter((r) => r.books).map((r) => r.id)).toEqual(["coc7"]);
   });
 });
 
