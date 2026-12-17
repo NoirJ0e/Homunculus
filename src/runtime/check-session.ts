@@ -7,8 +7,9 @@ import type { HumanTurn } from "../ports/human-inbox.js";
  *
  * The `/check` control surface is the HUMAN trigger: the AIDM declared the WHAT
  * via `call_check` (a pending check on the actor); `/check` injects the HOW
- * (advantage) and pulls the trigger by pushing a `{kind:"roll"}` HumanTurn into
- * the channel's live AIDM session inbox, where the engine resolves it via BCDice.
+ * (the extra dice its rule system offers, #133) and pulls the trigger by pushing
+ * a `{kind:"roll"}` HumanTurn into the channel's live AIDM session inbox, where
+ * the engine resolves it via BCDice.
  *
  * The session inbox (a `PushInbox`) lives inside the AIDM runner (live HITL glue).
  * To keep the handler headless-testable and the engine pure, the runner registers
@@ -30,7 +31,7 @@ export interface CheckSessionHandle {
    * Register a player's HARD REQUEST for a check that does not yet exist (#54):
    * `/check 侦查` with nothing pending. Backed by `Referee.requestCheck`, it is
    * forced in front of the DM (via `nominate`) until answered — the floor against
-   * 「我明确要检定却被无视」. The DM still sets the DC.
+   * 「我明确要检定却被无视」. The DM still sets the difficulty.
    */
   requestCheck(actor: ActorId, skill: string): void;
 }

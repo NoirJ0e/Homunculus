@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
-import { findSkill, SKILLS } from "../src/domain/skills.js";
+import { findSkill } from "../src/domain/skills.js";
+import { RULE_SYSTEMS, ruleSystem } from "../src/rules/index.js";
 import {
   ExactSkillResolver,
   JevSkillResolver,
@@ -13,31 +14,34 @@ import { FakeSubstrate } from "../src/adapters/memory/fake-substrate.js";
 import { dmTools } from "../src/adapters/agent-sdk/engine-mcp.js";
 import type { SkillResolverPort } from "../src/ports/skill-resolver.js";
 
+const COC7 = ruleSystem("coc7").checks.skills;
+const DND5E = ruleSystem("dnd5e").checks.skills;
+
 // #81 — a check names a STANDARD entry of the system; an unlisted skill rolls
 // its rulebook base, and a name nothing can place is refused (never 0).
 
 describe("standard vocabulary — exact spellings", () => {
   test("zh / en / id / sheet variants / abbreviations all find the entry", () => {
     for (const t of ["侦查", "Spot Hidden", "spot_hidden", "侦察", "侦查检定", " spot hidden "])
-      expect(findSkill("coc7", t)?.id).toBe("spot_hidden");
-    expect(findSkill("coc7", "图书馆")?.zh).toBe("图书馆使用");
-    expect(findSkill("coc7", "跟踪")?.zh).toBe("追踪");
-    expect(findSkill("coc7", "手枪")?.zh).toBe("射击（手枪）");
-    expect(findSkill("coc7", "射击(手枪)")?.zh).toBe("射击（手枪）"); // NFKC
-    expect(findSkill("coc7", "roll str")?.zh).toBe("力量");
-    expect(findSkill("coc7", "灵感")?.zh).toBe("智力");
-    expect(findSkill("dnd5e", "prc")?.zh).toBe("察觉");
-    expect(findSkill("dnd5e", "dex save")?.zh).toBe("敏捷豁免");
+      expect(findSkill(COC7, t)?.id).toBe("spot_hidden");
+    expect(findSkill(COC7, "图书馆")?.zh).toBe("图书馆使用");
+    expect(findSkill(COC7, "跟踪")?.zh).toBe("追踪");
+    expect(findSkill(COC7, "手枪")?.zh).toBe("射击（手枪）");
+    expect(findSkill(COC7, "射击(手枪)")?.zh).toBe("射击（手枪）"); // NFKC
+    expect(findSkill(COC7, "roll str")?.zh).toBe("力量");
+    expect(findSkill(COC7, "灵感")?.zh).toBe("智力");
+    expect(findSkill(DND5E, "prc")?.zh).toBe("察觉");
+    expect(findSkill(DND5E, "dex save")?.zh).toBe("敏捷豁免");
   });
 
   test("a meaning-level synonym is NOT an exact spelling (that is the judge's job)", () => {
-    expect(findSkill("coc7", "目击")).toBeUndefined();
-    expect(findSkill("coc7", "")).toBeUndefined();
+    expect(findSkill(COC7, "目击")).toBeUndefined();
+    expect(findSkill(COC7, "")).toBeUndefined();
   });
 
   test("ids are unique per system", () => {
-    for (const list of Object.values(SKILLS))
-      expect(new Set(list.map((e) => e.id)).size).toBe(list.length);
+    for (const { checks } of RULE_SYSTEMS)
+      expect(new Set(checks.skills.map((e) => e.id)).size).toBe(checks.skills.length);
   });
 });
 
@@ -80,7 +84,7 @@ describe("skill resolvers", () => {
     expect(res.ok && res.entry.zh).toBe("侦查");
     // One Choice question: every standard entry + "none", the GM's words as state.
     const body = calls[0] as { questions: { skill: { criteria: object } }; state: string[] };
-    expect(Object.keys(body.questions.skill.criteria)).toHaveLength(SKILLS.coc7.length + 1);
+    expect(Object.keys(body.questions.skill.criteria)).toHaveLength(COC7.length + 1);
     expect(body.state).toContain("目击");
   });
 
@@ -169,18 +173,16 @@ describe("CoC7 values — an unlisted skill rolls its base, never 0", () => {
 
 describe("call_check — the DM names a standard entry or is refused", () => {
   const p = actorId("npc-tie");
-  function setup(resolver: SkillResolverPort) {
+  function setup(resolver: SkillResolverPort, system: "coc7" | "dnd5e" = "coc7") {
     const referee = new Referee({ aidmId: actorId("aidm"), substrate: new FakeSubstrate() });
-    const tool = dmTools(referee, { system: "coc7", resolver }).find(
-      (t) => t.name === "call_check",
-    )!;
+    const tool = dmTools(referee, { system, resolver }).find((t) => t.name === "call_check")!;
     const call = (args: object) => tool.handler(args as never, undefined as never);
     return { referee, call };
   }
 
   test("a placeable name is registered under its standard name", async () => {
     const judge: SkillResolverPort = {
-      resolve: async () => ({ ok: true, entry: findSkill("coc7", "侦查")!, via: "judge" }),
+      resolve: async () => ({ ok: true, entry: findSkill(COC7, "侦查")!, via: "judge" }),
     };
     const { referee, call } = setup(judge);
     const out = await call({ actor: p, skill: "目击" });
@@ -197,7 +199,7 @@ describe("call_check — the DM names a standard entry or is refused", () => {
   });
 
   test("attacks are not checks: the attack name passes through", async () => {
-    const { referee, call } = setup(new ExactSkillResolver());
+    const { referee, call } = setup(new ExactSkillResolver(), "dnd5e");
     await call({ actor: p, skill: "长剑", mode: "attack", difficulty: "13" });
     expect(referee.pendingCheckFor(p)?.skill).toBe("长剑");
   });

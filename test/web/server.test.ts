@@ -222,14 +222,14 @@ describe("Web substrate — control actions", () => {
 
   test("a well-formed command reaches the router with its route and options", async () => {
     const { commands, url } = await boot();
-    expect(
-      (await command(url, { name: "check", options: { advantage: "advantage" } })).status,
-    ).toBe(204);
+    expect((await command(url, { name: "check", options: { modifier: "bonus" } })).status).toBe(
+      204,
+    );
     expect((await command(url, { name: "start-game" })).status).toBe(204);
     expect(commands).toEqual([
       {
         route: { campaign: camp, scene, player: "p-test" },
-        command: { name: "check", options: { advantage: "advantage" } },
+        command: { name: "check", options: { modifier: "bonus" } },
       },
       {
         route: { campaign: camp, scene, player: "p-test" },

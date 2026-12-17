@@ -35,6 +35,7 @@ import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
 import { LOBBY, VAULT, type ShelfBookView, type WritingJobView } from "./adapters/web/protocol.js";
 import { FileCardVault } from "./adapters/store/file-card-vault.js";
 import { vaultCardView } from "./adapters/web/card-view.js";
+import { checkView } from "./adapters/web/check-view.js";
 import { FilePlayerStore } from "./adapters/store/file-player-store.js";
 import { createIdentity } from "./runtime/identity.js";
 import type { CardVault } from "./ports/card-vault.js";
@@ -289,12 +290,12 @@ const runners = makeRunners({
   },
   say,
   makeSubstrate: (campaign, speakers) => new WebSubstrate(hub, campaign, speakers),
-  onAwaiting: (room, a: ActorId | undefined, check) => {
+  onAwaiting: (room, a: ActorId | undefined, check, system) => {
     hub.publish(room, {
       kind: "waiting",
       actors: a === undefined ? [] : [a],
-      // Skill + mode only: the difficulty stays the DM's (players don't see DCs).
-      ...(check && { check: { skill: check.skill, ...(check.mode && { mode: check.mode }) } }),
+      // In the system's words; the difficulty stays the DM's (players don't see DCs).
+      ...(check && { check: checkView(system, check) }),
     });
   },
   humanSeat: { id: actorId(cfg.humanId), username: cfg.humanName },
@@ -533,6 +534,7 @@ const commandSet = createCommandSet({
     sessionFor: (room) => checkSessions.get(room),
     resolveActor: (invokerId) => actorId(invokerId),
     reply,
+    modifiers: (event) => ruleSystem(systemFor(event)).checks.modifiers,
     resolveSkill: async (event, text) => {
       const system = systemFor(event);
       const res = await skillResolver.resolve(system, text);

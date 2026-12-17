@@ -1,12 +1,14 @@
 import type { Check } from "./types.ts";
 
-/** The pending check: the player pulls the trigger themselves (ADR-0013). */
+/** The pending check: the player pulls the trigger themselves (ADR-0013). The
+ *  kind of roll and the extra-dice buttons are the campaign's system's (#133:
+ *  CoC 奖励骰/惩罚骰, D&D 优势/劣势) — the page knows none of them. */
 export function CheckCard({
   check,
   onRoll,
 }: {
   check: Check;
-  onRoll: (advantage?: "advantage" | "disadvantage") => void;
+  onRoll: (modifier?: string) => void;
 }) {
   return (
     <section
@@ -14,8 +16,7 @@ export function CheckCard({
       className="mb-2 grid grid-cols-3 gap-2 rounded border border-accent/40 bg-accent/10 px-4 py-3 md:flex md:items-center md:gap-3"
     >
       <span className="col-span-3 md:flex-1">
-        {check.mode === "attack" ? "攻击" : "检定"}：
-        <strong className="text-accent-text">{check.skill}</strong>
+        {check.label}：<strong className="text-accent-text">{check.skill}</strong>
       </span>
       <button
         onClick={() => onRoll()}
@@ -23,18 +24,15 @@ export function CheckCard({
       >
         掷骰
       </button>
-      <button
-        onClick={() => onRoll("advantage")}
-        className="rounded border border-accent/60 px-3 py-2 hover:bg-accent/20"
-      >
-        优势
-      </button>
-      <button
-        onClick={() => onRoll("disadvantage")}
-        className="rounded border border-accent/60 px-3 py-2 hover:bg-accent/20"
-      >
-        劣势
-      </button>
+      {check.modifiers.map((m) => (
+        <button
+          key={m.id}
+          onClick={() => onRoll(m.id)}
+          className="rounded border border-accent/60 px-3 py-2 hover:bg-accent/20"
+        >
+          {m.label}
+        </button>
+      ))}
     </section>
   );
 }

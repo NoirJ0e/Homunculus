@@ -1,6 +1,6 @@
 /**
- * BcdiceDice — the BCDice-backed DicePort (ADR-0013), CoC7 path (#40) + D&D5e
- * path (#42).
+ * BcdiceDice — the BCDice-backed DicePort (ADR-0013): the card's rule system
+ * composes the command and reads the verdict (#133) — CoC7 (#40) and D&D5e (#42).
  *
  * The adapter depends on an injected `BcdiceEvaluator` seam (same shape as the
  * HttpSealDice/HttpClient pattern), so these unit tests stay deterministic
@@ -96,21 +96,21 @@ describe("BcdiceDice — CoC7", () => {
     expect(r.detail).toContain("失败");
   });
 
-  test("difficulty bands collapse the threshold (hard→⌊/2⌋, extreme→⌊/5⌋)", async () => {
+  test("difficulty bands ride on the command (CC<=skill h / e): BCDice halves / fifths it", async () => {
     let cmd = "";
     const hard = new BcdiceDice(
       cardsOf(coc7({ 侦查: 61 })),
       stubEval(evResult({}), (_s, c) => (cmd = c)),
     );
     await hard.roll({ actorId: p1, skill: "侦查", difficulty: "hard" });
-    expect(cmd).toBe("CC<=30");
+    expect(cmd).toBe("CC<=61h");
 
     const extreme = new BcdiceDice(
       cardsOf(coc7({ 侦查: 61 })),
       stubEval(evResult({}), (_s, c) => (cmd = c)),
     );
     await extreme.roll({ actorId: p1, skill: "侦查", difficulty: "extreme" });
-    expect(cmd).toBe("CC<=12");
+    expect(cmd).toBe("CC<=61e");
   });
 
   test("#81 an unlisted STANDARD skill rolls its rulebook base, not 0", async () => {
@@ -149,6 +149,54 @@ describe("BcdiceDice — CoC7", () => {
     );
     const r = await dice.roll({ actorId: p1, skill: "侦查" });
     expect(r.total).toBe(100);
+  });
+
+  // #133 — a bonus / penalty die is a second tens die (BCDice `CC(±1)`): the
+  // bonus keeps the lower d100, the penalty the higher — the outcome changes.
+  const twoTens = (over: Partial<BcdiceEval>) =>
+    evResult({
+      detailedRands: [
+        { kind: "tens_d10", sides: 10, value: 70 },
+        { kind: "tens_d10", sides: 10, value: 10 },
+        { kind: "normal", sides: 10, value: 4 },
+      ],
+      ...over,
+    });
+
+  test("a bonus die: CC(1), keeps the lower d100 (74/14 → 14), a hard success", async () => {
+    let cmd = "";
+    const dice = new BcdiceDice(
+      cardsOf(coc7({ 侦查: 60 })),
+      stubEval(twoTens({ success: true }), (_s, c) => (cmd = c)),
+    );
+    const r = await dice.roll({ actorId: p1, skill: "侦查", modifier: "bonus" });
+    expect(cmd).toBe("CC(1)<=60");
+    expect(r.total).toBe(14);
+    expect(r.tier).toBe("hard");
+    expect(r.detail).toBe("CC(1)<=60 → 74/14 → 14 → 困难成功（侦查）");
+  });
+
+  test("a penalty die: CC(-1), keeps the higher d100 (74/14 → 74), a failure", async () => {
+    let cmd = "";
+    const dice = new BcdiceDice(
+      cardsOf(coc7({ 侦查: 60 })),
+      stubEval(twoTens({ failure: true }), (_s, c) => (cmd = c)),
+    );
+    const r = await dice.roll({ actorId: p1, skill: "侦查", modifier: "penalty" });
+    expect(cmd).toBe("CC(-1)<=60");
+    expect(r.total).toBe(74);
+    expect(r.success).toBe(false);
+    expect(r.tier).toBe("fail");
+  });
+
+  test("a bonus die on a hard check: CC(1)<=60h", async () => {
+    let cmd = "";
+    const dice = new BcdiceDice(
+      cardsOf(coc7({ 侦查: 60 })),
+      stubEval(twoTens({ success: true }), (_s, c) => (cmd = c)),
+    );
+    await dice.roll({ actorId: p1, skill: "侦查", difficulty: "hard", modifier: "bonus" });
+    expect(cmd).toBe("CC(1)<=60h");
   });
 
   test("no sheet → throws", async () => {
@@ -341,7 +389,7 @@ describe("BcdiceDice — D&D5e ability check (AR)", () => {
   });
 });
 
-describe("BcdiceDice — D&D5e advantage / disadvantage", () => {
+describe("BcdiceDice — D&D5e advantage / disadvantage (the system's modifiers)", () => {
   test("advantage: chosen d20 = max of the two; A suffix in command", async () => {
     let cmd = "";
     const sheet = dnd5eSheet({
@@ -357,7 +405,7 @@ describe("BcdiceDice — D&D5e advantage / disadvantage", () => {
       actorId: p1,
       skill: "潜行",
       difficulty: "dc12",
-      advantage: "advantage",
+      modifier: "advantage",
     });
 
     expect(cmd).toContain("A"); // advantage suffix
@@ -379,7 +427,7 @@ describe("BcdiceDice — D&D5e advantage / disadvantage", () => {
       actorId: p1,
       skill: "察觉",
       difficulty: "dc15",
-      advantage: "disadvantage",
+      modifier: "disadvantage",
     });
 
     expect(cmd).toContain("D");
@@ -446,9 +494,51 @@ describe("BcdiceDice — D&D5e attack (AT)", () => {
       skill: "攻击",
       difficulty: "15",
       mode: "attack",
-      advantage: "advantage",
+      modifier: "advantage",
     });
 
     expect(cmd).toMatch(/AT[+-]?\d*>=\d+A$/);
+  });
+
+  test("#133 attack vs AC with advantage: AT±mod>=AC A, the higher d20 + mod, a hit", async () => {
+    let cmd = "";
+    const sheet = dnd5eSheet({
+      attributes: { 力量: 18, 敏捷: 10, 体质: 10, 智力: 10, 感知: 10, 魅力: 10 },
+      level: 1,
+      proficiencies: ["攻击"],
+    });
+    const dice = new BcdiceDice(
+      cardsOf(sheet),
+      stubEval(dnd5eEvAdvantage({ success: true }, 5, 13), (_s, c) => (cmd = c)),
+    );
+
+    const r = await dice.roll({
+      actorId: p1,
+      skill: "攻击",
+      difficulty: "AC 16",
+      mode: "attack",
+      modifier: "advantage",
+    });
+
+    expect(cmd).toBe("AT+6>=16A"); // 力量 18 → +4, proficient pb +2; AC 16
+    expect(r.total).toBe(19); // max(5,13) + 6
+    expect(r.success).toBe(true);
+    expect(r.tier).toBe("hit");
+    expect(r.detail).toContain("命中");
+  });
+
+  test("#133 a missed attack is a miss; a natural 20 a crit", async () => {
+    const sheet = dnd5eSheet({});
+    const miss = new BcdiceDice(cardsOf(sheet), stubEval(dnd5eEv({ failure: true }, 4)));
+    const r = await miss.roll({ actorId: p1, skill: "攻击", difficulty: "15", mode: "attack" });
+    expect(r.tier).toBe("miss");
+    expect(r.detail).toContain("未命中");
+
+    const crit = new BcdiceDice(
+      cardsOf(sheet),
+      stubEval(dnd5eEv({ success: true, critical: true }, 20)),
+    );
+    const c = await crit.roll({ actorId: p1, skill: "攻击", difficulty: "15", mode: "attack" });
+    expect(c.tier).toBe("crit");
   });
 });

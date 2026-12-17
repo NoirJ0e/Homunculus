@@ -4,7 +4,15 @@ import { coc7 } from "./coc7/index.js";
 import { dnd5e } from "./dnd5e/index.js";
 import type { RuleSystemModule } from "./types.js";
 
-export type { RuleSystemModule, SheetModule } from "./types.js";
+export type {
+  CheckModifier,
+  CheckModule,
+  CheckOutcome,
+  CheckSpec,
+  Difficulty,
+  RuleSystemModule,
+  SheetModule,
+} from "./types.js";
 
 /**
  * index.ts — the rule-system registry (ADR-0019). Asked whenever something

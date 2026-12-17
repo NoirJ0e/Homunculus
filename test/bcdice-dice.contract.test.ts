@@ -38,6 +38,28 @@ describe("BcdiceDice — real bcdice CoC7 contract", () => {
     expect(typeof r.success).toBe("boolean");
     expect(r.detail).toContain("CC<=99");
   });
+
+  // #133 — the bonus / penalty die reach BCDice (`CC(±1)`), and the d100 we
+  // read back is the one BCDice judged (success ⇔ it lands ≤ the skill).
+  test("bonus and penalty dice: CC(±1), the kept d100 is the one BCDice judged", async () => {
+    const dice = new BcdiceDice(cardsOf(coc7({ 侦查: 60 })), new LibBcdiceEvaluator());
+    for (const modifier of ["bonus", "penalty"]) {
+      for (let i = 0; i < 80; i++) {
+        const r = await dice.roll({ actorId: p1, skill: "侦查", modifier });
+        expect(r.detail).toContain(modifier === "bonus" ? "CC(1)<=60" : "CC(-1)<=60");
+        expect(r.success).toBe(r.total <= 60);
+      }
+    }
+  });
+
+  test("a hard check keeps the skill as BCDice's target and succeeds only at half", async () => {
+    const dice = new BcdiceDice(cardsOf(coc7({ 侦查: 60 })), new LibBcdiceEvaluator());
+    for (let i = 0; i < 80; i++) {
+      const r = await dice.roll({ actorId: p1, skill: "侦查", difficulty: "hard" });
+      expect(r.detail).toContain("CC<=60h");
+      expect(r.success).toBe(r.total <= 30);
+    }
+  });
 });
 
 // ── D&D5e contract tests (#42) ──────────────────────────────────────────────
@@ -91,7 +113,7 @@ describe("BcdiceDice — real bcdice D&D5e contract", () => {
         actorId: p1,
         skill: "察觉",
         difficulty: `dc${dc}`,
-        advantage: "advantage",
+        modifier: "advantage",
       });
 
       // total = max_d20 + mod; max_d20 ≥ 1
@@ -112,7 +134,7 @@ describe("BcdiceDice — real bcdice D&D5e contract", () => {
         actorId: p1,
         skill: "察觉",
         difficulty: `dc${dc}`,
-        advantage: "disadvantage",
+        modifier: "disadvantage",
       });
 
       expect(r.total).toBeGreaterThanOrEqual(1 + mod);
@@ -141,9 +163,30 @@ describe("BcdiceDice — real bcdice D&D5e contract", () => {
       // d20 + 0 = 1..20
       expect(r.total).toBeGreaterThanOrEqual(1);
       expect(r.total).toBeLessThanOrEqual(20);
-      expect(r.detail).toMatch(/大成功|大失败|暴击|成功|失败/);
+      expect(r.detail).toMatch(/大成功|大失败|暴击|命中/);
       // success ⇔ total ≥ AC (BCDice is authoritative)
       expect(r.success).toBe(r.total >= ac);
+    }
+  });
+
+  test("#133 attack vs AC with advantage: AT…A, the higher d20 decides the hit", async () => {
+    const ac = 12;
+    const sheet: CharacterSheet = {
+      system: "dnd5e",
+      attributes: { 力量: 10, 敏捷: 10, 体质: 10, 智力: 10, 感知: 10, 魅力: 10 },
+    };
+    const dice = new BcdiceDice(cardsOf(sheet), new LibBcdiceEvaluator());
+    for (let i = 0; i < 40; i++) {
+      const r = await dice.roll({
+        actorId: p1,
+        skill: "攻击",
+        difficulty: `${ac}`,
+        mode: "attack",
+        modifier: "advantage",
+      });
+      expect(r.detail).toContain(`AT+0>=${ac}A`);
+      expect(r.success).toBe(r.total >= ac);
+      expect(r.tier).toMatch(r.success ? /^(hit|crit)$/ : /^(miss|fumble)$/);
     }
   });
 

@@ -39,7 +39,7 @@ export type SceneEvent =
   | {
       readonly kind: "waiting";
       readonly actors: readonly ActorId[];
-      readonly check?: { readonly skill: string; readonly mode?: "check" | "attack" };
+      readonly check?: CheckView;
     }
   /** ADR-0018 — the scenario's key characters on stage in this scene right now
    *  (replayed in order, so the latest one is the truth). */
@@ -54,6 +54,15 @@ export type SceneEvent =
   /** ADR-0020 #137 — open a page that is not a room (a book was written →
    *  its success page). Live only, like goto. */
   | { readonly kind: "open"; readonly path: string };
+
+/** The check a waiting player must roll (#133), in their system's words: what
+ *  kind of roll (「检定」「攻击」) and the extra dice they may declare — CoC
+ *  奖励骰/惩罚骰, D&D 优势/劣势 — sent back as the `check` command's `modifier`. */
+export interface CheckView {
+  readonly skill: string;
+  readonly label: string;
+  readonly modifiers: readonly { readonly id: string; readonly label: string }[];
+}
 
 /** The lobby is this reserved room: the writing assistant's conversation (ADR-0014, ADR-0020). */
 export const LOBBY = { campaign: "lobby", scene: "main" } as const;

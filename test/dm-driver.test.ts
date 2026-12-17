@@ -114,12 +114,16 @@ describe("#20 buildDmSystemPrompt — pure prompt assembly", () => {
     expect(prompt).toContain("不要从 actorId");
   });
 
-  test("#58: CoC7 难度语义——roll-under 无 DC，只有 hard/extreme 两档收紧", () => {
+  test("#58/#133: CoC7 难度语义——roll-under 三档，不提 DC，加骰是奖励骰/惩罚骰", () => {
     const prompt = buildDmSystemPrompt({ brief: "x", sceneId: "s", cast: [], system: "coc7" });
     expect(prompt).toContain("hard");
     expect(prompt).toContain("extreme");
-    expect(prompt).toContain("没有 DC");
+    expect(prompt).toContain("不设目标数字");
+    expect(prompt).toContain("奖励骰/惩罚骰由掷骰的一方声明");
     // The D&D5e difficulty guidance must NOT leak into a CoC7 table.
+    expect(prompt).not.toContain("DC");
+    expect(prompt).not.toContain("AC");
+    expect(prompt).not.toContain("优势");
     expect(prompt).not.toContain('mode 传 "attack"');
   });
 
@@ -128,7 +132,8 @@ describe("#20 buildDmSystemPrompt — pure prompt assembly", () => {
     expect(prompt).toContain("DC");
     expect(prompt).toContain("AC");
     expect(prompt).toContain('mode 传 "attack"');
-    expect(prompt).not.toContain("没有 DC");
+    expect(prompt).toContain("优势/劣势由掷骰的一方声明");
+    expect(prompt).not.toContain("奖励骰");
   });
 
   test("#58: call_check 时序预告——同轮已行动者不可再点，下一轮开头收骰", () => {

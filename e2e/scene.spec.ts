@@ -26,11 +26,14 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await expect(log).toContainText("玩家我举起火把往里走");
   await expect(log).toContainText("你说「我举起火把往里走」");
 
-  // The DM called a check → a roll card; rolling with advantage resolves it.
+  // The DM called a check → a roll card in the table's system's words (#133):
+  // a CoC table offers 奖励骰 / 惩罚骰, never D&D's 优势 / 劣势; rolling with a
+  // bonus die resolves it.
   const card = page.getByRole("region", { name: "检定" });
-  await expect(card).toContainText("侦查");
-  await card.getByRole("button", { name: "优势" }).click();
-  await expect(log).toContainText("侦查 42/60 → 成功（假骰，优势）");
+  await expect(card).toContainText("检定：侦查");
+  await expect(card.getByRole("button")).toHaveText(["掷骰", "奖励骰", "惩罚骰"]);
+  await card.getByRole("button", { name: "奖励骰" }).click();
+  await expect(log).toContainText("侦查 42/60 → 成功（假骰，奖励骰）");
   await expect(log).toContainText("受惊的野猫");
   await expect(card).toBeHidden();
 

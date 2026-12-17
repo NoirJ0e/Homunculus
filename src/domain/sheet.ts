@@ -36,11 +36,11 @@ export interface Dnd5eSheet {
   readonly level?: number;
   /** Six ability scores `{力量,敏捷,体质,智力,感知,魅力}`. */
   readonly attributes?: Record<string, number>;
-  /** Proficient skills / saves — they add the proficiency bonus (the BCDice
-   *  adapter folds ability mod + proficiency into the `±mod`). */
+  /** Proficient skills / saves — they add the proficiency bonus (the system
+   *  checks fold ability mod + proficiency into the `±mod`). */
   readonly proficiencies?: readonly string[];
-  /** Legacy per-skill d20 modifiers — NativeDice (the offline fallback) adds
-   *  them; BCDice derives D&D checks from `attributes` + `proficiencies`. */
+  /** Legacy per-skill d20 modifiers — a listed one replaces the modifier the
+   *  checks derive from `attributes` + `proficiencies`. */
   readonly modifiers?: Record<string, number>;
 }
 

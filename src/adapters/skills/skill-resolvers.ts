@@ -1,13 +1,13 @@
 import { ruleSystem } from "../../rules/index.js";
 import type { RuleSystem } from "../../domain/campaign.js";
-import { SKILLS, findSkill, standardNames } from "../../domain/skills.js";
+import { findSkill, standardNames } from "../../domain/skills.js";
 import type { SkillResolution, SkillResolverPort } from "../../ports/skill-resolver.js";
 
 /** Exact spellings only (id / zh / en / listed variants); anything else is
  *  refused. The fallback when no judge is configured or the judge fails. */
 export class ExactSkillResolver implements SkillResolverPort {
   async resolve(system: RuleSystem, text: string): Promise<SkillResolution> {
-    const entry = findSkill(system, text);
+    const entry = findSkill(ruleSystem(system).checks.skills, text);
     return entry ? { ok: true, entry, via: "exact" } : { ok: false, candidates: [] };
   }
 }
@@ -51,7 +51,7 @@ export class JevSkillResolver implements SkillResolverPort {
   }
 
   private async judge(system: RuleSystem, text: string): Promise<SkillResolution> {
-    const entries = SKILLS[system];
+    const entries = ruleSystem(system).checks.skills;
     const criteria: Record<string, string> = Object.fromEntries(
       entries.map((e) => [e.id, `${e.zh} ${e.en}`]),
     );
@@ -113,6 +113,6 @@ export function refusalText(system: RuleSystem, text: string, res: SkillResoluti
     res.candidates.length > 0 ? `可能是：${res.candidates.map((e) => e.zh).join("、")}。` : "";
   return (
     `「${text}」不是本系统的标准检定项，未登记。${guesses}` +
-    `请用标准名重新喊：${standardNames(system)}。`
+    `请用标准名重新喊：${standardNames(ruleSystem(system).checks.skills)}。`
   );
 }

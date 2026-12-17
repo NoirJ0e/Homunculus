@@ -1,6 +1,7 @@
 import type { Coc7Sheet } from "../ports/card-store.js";
 import type { PersonaSeed } from "../domain/soul.js";
-import { findSkill, SKILLS, type SkillEntry } from "../domain/skills.js";
+import { findSkill, type SkillEntry } from "../domain/skills.js";
+import { COC7_SKILLS } from "../rules/coc7/skills.js";
 
 /**
  * coc7-chargen.ts — a CoC7 investigator built in one-way STAGES (#82).
@@ -199,7 +200,7 @@ export class Coc7Chargen {
       const out: [SkillEntry, number][] = [];
       const unknown: string[] = [];
       for (const [name, pts] of Object.entries(table)) {
-        const e = findSkill("coc7", name);
+        const e = findSkill(COC7_SKILLS, name);
         if (!e || e.kind !== "skill") unknown.push(name);
         else out.push([e, pts]);
       }
@@ -396,8 +397,7 @@ function formatChars(set: Characteristics): string {
 
 /** Standard CoC7 skill names (excluding characteristics / SAN / luck). */
 export function skillNames(): string {
-  return SKILLS.coc7
-    .filter((e) => e.kind === "skill")
+  return COC7_SKILLS.filter((e) => e.kind === "skill")
     .map((e) => e.zh)
     .join("、");
 }

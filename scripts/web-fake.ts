@@ -22,8 +22,9 @@ import { actorId, campaignId, sceneId } from "../src/domain/ids.js";
 import { SceneHub, WebSubstrate, roomOf, type Speaker } from "../src/adapters/web/scene-hub.js";
 import { startWebServer } from "../src/adapters/web/server.js";
 import { vaultCardView } from "../src/adapters/web/card-view.js";
+import { checkView } from "../src/adapters/web/check-view.js";
 import { LOBBY } from "../src/adapters/web/protocol.js";
-import { RULE_SYSTEMS } from "../src/rules/index.js";
+import { RULE_SYSTEMS, ruleSystem } from "../src/rules/index.js";
 
 import { PushInbox } from "../src/runtime/push-inbox.js";
 import { Coc7Chargen } from "../src/runtime/coc7-chargen.js";
@@ -138,7 +139,8 @@ const inbox = new PushInbox((a) =>
   hub.publish(roomOf(camp, scene), {
     kind: "waiting",
     actors: a === undefined ? [] : [a],
-    ...(a !== undefined && pending !== undefined && { check: { skill: pending } }),
+    ...(a !== undefined &&
+      pending !== undefined && { check: checkView("coc7", { actor: a, skill: pending }) }),
   }),
 );
 const system = (prose: string) =>
@@ -322,11 +324,8 @@ const server = await startWebServer(
           system("你当前没有待掷的检定。");
           return;
         }
-        const adv = cmd.options["advantage"];
-        inbox.deliverTurn({
-          kind: "roll",
-          ...((adv === "advantage" || adv === "disadvantage") && { advantage: adv }),
-        });
+        const modifier = cmd.options["modifier"];
+        inbox.deliverTurn({ kind: "roll", ...(modifier && { modifier }) });
       } else if (cmd.name === "roll") system(`${cmd.options["expr"] ?? "?"} → 7（假骰）`);
     },
     staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),
@@ -357,8 +356,8 @@ for (;;) {
     await say(`（假 DM）你说「${turn.prose}」。黑暗里有什么动了一下——掷一次侦查。`);
     pending = "侦查";
   } else if (turn?.kind === "roll" && pending !== undefined) {
-    const how =
-      turn.advantage === "advantage" ? "，优势" : turn.advantage === "disadvantage" ? "，劣势" : "";
+    const declared = ruleSystem("coc7").checks.modifiers.find((m) => m.id === turn.modifier);
+    const how = declared ? `，${declared.label}` : "";
     await substrate.emit({
       sceneId: scene,
       actorId: human.actorId,

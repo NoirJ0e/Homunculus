@@ -8,7 +8,9 @@ import {
 import { actorId, sceneId } from "../../domain/ids.js";
 import type { Referee } from "../../engine/referee.js";
 import type { RuleSystem } from "../../domain/campaign.js";
+import type { CheckMode } from "../../domain/agent.js";
 import { standardNames } from "../../domain/skills.js";
+import { ruleSystem } from "../../rules/index.js";
 import type { SkillResolverPort } from "../../ports/skill-resolver.js";
 import { refusalText } from "../skills/skill-resolvers.js";
 
@@ -18,6 +20,23 @@ import { refusalText } from "../skills/skill-resolvers.js";
 export interface DmSkillOptions {
   readonly system: RuleSystem;
   readonly resolver: SkillResolverPort;
+}
+
+const ALL_MODES: readonly [CheckMode, ...CheckMode[]] = ["check", "attack", "save"];
+
+/** #133 — `call_check`'s description in the table's dice language: its modes,
+ *  how its difficulty is written, its standard skill names. */
+function callCheckDescription(skills?: DmSkillOptions): string {
+  const head =
+    "AIDM 喊检定：对某个角色就某项技能/难度发起检定（只喊不掷）。引擎登记为待掷，待该角色自己 roll 时由骰子裁决。仅 DM 可用。";
+  if (!skills)
+    return `${head}mode 区分 check（检定，默认）、attack（攻击，difficulty=目标 AC）、save（豁免）。`;
+  const checks = ruleSystem(skills.system).checks;
+  const modes = checks.modes.map((m) => `${m.id}（${m.label}）`).join("、");
+  return (
+    `${head}mode：${modes}，省略即 ${checks.modes[0]!.id}。${checks.difficulty.brief}。` +
+    `skill 用本系统的标准检定名（卡上没写的技能按规则书基础值判定）：${standardNames(checks.skills)}。说法不标准时引擎会自动归一；归不了会拒绝并给出候选，换标准名重喊即可。`
+  );
 }
 
 /**
@@ -67,19 +86,38 @@ export function dmTools(
     ),
     tool(
       "call_check",
-      "AIDM 喊检定：对某个角色就某项技能/难度发起检定（只喊不掷）。引擎登记为待掷，待该角色自己 roll 时由骰子裁决。mode 区分 check（属性检定，默认）与 attack（攻击骰，difficulty=目标 AC）。仅 DM 可用。" +
-        (skills
-          ? `skill 用本系统的标准检定名（卡上没写的技能按规则书基础值判定）：${standardNames(skills.system)}。说法不标准时引擎会自动归一；归不了会拒绝并给出候选，换标准名重喊即可。`
-          : ""),
+      callCheckDescription(skills),
       {
         actor: z.string(),
         skill: z.string(),
         difficulty: z.string().optional(),
-        mode: z.enum(["check", "attack"]).optional(),
+        // Only the modes the table's system has (a CoC table: check).
+        mode: z
+          .enum(
+            skills
+              ? (ruleSystem(skills.system).checks.modes.map((m) => m.id) as [
+                  CheckMode,
+                  ...CheckMode[],
+                ])
+              : ALL_MODES,
+          )
+          .optional(),
       },
       async (args) => {
         let skill = args.skill;
         let note = "";
+        // #133 — the difficulty in the system's own terms (a CoC DM's 「DC 15」
+        // is refused with the bands it has).
+        let difficulty = args.difficulty;
+        if (skills) {
+          const d = ruleSystem(skills.system).checks.difficulty.parse(args.difficulty);
+          if ("refusal" in d)
+            return { content: [{ type: "text", text: d.refusal }], isError: true };
+          if (difficulty !== undefined) {
+            difficulty = d.value;
+            note += `（${d.label}）`;
+          }
+        }
         // Attacks name a weapon/attack, not a check entry: left as-is.
         if (skills && args.mode !== "attack") {
           const res = await skills.resolver.resolve(skills.system, args.skill);
@@ -90,9 +128,9 @@ export function dmTools(
             };
           }
           skill = res.entry.zh;
-          if (skill !== args.skill) note = `（「${args.skill}」按「${skill}」登记）`;
+          if (skill !== args.skill) note += `（「${args.skill}」按「${skill}」登记）`;
         }
-        await referee.callCheck(actorId(args.actor), skill, args.difficulty, args.mode);
+        await referee.callCheck(actorId(args.actor), skill, difficulty, args.mode);
         return {
           content: [{ type: "text", text: `check called on ${args.actor}: ${skill}${note}` }],
         };
