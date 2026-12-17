@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 /**
  * main.ts — the application composition root (ADR-0014: local Web substrate).
  *
@@ -115,10 +117,16 @@ const dataDir = process.env.DATA_DIR ?? "data";
 const players = new FilePlayerStore(dataDir);
 const identity = createIdentity(players);
 if (!players.player(cfg.humanId)) players.savePlayer({ id: cfg.humanId, name: cfg.humanName });
-if (players.deviceCount(cfg.humanId) === 0)
+// The claim code is kept on disk until used, so a restart doesn't change it.
+const claimFile = join(dataDir, "players", cfg.humanId, "claim-code");
+if (players.deviceCount(cfg.humanId) === 0) {
+  const kept = existsSync(claimFile) ? readFileSync(claimFile, "utf8").trim() : undefined;
+  const code = identity.pairCode(cfg.humanId, 30 * 24 * 3600_000, kept || undefined);
+  writeFileSync(claimFile, code);
   console.log(
-    `[identity] 原有身份「${players.player(cfg.humanId)!.name}」还没有设备——在第一次打开的页面上输入配对码 ${identity.pairCode(cfg.humanId, 7 * 24 * 3600_000)} 认领（7 天内有效）。`,
+    `[identity] 原有身份「${players.player(cfg.humanId)!.name}」还没有设备——在第一次打开的页面上输入配对码 ${code} 认领（重启不变，用过即失效）。`,
   );
+} else if (existsSync(claimFile)) rmSync(claimFile);
 const playerName = (player: string) => players.player(player)?.name ?? `玩家${player.slice(-4)}`;
 const systemVoice = (name: string): Speaker => ({
   actorId: actorId(`system:${name}`),

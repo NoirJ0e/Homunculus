@@ -16,8 +16,9 @@ export interface Identity {
   /** A first visit: a new player, and this device's token. */
   register(name: string): { token: string; player: Player };
   rename(playerId: string, name: string): Player | undefined;
-  /** A code another device can use to join this player. */
-  pairCode(playerId: string, ttlMs?: number): string;
+  /** A code another device can use to join this player. `code` reuses a
+   *  known one (a claim code that must survive a restart). */
+  pairCode(playerId: string, ttlMs?: number, code?: string): string;
   /** Join a player with a code: this device's new token, or undefined. */
   claim(code: string): { token: string; player: Player } | undefined;
 }
@@ -56,11 +57,11 @@ export function createIdentity(
       store.savePlayer(renamed);
       return renamed;
     },
-    pairCode(playerId, ttlMs = PAIR_TTL_MS) {
+    pairCode(playerId, ttlMs = PAIR_TTL_MS, fixed) {
       for (const [c, v] of codes) if (v.expires < now()) codes.delete(c);
-      let code: string;
-      do code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-      while (codes.has(code));
+      let code = fixed ?? "";
+      while (!code || (fixed === undefined && codes.has(code)))
+        code = String(randomInt(0, 1_000_000)).padStart(6, "0");
       codes.set(code, { player: playerId, expires: now() + ttlMs });
       return code;
     },
