@@ -1,9 +1,27 @@
-import type { Coc7Sheet } from "../ports/card-store.js";
-import type { PersonaSeed } from "../domain/soul.js";
-import { findSkill, SKILLS, type SkillEntry } from "../domain/skills.js";
+import { z } from "zod";
+import type { Coc7Sheet } from "../../domain/sheet.js";
+import { findSkill, SKILLS, type SkillEntry } from "../../domain/skills.js";
+import {
+  action,
+  checkPersona,
+  PERSONA_CHANGES,
+  PERSONA_PARAMS,
+  personaSection,
+  refuse,
+  type RefusedReply,
+} from "../chargen-kit.js";
+import type {
+  ChargenAction,
+  ChargenMode,
+  ChargenSnapshot,
+  PersonaDraft,
+  StageReply,
+  StagedChargen,
+} from "../types.js";
 
 /**
- * coc7-chargen.ts — a CoC7 investigator built in one-way STAGES (#82).
+ * chargen.ts — a CoC7 investigator built in one-way STAGES (#82; moved into
+ * the rule system and made the generic {@link StagedChargen}, #132).
  *
  * Character creation is a DAG: each 加点 stage offers mutually exclusive paths,
  * and once a path is taken the stage locks — there is no going back. The
@@ -44,29 +62,22 @@ const MAX_OCCUPATION_SKILLS = 8;
 /** A starting skill's ceiling (base + points). */
 export const SKILL_CAP = 90;
 
-export interface PersonaDraft {
-  readonly name: string;
-  readonly background: string;
-  readonly temperament: string;
-  readonly goals: readonly string[];
-  readonly voice: string;
-}
+/** API property names must be ASCII: the tools take abbreviations, the state
+ *  machine keeps the zh names sheets are keyed by. */
+const CHAR_KEYS = {
+  str: "力量",
+  con: "体质",
+  dex: "敏捷",
+  app: "外貌",
+  pow: "意志",
+  siz: "体型",
+  int: "智力",
+  edu: "教育",
+} as const;
 
-export interface ChargenResult {
-  readonly persona: PersonaSeed & { readonly background: string; readonly voice: string };
-  readonly sheet: Coc7Sheet;
-}
-
-/** What a stage call answers: a fact to report back, or why it was refused. */
-export type StageReply = { readonly ok: true; readonly text: string } | RefusedReply;
-type RefusedReply = { readonly ok: false; readonly text: string };
-
-const refuse = (text: string): RefusedReply => ({ ok: false, text });
-
-export type ChargenMode = "agent" | "player";
-
-/** Where the card stands, for the player's panel (#84). */
-export interface ChargenSnapshot {
+/** Where a CoC7 card stands, in its own terms (the page gets the generic
+ *  {@link ChargenSnapshot} rendered from it). */
+export interface Coc7ChargenState {
   readonly persona?: PersonaDraft;
   /** Rolled versions so far (the roll path), 1-based in the UI. */
   readonly rolls: readonly Characteristics[];
@@ -83,7 +94,7 @@ export interface ChargenSnapshot {
   readonly missing: readonly string[];
 }
 
-export class Coc7Chargen {
+export class Coc7Chargen implements StagedChargen {
   private rolls: Characteristics[] = [];
   private characteristics: Characteristics | undefined;
   private luck: number | undefined;
@@ -93,11 +104,15 @@ export class Coc7Chargen {
   private revised = false;
   private assigned = false;
 
+  readonly actions: readonly ChargenAction[];
+
   /** @param rng uniform in [0, 1) */
   constructor(
     private readonly rng: () => number,
     private readonly mode: ChargenMode = "agent",
-  ) {}
+  ) {
+    this.actions = coc7Actions(this, mode);
+  }
 
   private d6(): number {
     return 1 + Math.floor(this.rng() * 6);
@@ -314,7 +329,16 @@ export class Coc7Chargen {
 
   // ── the player's panel ──────────────────────────────────────────────────
 
-  snapshot(): ChargenSnapshot {
+  /** The player's dice (#84): 「掷属性」 (`roll`) and 「选第 N 版」 (`choose`,
+   *  arg = the version). */
+  panel(action: string, arg?: string): StageReply {
+    if (action === "roll") return this.rollCharacteristics();
+    if (action === "choose") return this.chooseCharacteristics(Number(arg));
+    return refuse("面板上没有这个按钮。");
+  }
+
+  /** Where the card stands, in CoC7's own terms. */
+  state(): Coc7ChargenState {
     const chars = this.characteristics;
     return {
       ...(this.persona && { persona: this.persona }),
@@ -335,7 +359,67 @@ export class Coc7Chargen {
     };
   }
 
-  private missing(): string[] {
+  /** The card as the panel shows it: persona, characteristics, skills; the
+   *  dice while the characteristics are still open (rolled versions to pick
+   *  from, the roll button, the point-buy hint). */
+  snapshot(): ChargenSnapshot {
+    const s = this.state();
+    const chars = s.characteristics;
+    const choosing = !chars && s.path !== "assign";
+    return {
+      ...(s.persona && { persona: s.persona }),
+      title: s.persona?.name ?? "未命名调查员",
+      ...(s.occupation && { headline: s.occupation }),
+      sections: [
+        personaSection(s.persona),
+        ...(chars
+          ? [
+              {
+                label: "属性",
+                lines: [
+                  charLine(chars),
+                  `幸运 ${s.luck} · 理智 ${s.sanity}` +
+                    (s.budgets
+                      ? ` · 职业点 ${s.budgets.occupation} · 兴趣点 ${s.budgets.interest}`
+                      : ""),
+                ],
+              },
+            ]
+          : []),
+        ...(s.skills && Object.keys(s.skills).length > 0
+          ? [
+              {
+                label: "技能",
+                lines: [
+                  Object.entries(s.skills)
+                    .map(([k, v]) => `${k} ${v}`)
+                    .join(" · "),
+                ],
+              },
+            ]
+          : []),
+      ],
+      candidates: choosing
+        ? s.rolls.map((r, i) => ({
+            label: `第 ${i + 1} 版`,
+            note: `总和 ${sum(r)}`,
+            summary: charLine(r),
+            choose: { action: "choose", arg: String(i + 1), label: `选第 ${i + 1} 版` },
+          }))
+        : [],
+      buttons:
+        choosing && s.rollsLeft > 0
+          ? [{ action: "roll", label: `掷属性（还剩 ${s.rollsLeft} 次）` }]
+          : [],
+      hints:
+        choosing && s.rolls.length === 0
+          ? [`不想掷骰的话，可以让向导帮你手动分配属性（总和 ${POINT_BUY_TOTAL}）。`]
+          : [],
+      missing: s.missing,
+    };
+  }
+
+  missing(): string[] {
     return [
       !this.persona && "人设",
       !this.characteristics && "属性",
@@ -346,45 +430,101 @@ export class Coc7Chargen {
   // ── ④ finish ────────────────────────────────────────────────────────────
 
   /** The finished card, or what is still missing. */
-  finish(): { ok: true; result: ChargenResult } | RefusedReply {
+  finish():
+    | { readonly ok: true; readonly persona: PersonaDraft; readonly sheet: Coc7Sheet }
+    | { readonly ok: false; readonly reason: string } {
     const missing = this.missing();
-    if (missing.length > 0) return refuse(`还没完成：${missing.join("、")}。`);
+    if (missing.length > 0) return { ok: false, reason: `还没完成：${missing.join("、")}。` };
     const chars = this.characteristics!;
     return {
       ok: true,
-      result: {
-        persona: this.persona!,
-        sheet: {
-          system: "coc7",
-          occupation: this.occupation!,
-          attributes: { ...chars },
-          skills: { ...this.skills! },
-          sanity: chars.意志,
-          luck: this.luck!,
-        },
+      persona: this.persona!,
+      sheet: {
+        system: "coc7",
+        occupation: this.occupation!,
+        attributes: { ...chars },
+        skills: { ...this.skills! },
+        sanity: chars.意志,
+        luck: this.luck!,
       },
     };
   }
 }
 
-function checkPersona(p: PersonaDraft): { ok: true; persona: PersonaDraft } | RefusedReply {
-  const blank = (["name", "background", "temperament", "voice"] as const).filter(
-    (k) => !p[k]?.trim(),
-  );
-  const goals = p.goals.map((g) => g.trim()).filter(Boolean);
-  if (blank.length > 0 || goals.length === 0)
-    return refuse(`人设缺少：${[...blank, ...(goals.length ? [] : ["goals"])].join("、")}。`);
-  return {
-    ok: true,
-    persona: {
-      name: p.name.trim(),
-      background: p.background.trim(),
-      temperament: p.temperament.trim(),
-      goals,
-      voice: p.voice.trim(),
-    },
-  };
+/**
+ * The assistant's tools (#82 / #84). An AI teammate's agent walks every stage
+ * itself; a player's assistant only writes down what the player confirmed —
+ * the dice (roll / choose) are the player's own buttons, and a player simply
+ * re-drafts the persona instead of the agent's one revision.
+ */
+function coc7Actions(c: Coc7Chargen, mode: ChargenMode): ChargenAction[] {
+  const agent = mode === "agent";
+  const pts = z.record(z.string(), z.number().int());
+  const chars = Object.fromEntries(
+    Object.keys(CHAR_KEYS).map((k) => [k, z.number().int()]),
+  ) as Record<keyof typeof CHAR_KEYS, z.ZodNumber>;
+  const pointBuy = `str 力量、con 体质、dex 敏捷、app 外貌、pow 意志、siz 体型、int 智力、edu 教育；总和 ${POINT_BUY_TOTAL}，每项 5 的倍数，力量/体质/敏捷/外貌/意志 15–90，体型/智力/教育 40–90。`;
+  const skills = `occupation=职业名；occupationSkills=职业技能→职业点（最多 ${MAX_OCCUPATION_SKILLS} 项 + 信用评级，合计 ≤ 教育×4）；interestSkills=任意技能→兴趣点（合计 ≤ 智力×2）。填的是加点，不是最终值。`;
+  return [
+    action({
+      name: "draft_persona",
+      description: agent
+        ? "第一步·人设初稿：先写出这个人是谁（名字、背景、性格、长期目标、说话方式），之后的加点围绕它来做。与具体剧情无关、贴合年代与题材。只能写一次。"
+        : "写下（或整版覆盖）玩家确认过的人设：名字、背景、性格、长期目标、说话方式。随时可以再调来改，玩家改主意就再写一版。",
+      params: PERSONA_PARAMS,
+      run: (a) => c.draftPersona(a),
+    }),
+    action({
+      name: "roll_characteristics",
+      description: `属性阶段·掷骰：按规则掷一版完整属性（最多 ${MAX_ROLLS} 次）。掷过就不能再手动指定；之后用 choose_characteristics 选定一版。`,
+      params: {},
+      agentOnly: true,
+      run: () => c.rollCharacteristics(),
+    }),
+    action({
+      name: "choose_characteristics",
+      description: "属性阶段·选定：从已掷出的版本里选一版（1 起），落定后属性阶段锁死。",
+      params: { version: z.number().int() },
+      agentOnly: true,
+      run: (a) => c.chooseCharacteristics(a.version),
+    }),
+    action({
+      name: "assign_characteristics",
+      description: agent
+        ? `属性阶段·手动指定（点数购买）：八项属性一次给齐——${pointBuy}只能在没掷过骰时使用，落定后锁死。`
+        : `玩家选择手动指定属性（点数购买）时，把玩家确认过的八项属性一次写下：${pointBuy}玩家掷过骰就不能用；写下后锁死。`,
+      params: chars,
+      run: (a) =>
+        c.assignCharacteristics(
+          Object.fromEntries(
+            Object.entries(a).map(([k, v]) => [CHAR_KEYS[k as keyof typeof CHAR_KEYS], v]),
+          ),
+        ),
+    }),
+    action({
+      name: "allocate_skills",
+      description: agent
+        ? `技能阶段（只能调一次）：${skills}`
+        : `把玩家确认过的技能分配写下（属性定了之后）：${skills}再调一次就整版替换。`,
+      params: { occupation: z.string(), occupationSkills: pts, interestSkills: pts },
+      run: (a) => c.allocateSkills(a),
+    }),
+    action({
+      name: "revise_persona",
+      description:
+        "数值定完后·修人设（可选，只能一次）：让人设和最终数值对得上。只传要改的字段，没传的保持不变。数值不能再改。",
+      params: PERSONA_CHANGES,
+      agentOnly: true,
+      run: (a) => c.revisePersona(a),
+    }),
+  ];
 }
+
+/** The panel's order (body first, then mind), not the rolling order. */
+const PANEL_ORDER = ["力量", "体质", "体型", "敏捷", "外貌", "智力", "意志", "教育"] as const;
+
+/** One characteristic set as compact "力量 55 · 体质 60 …". */
+const charLine = (set: Characteristics) => PANEL_ORDER.map((k) => `${k} ${set[k]}`).join(" · ");
 
 function sum(set: Characteristics): number {
   return CHARACTERISTICS.reduce((a, k) => a + set[k], 0);

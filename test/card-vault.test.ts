@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +7,8 @@ import { createSoul } from "../src/domain/soul.js";
 import { FileCardVault, MemoryCardVault } from "../src/adapters/store/file-card-vault.js";
 import type { VaultCard } from "../src/ports/card-vault.js";
 import type { Coc7Sheet } from "../src/ports/card-store.js";
-import { Coc7Chargen } from "../src/runtime/coc7-chargen.js";
+import { Coc7Chargen } from "../src/rules/coc7/chargen.js";
+import { ruleSystem } from "../src/rules/index.js";
 import {
   CardCreationSession,
   CardCreationSessionTable,
@@ -17,9 +18,7 @@ import {
   createNewCardHandler,
   createSaveCardHandler,
   createVaultOnPass,
-  VAULT_ONBOARDING_MESSAGE,
 } from "../src/runtime/commands/vault-card-handlers.js";
-import { buildPlayerChargenPrompt } from "../src/adapters/agent-sdk/card-assistant-prompt.js";
 import { createSeatCardHandler } from "../src/runtime/commands/seat-card-handler.js";
 import type { CommandEvent } from "../src/runtime/commands/command-router.js";
 
@@ -104,7 +103,6 @@ function harness() {
     sessionTable: table,
     newRoom: () => "vault/card-1",
     goto: (r) => void log.gotos.push(r),
-    chargen: () => new Coc7Chargen(Math.random, "player"),
     startAssistant: () => () => {},
     post: async (_r, t) => void log.posts.push(t),
     reply: async (t) => void log.replies.push(t),
@@ -128,9 +126,9 @@ describe("new-card / save-card", () => {
     const session = h.table.get("vault/card-1")!;
     expect(session.campaignId).toBeUndefined();
     expect(session.system).toBe("coc7");
-    expect(h.pushed[0]?.chargen?.rollsLeft).toBe(3);
+    expect(h.pushed[0]?.chargen.buttons[0]?.label).toBe("掷属性（还剩 3 次）");
     expect(h.log.gotos).toEqual(["vault/card-1"]);
-    expect(h.log.posts).toEqual([VAULT_ONBOARDING_MESSAGE]);
+    expect(h.log.posts).toEqual([ruleSystem("coc7").chargen!.onboarding.vault]);
   });
 
   test("only CoC7 for now", async () => {
@@ -143,7 +141,7 @@ describe("new-card / save-card", () => {
   test("an incomplete card is not stored; a complete one is, and the room closes home", async () => {
     const h = harness();
     await h.newCard(cmd("new-card", "lobby/main"));
-    const c = h.table.get("vault/card-1")!.chargen!;
+    const c = h.table.get("vault/card-1")!.chargen as Coc7Chargen;
     await h.saveCard(cmd("save-card", "vault/card-1"));
     expect(h.log.replies.at(-1)).toMatch(/^还不能存：还没完成：人设、属性、技能/);
     expect(h.vault.list()).toEqual([]);
@@ -175,12 +173,13 @@ describe("new-card / save-card", () => {
   });
 
   test("the vault assistant asks the era and points at 存入卡库, no campaign tone", () => {
-    const p = buildPlayerChargenPrompt();
+    const coc7 = ruleSystem("coc7").chargen!;
+    const p = coc7.prompt({ mode: "player", vault: true });
     expect(p).toContain("这张卡不属于任何团");
     expect(p).toContain("「存入卡库」");
     expect(p).not.toContain("提交审卡");
     expect(p).not.toContain("【审卡官反馈】");
-    const inCampaign = buildPlayerChargenPrompt({ tone: "克系悬疑" } as never);
+    const inCampaign = coc7.prompt({ mode: "player", vault: false, tone: "克系悬疑" });
     expect(inCampaign).toContain("基调：克系悬疑");
     expect(inCampaign).toContain("「提交审卡」");
   });
@@ -188,6 +187,16 @@ describe("new-card / save-card", () => {
 
 // #88 — 带卡入座: a vault card copied into a campaign's card room.
 describe("Coc7Chargen.restore", () => {
+  test("the system restores only its own sheets", () => {
+    const coc7 = ruleSystem("coc7").chargen!;
+    expect(
+      coc7.restore(Math.random, {
+        persona: PERSONA,
+        sheet: ruleSystem("dnd5e").sheet.defaultSheet(),
+      }),
+    ).toBeUndefined();
+  });
+
   test("a finished card comes back locked where the dice were, editable elsewhere", () => {
     const c = Coc7Chargen.restore(Math.random, {
       persona: { ...PERSONA },
@@ -209,7 +218,7 @@ describe("Coc7Chargen.restore", () => {
         sanity: 60,
       },
     });
-    const snap = c.snapshot();
+    const snap = c.state();
     expect(snap).toMatchObject({
       rollsLeft: 0,
       luck: 45,
@@ -224,9 +233,9 @@ describe("Coc7Chargen.restore", () => {
       c.allocateSkills({ occupation: "记者", occupationSkills: { 侦查: 40 }, interestSkills: {} })
         .ok,
     ).toBe(true);
-    expect(c.snapshot().skills).toEqual({ 侦查: 65 });
+    expect(c.state().skills).toEqual({ 侦查: 65 });
     const done = c.finish();
-    expect(done.ok && done.result.sheet.luck).toBe(45);
+    expect(done.ok && done.sheet.luck).toBe(45);
   });
 });
 
@@ -257,18 +266,36 @@ describe("seat-card", () => {
     const session = h.table.get("camp/card-player")!;
     expect(session.campaignId).toBe("camp");
     expect(session.fromVault).toBe("v1");
-    expect(session.drafts.soul?.personaCore.name).toBe("人物v1");
-    expect(session.drafts.sheet).toMatchObject({
+    const done = session.finish();
+    if (!done.ok) throw new Error(done.reason);
+    expect(done.card.soul.personaCore.name).toBe("人物v1");
+    expect(done.card.sheet).toMatchObject({
       occupation: "记者",
       skills: { 侦查: 60 },
       luck: 45,
     });
-    expect(session.drafts.chargen?.missing).toEqual([]);
+    expect(session.drafts.chargen.missing).toEqual([]);
     expect(h.log.told[0]).toMatch(/^【带卡入座】[\s\S]*名字：人物v1/);
     expect(h.log.onboard[0]).toContain("「人物v1」");
 
-    session.chargen!.draftPersona({ ...PERSONA, name: "改过的名字" });
+    (session.chargen as Coc7Chargen).draftPersona({ ...PERSONA, name: "改过的名字" });
     expect(h.vault.get("v1")?.soul.personaCore.name).toBe("人物v1");
+  });
+
+  test("the card comes back through its system's chargen.restore", async () => {
+    const restore = vi.spyOn(ruleSystem("coc7").chargen!, "restore");
+    try {
+      const h = seat();
+      await h.handler(cmd("seat-card", "camp/main", { card: "v1" }));
+      expect(restore).toHaveBeenCalledTimes(1);
+      expect(restore.mock.calls[0]?.[1]).toMatchObject({
+        persona: { name: "人物v1", voice: "话少。" },
+        sheet: { system: "coc7", occupation: "记者" },
+      });
+      expect(h.table.get("camp/card-player")?.chargen).toBe(restore.mock.results[0]?.value);
+    } finally {
+      restore.mockRestore();
+    }
   });
 
   test("a card of another rule system, or a missing card, is refused", async () => {
@@ -308,7 +335,9 @@ describe("vault on pass", () => {
         threadId: "camp/card-player",
         actorId: actorId("player"),
         campaignId: "camp" as never,
+        system: "coc7",
         deliver: () => {},
+        chargen: new Coc7Chargen(Math.random, "player"),
       }),
     );
     h.handler(cmd("verify-card", "camp/card-player"), passed);
@@ -325,7 +354,9 @@ describe("vault on pass", () => {
         threadId: "camp/card-player",
         actorId: actorId("player"),
         campaignId: "camp" as never,
+        system: "coc7",
         deliver: () => {},
+        chargen: new Coc7Chargen(Math.random, "player"),
         fromVault: "v1",
       }),
     );

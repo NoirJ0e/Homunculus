@@ -3,13 +3,21 @@ import { RULE_SYSTEMS } from "../src/rules/index.js";
 import { prepBlocksStart } from "../src/runtime/prep-coordinator.js";
 
 // ADR-0019 #130 — what a system can do is the system's to say; writing books,
-// the vault, seating and staged chargen all ask it.
+// the vault and seating ask its flags; card creation is a sub-module (#132):
+// a system has one or it can't make cards yet.
 
 describe("capabilities", () => {
-  test("CoC7 has books written for it, keeps a vault, seats vault cards, builds in stages; D&D5e none yet", () => {
+  test("CoC7 has books written for it, keeps a vault, seats vault cards; D&D5e none yet", () => {
     expect(RULE_SYSTEMS.map((r) => [r.id, r.capabilities])).toEqual([
-      ["coc7", { writeBooks: true, vault: true, seat: true, stagedChargen: true }],
-      ["dnd5e", { writeBooks: false, vault: false, seat: false, stagedChargen: false }],
+      ["coc7", { writeBooks: true, vault: true, seat: true }],
+      ["dnd5e", { writeBooks: false, vault: false, seat: false }],
+    ]);
+  });
+
+  test("CoC7 builds cards in stages; D&D5e has no card creation yet (#139)", () => {
+    expect(RULE_SYSTEMS.map((r) => [r.id, r.chargen !== undefined])).toEqual([
+      ["coc7", true],
+      ["dnd5e", false],
     ]);
   });
 });

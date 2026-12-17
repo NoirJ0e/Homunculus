@@ -1,18 +1,19 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { ActorId } from "../../domain/ids.js";
 import { createSoul } from "../../domain/soul.js";
+import { ruleSystem, type ChargenFinish } from "../../rules/index.js";
 import type { CampaignLegality, VerifiableCard } from "../../runtime/card-verifier.js";
-import { Coc7Chargen, type ChargenResult } from "../../runtime/coc7-chargen.js";
-import { createChargenMcpServer } from "./chargen-mcp.js";
-import { buildChargenPrompt } from "./chargen-prompt.js";
+import { chargenToolNames, chargenTools, createChargenMcpServer } from "./chargen-mcp.js";
 import { ISOLATED } from "./sdk-runner.js";
 
 /**
- * chargen-agent.ts — the LIVE AI-teammate card-creation agent (#82, CoC7): one
- * query() that walks the stage tools to `finish`. The irreducible HITL glue
- * (real LLM), like `card-llm-seams.ts`; the state machine, tools and prompt it
- * composes are unit-tested. Resolves `undefined` if the agent never finished —
- * the caller falls back to the deterministic preset.
+ * chargen-agent.ts — the LIVE AI-teammate card-creation agent (#82): one
+ * query() that walks the campaign system's stage tools to `finish` (#132: the
+ * builder, its tools and its prompt are the rule system's). The irreducible
+ * HITL glue (real LLM), like `card-llm-seams.ts`; the state machine, tools and
+ * prompt it composes are unit-tested. Resolves `undefined` if the agent never
+ * finished, or the system has no card creation — the caller falls back to the
+ * deterministic preset.
  */
 export type AiChargen = (input: {
   readonly actorId: ActorId;
@@ -22,16 +23,6 @@ export type AiChargen = (input: {
   readonly request?: string;
 }) => Promise<VerifiableCard | undefined>;
 
-const TOOLS = [
-  "draft_persona",
-  "roll_characteristics",
-  "choose_characteristics",
-  "assign_characteristics",
-  "allocate_skills",
-  "revise_persona",
-  "finish",
-].map((t) => `mcp__chargen__${t}`);
-
 export function createAiChargen(
   opts: {
     readonly rng?: () => number;
@@ -39,18 +30,25 @@ export function createAiChargen(
   } = {},
 ): AiChargen {
   return async ({ actorId, legality, request }) => {
-    const chargen = new Coc7Chargen(opts.rng ?? Math.random);
-    let result: ChargenResult | undefined;
+    const module = ruleSystem(legality.system).chargen;
+    if (!module) return undefined;
+    const chargen = module.create(opts.rng ?? Math.random, "agent");
+    let result: Extract<ChargenFinish, { ok: true }> | undefined;
+    const tools = chargenTools(chargen, { mode: "agent", onFinish: (r) => (result = r) });
     const stream = query({
       prompt: "开始开卡。",
       options: {
         ...ISOLATED,
-        systemPrompt: buildChargenPrompt({
-          legality,
+        systemPrompt: module.prompt({
+          mode: "agent",
+          vault: false,
+          ...(legality.tone !== undefined && { tone: legality.tone }),
+          ...(legality.era !== undefined && { era: legality.era }),
+          ...(legality.levelBand !== undefined && { levelBand: legality.levelBand }),
           ...(request !== undefined && { request }),
         }),
-        mcpServers: { chargen: createChargenMcpServer(chargen, (r) => (result = r)) },
-        allowedTools: TOOLS,
+        mcpServers: { chargen: createChargenMcpServer(tools) },
+        allowedTools: chargenToolNames(tools),
         permissionMode: "bypassPermissions",
         maxTurns: 24,
       },

@@ -11,7 +11,7 @@
 import { actorId, campaignId } from "../src/domain/ids.js";
 import type { CampaignSetup } from "../src/domain/campaign.js";
 import { makeCardCreationAssistant } from "../src/composition/runners.js";
-import { Coc7Chargen } from "../src/runtime/coc7-chargen.js";
+import { Coc7Chargen } from "../src/rules/coc7/chargen.js";
 import {
   CardCreationSession,
   CardCreationSessionTable,
@@ -35,21 +35,23 @@ const assistant = makeCardCreationAssistant({
     replies++;
     log(speaker.name, text);
   },
-  resolveDraftTarget: (room) => {
-    const session = table.get(room);
-    return session && { session, system: "coc7" };
-  },
+  sessionFor: (room) => table.get(room),
   setupFor: () => (inVault ? undefined : setup),
   onError: (where, e) => console.error(where, e),
 });
-const deliver = assistant.start(ROOM, inVault ? undefined : campaignId("sample"));
+const chargen = new Coc7Chargen(Math.random, "player");
+const deliver = assistant.start(ROOM, {
+  system: "coc7",
+  chargen,
+  ...(!inVault && { campaign: campaignId("sample") }),
+});
 const session = new CardCreationSession({
   threadId: ROOM,
   actorId: actorId("player"),
   ...(!inVault && { campaignId: campaignId("sample") }),
   system: "coc7",
   deliver,
-  chargen: new Coc7Chargen(Math.random, "player"),
+  chargen,
 });
 table.bind(session);
 const dice = createChargenDiceHandler({
@@ -84,26 +86,25 @@ await say(
     ? "我想要个现代的法医，冷幽默，别的你看着办"
     : "我想玩个记者，有点愤世嫉俗的那种，别的你看着办",
 );
-await button("chargen-roll");
-await button("chargen-roll");
+await button("chargen", { action: "roll" });
+await button("chargen", { action: "roll" });
 await settle();
-const rolls = session.chargen!.snapshot().rolls;
+const rolls = chargen.state().rolls;
 const best = rolls.reduce(
   (b, r, i) => (r.教育 + r.智力 > rolls[b]!.教育 + rolls[b]!.智力 ? i : b),
   0,
 );
-await button("chargen-choose", { version: String(best + 1) });
+await button("chargen", { action: "choose", arg: String(best + 1) });
 await settle();
 await say("人设可以，就按你说的写下来吧");
 await say("技能你先给我拟个方案");
 await say("侦查再高一点，其他可以，就这样定");
 await say("确认，存吧");
 
-const snap = session.chargen!.snapshot();
-console.log("\n===== 结果 =====\n还差：", snap.missing.join("、") || "无");
-const d = session.drafts;
-if (d.soul && d.sheet && snap.missing.length === 0) {
-  const card = { soul: d.soul, sheet: d.sheet };
+const done = session.finish();
+console.log("\n===== 结果 =====\n还差：", chargen.missing().join("、") || "无");
+if (done.ok) {
+  const card = done.card;
   console.log(renderCard(card));
   const v = await createCardVerifierLlm().adjudicate(card, {
     system: "coc7",

@@ -56,11 +56,10 @@ export function createCommandSet(handlers: CommandSetHandlers): CommandRegistrat
     { name: "verify-card", scope: "player", handler: handlers.verifyCard },
     // #66 — leaving your own card panel needs no seat.
     { name: "close-card", scope: "any", handler: handlers.closeCard },
-    // #84 — the player's own characteristic dice in the card room. "any": a
-    // vault card room has no roster (ADR-0016); the dice only touch the room's
-    // own card.
-    { name: "chargen-roll", scope: "any", handler: handlers.chargenDice },
-    { name: "chargen-choose", scope: "any", handler: handlers.chargenDice },
+    // #84 — the player's own dice in the card room ({action, arg} from the
+    // card panel, #132). "any": a vault card room has no roster (ADR-0016);
+    // the dice only touch the room's own card.
+    { name: "chargen", scope: "any", handler: handlers.chargenDice },
     // #86 — the player's own vault: no campaign, so no roster to check.
     { name: "new-card", scope: "any", handler: handlers.newCard },
     { name: "save-card", scope: "any", handler: handlers.saveCard },

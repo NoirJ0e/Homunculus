@@ -44,14 +44,13 @@ describe("#31 createCommandSet — ADR-0012 initial command set + scopes", () =>
     expect(scopeByName.get("check")).toBe("player"); // #44 roll-trigger
     expect(scopeByName.get("roll")).toBe("player"); // #44 free roll
     expect(scopeByName.get("pause")).toBe("player"); // #55 any seated player may pause
-    expect(scopeByName.get("chargen-roll")).toBe("any"); // #84 the card panel's dice (vault rooms too)
-    expect(scopeByName.get("chargen-choose")).toBe("any");
+    expect(scopeByName.get("chargen")).toBe("any"); // #84/#132 the card panel's dice (vault rooms too)
     expect(scopeByName.get("new-card")).toBe("any"); // #86 the vault has no roster
     expect(scopeByName.get("save-card")).toBe("any");
     expect(scopeByName.get("seat-card")).toBe("player"); // #88 带卡入座
     expect(scopeByName.get("open-campaign")).toBe("any"); // ADR-0020 #136 a new campaign has no roster yet
     expect(scopeByName.get("retry-writing")).toBe("any"); // #137 the writer checks the job is theirs
-    expect(set).toHaveLength(17);
+    expect(set).toHaveLength(16);
   });
 
   test("wired through the router, an owner invoking set-roster reaches setRoster", async () => {

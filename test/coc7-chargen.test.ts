@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
-import { Coc7Chargen, MAX_ROLLS } from "../src/runtime/coc7-chargen.js";
-import { buildChargenPrompt } from "../src/adapters/agent-sdk/chargen-prompt.js";
+import { Coc7Chargen, MAX_ROLLS } from "../src/rules/coc7/chargen.js";
+import { ruleSystem } from "../src/rules/index.js";
 import { chargenTools } from "../src/adapters/agent-sdk/chargen-mcp.js";
 import { buildNpcPersona } from "../src/runtime/aidm-cast.js";
 import { parseRevisedCard, renderCard } from "../src/adapters/agent-sdk/card-verifier-prompt.js";
@@ -161,7 +161,7 @@ describe("④ revise persona (optional, once, after the numbers) + ⑤ finish", 
     expect(r.ok && r.text).toContain("background");
     expect(c.revisePersona({ voice: "又改" }).ok).toBe(false); // once
     const done = c.finish();
-    expect(done.ok && done.result.persona).toMatchObject({
+    expect(done.ok && done.persona).toMatchObject({
       name: "沈默言",
       background: "当过兵，膝盖受过伤。",
       voice: "说话简短，爱用反问。",
@@ -170,13 +170,13 @@ describe("④ revise persona (optional, once, after the numbers) + ⑤ finish", 
 
   test("finish lists what is missing; revising is optional; the card carries persona and sheet", () => {
     const c = assigned();
-    expect(c.finish()).toMatchObject({ ok: false, text: expect.stringContaining("技能") });
+    expect(c.finish()).toMatchObject({ ok: false, reason: expect.stringContaining("技能") });
     c.allocateSkills({ occupation: "记者", occupationSkills: { 侦查: 40 }, interestSkills: {} });
     const done = c.finish();
     expect(done.ok).toBe(true);
     if (!done.ok) return;
-    expect(done.result.persona).toMatchObject({ name: "沈默言", voice: "说话简短，爱用反问。" });
-    expect(done.result.sheet).toMatchObject({
+    expect(done.persona).toMatchObject({ name: "沈默言", voice: "说话简短，爱用反问。" });
+    expect(done.sheet).toMatchObject({
       system: "coc7",
       occupation: "记者",
       attributes: ASSIGNED,
@@ -184,8 +184,8 @@ describe("④ revise persona (optional, once, after the numbers) + ⑤ finish", 
       skills: { 侦查: 65 },
     });
     // Luck is its own field, not a skill (the verifier rejects it in skills).
-    expect(done.result.sheet.skills["幸运"]).toBeUndefined();
-    expect(done.result.sheet.luck).toBeGreaterThanOrEqual(15);
+    expect(done.sheet.skills["幸运"]).toBeUndefined();
+    expect(done.sheet.luck).toBeGreaterThanOrEqual(15);
   });
 });
 
@@ -193,7 +193,7 @@ describe("the agent's surface", () => {
   test("tools: a refusal is a tool error; finish hands over the result", async () => {
     const c = new Coc7Chargen(Math.random);
     let handed: unknown;
-    const tools = chargenTools(c, (r) => (handed = r));
+    const tools = chargenTools(c, { mode: "agent", onFinish: (r) => (handed = r) });
     const call = (name: string, args: object = {}) =>
       tools.find((t) => t.name === name)!.handler(args as never, undefined as never);
     expect(await call("roll_characteristics")).toMatchObject({ isError: true }); // persona first
@@ -223,14 +223,12 @@ describe("the agent's surface", () => {
   });
 
   test("prompt: genre facts and the player's wish in; no plot hook; both stat paths explained", () => {
-    const p = buildChargenPrompt({
-      legality: {
-        system: "coc7",
-        era: "1925 年上海",
-        tone: "黑色悬疑",
-        bespokeRules: {},
-        exceptions: [],
-      },
+    const coc7 = ruleSystem("coc7").chargen!;
+    const p = coc7.prompt({
+      mode: "agent",
+      vault: false,
+      era: "1925 年上海",
+      tone: "黑色悬疑",
       request: "我想要个多金的记者",
     });
     expect(p).toContain("1925 年上海");
@@ -253,7 +251,7 @@ describe("the agent's surface", () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(p).toContain("只要掷过一次，就不能再手动指定");
     expect(p).toContain("信用评级（基础值 0）必须落在这个职业");
-    const open = buildChargenPrompt({ legality: { bespokeRules: {}, exceptions: [] } });
+    const open = coc7.prompt({ mode: "agent", vault: false });
     expect(open).toContain("【玩家的要求】（没有特别要求）");
     expect(open).toContain("由你决定");
     expect(open).toContain("1920 年代");

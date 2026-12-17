@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { CommandEvent } from "../../src/runtime/commands/command-router.js";
 import { actorId } from "../../src/domain/ids.js";
-import { CardCreationSessionTable } from "../../src/runtime/card-creation-session.js";
+import {
+  CardCreationSessionTable,
+  type CardAssistantStart,
+} from "../../src/runtime/card-creation-session.js";
 import { createCreateCharacterCardHandler } from "../../src/runtime/commands/create-character-card-handler.js";
 
 /**
@@ -26,6 +29,7 @@ interface Harness {
   threadsCreated: Array<{ channelId: string; name: string }>;
   onboardingPosts: Array<{ threadId: string; text: string }>;
   assistantStarts: string[];
+  starts: CardAssistantStart[];
   handler: ReturnType<typeof createCreateCharacterCardHandler>;
 }
 
@@ -34,6 +38,7 @@ function makeHarness(): Harness {
   const threadsCreated: Array<{ channelId: string; name: string }> = [];
   const onboardingPosts: Array<{ threadId: string; text: string }> = [];
   const assistantStarts: string[] = [];
+  const starts: CardAssistantStart[] = [];
 
   const handler = createCreateCharacterCardHandler({
     sessionTable: table,
@@ -43,16 +48,19 @@ function makeHarness(): Harness {
     },
     resolveActor: (invokerId) => actorId(`actor-${invokerId}`),
     resolveCampaign: () => "mine-01" as never,
-    startAssistant: (threadId) => {
+    systemFor: () => "coc7",
+    startAssistant: (threadId, start) => {
       assistantStarts.push(threadId);
+      starts.push(start);
       return (_text: string) => {};
     },
     postOnboarding: async (threadId, text) => {
       onboardingPosts.push({ threadId, text });
     },
+    reply: async () => {},
   });
 
-  return { table, threadsCreated, onboardingPosts, assistantStarts, handler };
+  return { table, threadsCreated, onboardingPosts, assistantStarts, starts, handler };
 }
 
 describe("createCharacterCard handler", () => {
@@ -68,6 +76,9 @@ describe("createCharacterCard handler", () => {
     expect(session?.actorId).toBe(actorId("actor-user-alice"));
 
     expect(h.assistantStarts).toEqual([threadId]);
+    // #132 — the assistant gets the campaign system's builder: the room's own.
+    expect(h.starts[0]).toMatchObject({ system: "coc7", campaign: "mine-01" });
+    expect(h.starts[0]?.chargen).toBe(session?.chargen);
     expect(h.onboardingPosts).toHaveLength(1);
     expect(h.onboardingPosts[0]?.threadId).toBe(threadId);
     // Onboarding tells the player where to chat + how to advance (/verify-card).
@@ -82,8 +93,10 @@ describe("createCharacterCard handler", () => {
       createThread: async () => "thread-x",
       resolveActor: (id) => actorId(`actor-${id}`),
       resolveCampaign: () => "mine-01" as never,
+      systemFor: () => "coc7",
       startAssistant: () => (text) => delivered.push(text),
       postOnboarding: async () => {},
+      reply: async () => {},
     });
 
     await handler(event());

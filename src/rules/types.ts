@@ -1,12 +1,13 @@
 import type { RuleSystem } from "../domain/campaign.js";
 import type { CharacterSheet } from "../domain/sheet.js";
 import type { PersonaSeed } from "../domain/soul.js";
+import type { ZodRawShape } from "zod";
 
 /**
  * types.ts — what a rule system is to the table (ADR-0019). Every decision of
  * the form "this campaign is CoC / D&D, so …" asks its system's module; this
  * interface grows one concern at a time (#128 identity → #130 capabilities →
- * #131 sheet → …).
+ * #131 sheet → #132 chargen → …).
  */
 export interface RuleSystemModule {
   readonly id: RuleSystem;
@@ -21,6 +22,9 @@ export interface RuleSystemModule {
   readonly pitch: string;
   /** The character sheet: its defaults, presets, how it reads (#131). */
   readonly sheet: SheetModule;
+  /** Staged card creation (#132). Absent = cards of this system can't be
+   *  made yet: no card room opens, no AI teammate is built in stages. */
+  readonly chargen?: ChargenModule;
   /** What this system supports (the page shows only what works). */
   readonly capabilities: {
     /** The prep agents can write a book for it (ADR-0020: a campaign is
@@ -30,10 +34,130 @@ export interface RuleSystemModule {
     readonly vault: boolean;
     /** A vault card can be brought to a campaign's seat. */
     readonly seat: boolean;
-    /** A card is built in stages, the player rolling their own dice (#84);
-     *  otherwise the assistant drafts whole cards. */
-    readonly stagedChargen: boolean;
   };
+}
+
+// ── staged card creation (ADR-0019 开卡, #132) ─────────────────────────────
+
+/** Who a character is — the same in every system (ADR-0006): what the card
+ *  assistant settles with the player before (or after) the numbers. */
+export interface PersonaDraft {
+  readonly name: string;
+  readonly background: string;
+  readonly temperament: string;
+  readonly goals: readonly string[];
+  readonly voice: string;
+}
+
+/** What a stage call answers: a fact to report back, or why it was refused. */
+export type StageReply =
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly text: string };
+
+/** Who drives the builder: an AI teammate's agent on rails, or a human player
+ *  with the card assistant (the order is theirs; the dice are their buttons). */
+export type ChargenMode = "agent" | "player";
+
+/** What a card assistant's prompt is told about where the card is made. */
+export interface ChargenPromptContext {
+  readonly mode: ChargenMode;
+  /** A vault card (ADR-0016): made for no campaign — no tone; the player
+   *  picks the era. */
+  readonly vault: boolean;
+  /** The campaign's tone / era / level band (non-secret, from its book). */
+  readonly tone?: string;
+  readonly era?: string;
+  readonly levelBand?: readonly [number, number];
+  /** An AI teammate's free-text wish (「我想要个多金的侦探」, #83). */
+  readonly request?: string;
+}
+
+/**
+ * A system's card creation (ADR-0019 开卡, #132): a builder per card, the
+ * prompt its assistant works from, and what a fresh card room says first.
+ */
+export interface ChargenModule {
+  /** A fresh card. @param rng uniform in [0, 1) */
+  create(rng: () => number, mode: ChargenMode): StagedChargen;
+  /** A finished card brought back to life (#88, a vault card seated at a
+   *  campaign); `undefined` if the sheet isn't this system's. */
+  restore(
+    rng: () => number,
+    card: { readonly persona: PersonaDraft; readonly sheet: CharacterSheet },
+  ): StagedChargen | undefined;
+  /** The card assistant's system prompt: this system's rules, stages and
+   *  tools, for an AI teammate's agent or a player's assistant. */
+  prompt(ctx: ChargenPromptContext): string;
+  /** A fresh card room's first message, in a campaign / in the vault. */
+  readonly onboarding: { readonly campaign: string; readonly vault: string };
+}
+
+/**
+ * One card being built. The system decides what is legal; the page renders
+ * its {@link snapshot}, the player's buttons call {@link panel}, the assistant
+ * gets {@link actions} as tools.
+ */
+export interface StagedChargen {
+  /** A button on the player's panel (their own dice) — an `action` / `arg`
+   *  pair from the snapshot's buttons and candidates. */
+  panel(action: string, arg?: string): StageReply;
+  /** The assistant's tools; `agentOnly` ones go to an AI teammate's agent only. */
+  readonly actions: readonly ChargenAction[];
+  /** Where the card stands, for the page. */
+  snapshot(): ChargenSnapshot;
+  /** What is still missing before the card can be submitted (empty = done). */
+  missing(): readonly string[];
+  /** The finished card, or why not yet. */
+  finish(): ChargenFinish;
+}
+
+export type ChargenFinish =
+  | { readonly ok: true; readonly persona: PersonaDraft; readonly sheet: CharacterSheet }
+  | { readonly ok: false; readonly reason: string };
+
+/** A tool the system gives the card assistant. Parameter names must be ASCII
+ *  (the model API's rule); `run` gets what the parameters validated to. */
+export interface ChargenAction {
+  readonly name: string;
+  readonly description: string;
+  readonly params: ZodRawShape;
+  readonly agentOnly?: boolean;
+  run(args: Readonly<Record<string, unknown>>): StageReply;
+}
+
+/** A button on the card panel: sends `chargen {action, arg}`. */
+export interface ChargenButton {
+  readonly action: string;
+  readonly label: string;
+  readonly arg?: string;
+  readonly disabled?: boolean;
+}
+
+/** What the card panel renders — no system knowledge on the page. */
+export interface ChargenSnapshot {
+  readonly persona?: PersonaDraft;
+  /** The card's name so far (「未命名调查员」 until there is one). */
+  readonly title: string;
+  /** What the character is, beside the name (「记者」). */
+  readonly headline?: string;
+  /** The card so far, folded under the name on a phone. */
+  readonly sections: readonly { readonly label: string; readonly lines: readonly string[] }[];
+  /** Rolled versions to pick one from, each with its own button. */
+  readonly candidates: readonly ChargenCandidate[];
+  /** The player's own buttons (their dice). */
+  readonly buttons: readonly ChargenButton[];
+  /** One-line tips beside the buttons (「不想掷骰的话…」). */
+  readonly hints: readonly string[];
+  readonly missing: readonly string[];
+}
+
+export interface ChargenCandidate {
+  /** 「第 1 版」 */
+  readonly label: string;
+  /** 「总和 325」 */
+  readonly note?: string;
+  readonly summary: string;
+  readonly choose: ChargenButton;
 }
 
 /**

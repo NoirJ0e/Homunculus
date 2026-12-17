@@ -1,7 +1,7 @@
 /**
  * sample-chargen.ts — open a few AI teammates with the LIVE staged chargen (#82)
  * and print each card + the path it took + the real verifier's verdict, for
- * iterating on the prompt (src/adapters/agent-sdk/chargen-prompt.ts).
+ * iterating on the prompt (src/rules/coc7/chargen-prompt.ts).
  *
  *   node --env-file=.env --import vite-plus/register scripts/sample-chargen.ts
  */

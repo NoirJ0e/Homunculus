@@ -62,7 +62,6 @@ import { Dispatcher, type Routing } from "./runtime/dispatcher.js";
 import { CardCreationSessionTable } from "./runtime/card-creation-session.js";
 import { CardVerifySessionTable } from "./runtime/card-verify-session.js";
 import type { CampaignLegality } from "./runtime/card-verifier.js";
-import { readCardUnderReview } from "./runtime/read-card-under-review.js";
 import { campaignId, actorId, type ActorId, type CampaignId } from "./domain/ids.js";
 import type { Speaker } from "./domain/post.js";
 import { createCommandRouter, type CommandEvent } from "./runtime/commands/command-router.js";
@@ -74,7 +73,6 @@ import { createCreateCharacterCardHandler } from "./runtime/commands/create-char
 import { createVerifyCardHandler } from "./runtime/commands/verify-card-handler.js";
 import { createCloseCardHandler } from "./runtime/commands/close-card-handler.js";
 import { createChargenDiceHandler } from "./runtime/commands/chargen-dice-handler.js";
-import { Coc7Chargen } from "./runtime/coc7-chargen.js";
 import { createApproveHandler } from "./runtime/commands/approve-handler.js";
 import { createAddAiSeatHandler } from "./runtime/commands/add-ai-seat-handler.js";
 import { createCheckHandler, toSkillAnswer } from "./runtime/commands/check-handler.js";
@@ -331,15 +329,7 @@ const aiChargen = createAiChargen();
 
 const cardAssistant = makeCardCreationAssistant({
   say,
-  resolveDraftTarget: (room) => {
-    const session = cardSessions.get(room);
-    if (!session) return undefined;
-    const system =
-      session.system ??
-      (session.campaignId && campaignStore.get(session.campaignId)?.system) ??
-      DEFAULT_SYSTEM;
-    return { session, system };
-  },
+  sessionFor: (room) => cardSessions.get(room),
   setupFor: (campaign) => campaignStore.get(campaign),
   onError: (where, error) => reportError("card-assistant-error", where, error),
 });
@@ -399,13 +389,11 @@ const commandSet = createCommandSet({
     createThread: openCardRoom,
     resolveActor: (invokerId) => actorId(invokerId),
     resolveCampaign,
+    // #132 — the campaign system's builder; a system without one can't open a room.
+    systemFor,
     startAssistant: cardAssistant.start,
     postOnboarding: sayAsync(CARD_ASSISTANT),
-    // #84 — a CoC7 card is built in stages; the player rolls their own dice.
-    chargenFor: (event) =>
-      ruleSystem(systemFor(event)).capabilities.stagedChargen
-        ? new Coc7Chargen(Math.random, "player")
-        : undefined,
+    reply,
   }),
   chargenDice: createChargenDiceHandler({
     sessionTable: cardSessions,
@@ -418,22 +406,22 @@ const commandSet = createCommandSet({
     resolveActor: (invokerId) => actorId(invokerId),
     resolveCampaign,
     startVerifierLlm: () => verifierLlm,
-    readCard: (event) =>
-      readCardUnderReview(event.threadId ?? event.channelId, {
-        sessionFor: (room) => cardSessions.get(room),
-        actorId: actorId(event.invokerId),
-        fallbackArchetype: ruleSystem(systemFor(event)).sheet.defaultArchetype,
-        fallbackSheet: ruleSystem(systemFor(event)).sheet.defaultSheet(),
-      }),
+    // #132 — what is reviewed is the room's finished card (notReady below
+    // answers first while it isn't).
+    readCard: (event) => {
+      const done = cardSessions.get(event.threadId ?? event.channelId)?.finish();
+      if (!done?.ok) throw new Error(done?.reason ?? "这个开卡房间已经关了。");
+      return done.card;
+    },
     readLegality,
     soulStoreFor,
     cardWriter,
     rosterStore,
     notReady: (event) => {
-      const missing = cardSessions
-        .get(event.threadId ?? event.channelId)
-        ?.chargen?.snapshot().missing;
-      return missing?.length ? `还不能审卡：还差${missing.join("、")}。` : undefined;
+      const session = cardSessions.get(event.threadId ?? event.channelId);
+      if (!session) return "这个开卡房间已经关了，回首页重新开一张吧。";
+      const missing = session.chargen.missing();
+      return missing.length ? `还不能审卡：还差${missing.join("、")}。` : undefined;
     },
     // #89 — a card made at this campaign is the player's too: on its first
     // pass, a copy goes to the vault. A seated vault card is already there.
@@ -476,8 +464,7 @@ const commandSet = createCommandSet({
         campaign: VAULT.campaign,
         scene: room.slice(room.indexOf("/") + 1),
       }),
-    chargen: () => new Coc7Chargen(Math.random, "player"),
-    startAssistant: (room) => cardAssistant.start(room),
+    startAssistant: cardAssistant.start,
     post: sayAsync(CARD_ASSISTANT),
     reply,
   }),
@@ -513,10 +500,10 @@ const commandSet = createCommandSet({
     systemFor,
     verifierLlm: () => verifierLlm,
     reviser: aiReviser,
-    // #82 — CoC7 seats are created by the staged LLM chargen; other systems
-    // keep the preset + standard sheet.
+    // #82 — a seat of a system with card creation is built in stages by the
+    // LLM chargen (#132); other systems keep the preset + standard sheet.
     chargen: (event, actor, request) =>
-      ruleSystem(systemFor(event)).capabilities.stagedChargen
+      ruleSystem(systemFor(event)).chargen
         ? aiChargen({
             actorId: actor,
             legality: readLegality(event),

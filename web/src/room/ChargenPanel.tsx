@@ -1,117 +1,91 @@
 import { useIsDesktop } from "../useIsDesktop.ts";
 import type { Drafts } from "./types.ts";
 
-type Snapshot = NonNullable<Drafts["chargen"]>;
-type Chars = Snapshot["rolls"][number];
-
-const CHAR_ORDER = ["力量", "体质", "体型", "敏捷", "外貌", "智力", "意志", "教育"] as const;
-const total = (c: Chars) => CHAR_ORDER.reduce((a, k) => a + c[k], 0);
-
-/** One characteristic set as compact "力量 55 · 体质 60 …". */
-function CharLine({ chars }: { chars: Chars }) {
-  return (
-    <span className="text-muted">{CHAR_ORDER.map((k) => `${k} ${chars[k]}`).join(" · ")}</span>
-  );
-}
+type Snapshot = Drafts["chargen"];
 
 /**
- * A CoC7 card built in stages (#84): who the investigator is, the player's own
- * characteristic dice (「掷属性」 up to 3 times, then 「选第 N 版」), and the
- * numbers so far. The dice stay out of the phone fold — they are the decision
- * the player is on; persona and numbers fold under the name like the old draft.
+ * A card being built in stages (#84; any system's, #132): the page knows no
+ * system — it renders the builder's snapshot. Its name and what it is; the
+ * card so far (folded under the name on a phone, like the old draft); the
+ * player's own buttons (rolled versions to pick from, the dice) stay out of
+ * the fold — they are the decision the player is on.
  */
 export function ChargenPanel({
   snap,
-  onRoll,
-  onChoose,
+  onButton,
   submitLabel,
   onVerify,
   onClose,
 }: {
   snap: Snapshot;
   submitLabel: string;
-  onRoll: () => void;
-  onChoose: (version: number) => void;
+  /** A snapshot button was pressed: send its action / arg. */
+  onButton: (action: string, arg?: string) => void;
   onVerify: () => void;
   onClose: () => void;
 }) {
   const desktop = useIsDesktop();
-  const { persona, characteristics: chars } = snap;
-  const choosing = !chars && snap.path !== "assign";
 
-  const dice = choosing && (
+  const choices = (snap.candidates.length > 0 ||
+    snap.buttons.length > 0 ||
+    snap.hints.length > 0) && (
     <div className="mt-2 space-y-1">
-      {snap.rolls.length > 0 && (
+      {snap.candidates.length > 0 && (
         <ol aria-label="掷出的属性" className="space-y-1">
-          {snap.rolls.map((r, i) => (
-            <li key={i}>
+          {snap.candidates.map((c) => (
+            <li key={c.label}>
               <div className="flex items-center gap-2">
-                <span className="font-medium">第 {i + 1} 版</span>
-                <span className="text-subtle">总和 {total(r)}</span>
+                <span className="font-medium">{c.label}</span>
+                {c.note && <span className="text-subtle">{c.note}</span>}
                 <button
-                  onClick={() => onChoose(i + 1)}
-                  className="ml-auto rounded border border-line px-2 py-0.5 hover:bg-hover"
+                  onClick={() => onButton(c.choose.action, c.choose.arg)}
+                  disabled={c.choose.disabled}
+                  className="ml-auto rounded border border-line px-2 py-0.5 hover:bg-hover disabled:opacity-40"
                 >
-                  选第 {i + 1} 版
+                  {c.choose.label}
                 </button>
               </div>
-              <CharLine chars={r} />
+              <span className="text-muted">{c.summary}</span>
             </li>
           ))}
         </ol>
       )}
-      {snap.rollsLeft > 0 && (
+      {snap.buttons.map((b) => (
         <button
-          onClick={onRoll}
-          className="rounded bg-accent px-3 py-1 font-medium text-on-accent hover:bg-accent-hover"
+          key={`${b.action}:${b.arg ?? ""}`}
+          onClick={() => onButton(b.action, b.arg)}
+          disabled={b.disabled}
+          className="mr-2 rounded bg-accent px-3 py-1 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-40"
         >
-          掷属性（还剩 {snap.rollsLeft} 次）
+          {b.label}
         </button>
-      )}
-      {snap.rolls.length === 0 && (
-        <p className="text-subtle">不想掷骰的话，可以让向导帮你手动分配属性（总和 460）。</p>
-      )}
+      ))}
+      {snap.hints.map((h) => (
+        <p key={h} className="text-subtle">
+          {h}
+        </p>
+      ))}
     </div>
   );
 
   const details = (
     <div className="space-y-1">
-      {persona ? (
-        <>
-          <p className="text-muted">{persona.background}</p>
-          <p className="text-muted">性格：{persona.temperament}</p>
-          <p className="text-muted">目标：{persona.goals.join("；")}</p>
-          <p className="text-muted">说话：{persona.voice}</p>
-        </>
-      ) : (
-        <p className="text-subtle">人设还没定——和向导聊聊这个人是谁。</p>
-      )}
-      {chars && (
-        <>
-          <p>
-            <CharLine chars={chars} />
-          </p>
-          <p className="text-muted">
-            幸运 {snap.luck} · 理智 {snap.sanity}
-            {snap.budgets &&
-              ` · 职业点 ${snap.budgets.occupation} · 兴趣点 ${snap.budgets.interest}`}
-          </p>
-        </>
-      )}
-      {snap.skills && Object.keys(snap.skills).length > 0 && (
-        <p className="text-subtle">
-          {Object.entries(snap.skills)
-            .map(([k, v]) => `${k} ${v}`)
-            .join(" · ")}
-        </p>
-      )}
+      {snap.sections.map((s) => (
+        <div key={s.label} role="group" aria-label={s.label} className="space-y-0.5">
+          {s.lines.map((line, i) => (
+            <p key={i} className="text-muted">
+              {line}
+            </p>
+          ))}
+        </div>
+      ))}
     </div>
   );
 
   const title = (
     <>
-      <strong className="text-base text-human">{persona?.name ?? "未命名调查员"}</strong>
-      {snap.occupation && <span className="text-subtle">{snap.occupation}</span>}
+      <strong className="text-base text-human">{snap.title}</strong>
+      {snap.headline && <span className="text-subtle">{snap.headline}</span>}
     </>
   );
 
@@ -131,7 +105,7 @@ export function ChargenPanel({
           <div className="mt-1">{details}</div>
         </details>
       )}
-      {dice}
+      {choices}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button
           onClick={onVerify}

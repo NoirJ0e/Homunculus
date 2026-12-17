@@ -5,6 +5,7 @@ import {
   CardCreationSessionTable,
 } from "../../src/runtime/card-creation-session.js";
 import { Dispatcher, type QueryHandle } from "../../src/runtime/dispatcher.js";
+import { ruleSystem } from "../../src/rules/index.js";
 import { createCloseCardHandler } from "../../src/runtime/commands/close-card-handler.js";
 
 /**
@@ -22,7 +23,9 @@ describe("close-card — the card panel's explicit session teardown", () => {
         threadId: room,
         actorId: actorId("u1"),
         campaignId: campaignId("camp"),
+        system: "coc7",
         deliver: (t) => void toAssistant.push(t),
+        chargen: ruleSystem("coc7").chargen!.create(Math.random, "player"),
       }),
     );
     const spun: string[] = [];

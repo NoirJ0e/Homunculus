@@ -1,8 +1,12 @@
 import { actorId } from "../../domain/ids.js";
 import type { DiceSystem } from "../../ports/card-store.js";
 import type { CardVault } from "../../ports/card-vault.js";
-import { CardCreationSession, type CardCreationSessionTable } from "../card-creation-session.js";
-import type { Coc7Chargen } from "../coc7-chargen.js";
+import {
+  CardCreationSession,
+  noChargenMessage,
+  type CardCreationSessionTable,
+  type StartCardAssistant,
+} from "../card-creation-session.js";
 import type { VerifiableCard } from "../card-verifier.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
 import { DEFAULT_SYSTEM, RULE_SYSTEMS, ruleSystem } from "../../rules/index.js";
@@ -18,20 +22,18 @@ import { DEFAULT_SYSTEM, RULE_SYSTEMS, ruleSystem } from "../../rules/index.js";
  *                         a campaign judges fit when the card is seated.
  */
 
-export const VAULT_ONBOARDING_MESSAGE =
-  "这张卡不属于任何团，开好后会存进你的卡库，以后可以带去不同的团。和开卡向导聊聊你想要什么样的人物、什么年代；属性自己点上面的「掷属性」（最多 3 次，选一版），也可以让向导帮你手动分配。人设、属性、技能都齐了就点「存入卡库」。";
-
 export interface NewCardDeps {
   readonly sessionTable: CardCreationSessionTable;
   /** A fresh card room id (a vault room — not inside any campaign). */
   readonly newRoom: () => string;
   /** Send the page that asked into the new room. */
   readonly goto: (room: string) => void;
-  readonly chargen: (system: DiceSystem) => Coc7Chargen;
   /** Start the open-card assistant for the room, with no campaign. */
-  readonly startAssistant: (room: string) => (text: string) => void;
+  readonly startAssistant: StartCardAssistant;
   readonly post: (room: string, text: string) => Promise<void>;
   readonly reply: (text: string) => Promise<void>;
+  /** The builder's dice (default `Math.random`). */
+  readonly rng?: () => number;
 }
 
 export function createNewCardHandler(deps: NewCardDeps): CommandHandler {
@@ -42,19 +44,25 @@ export function createNewCardHandler(deps: NewCardDeps): CommandHandler {
       await deps.reply(`暂时只能单独开 ${ok.join("、")} 的卡。`);
       return;
     }
+    const rules = ruleSystem(system);
+    const chargen = rules.chargen?.create(deps.rng ?? Math.random, "player");
+    if (!rules.chargen || !chargen) {
+      await deps.reply(noChargenMessage(rules.shortLabel));
+      return;
+    }
     const room = deps.newRoom();
     const session = new CardCreationSession({
       threadId: room,
       // #114 — the card is the invoker's.
       actorId: actorId(event.invokerId),
       system,
-      deliver: deps.startAssistant(room),
-      chargen: deps.chargen(system),
+      deliver: deps.startAssistant(room, { system, chargen }),
+      chargen,
     });
     deps.sessionTable.bind(session);
     session.changed();
     deps.goto(room);
-    await deps.post(room, VAULT_ONBOARDING_MESSAGE);
+    await deps.post(room, rules.chargen.onboarding.vault);
   };
 }
 
@@ -74,25 +82,25 @@ export function createSaveCardHandler(deps: SaveCardDeps): CommandHandler {
   return async (event: CommandEvent): Promise<void> => {
     const room = event.threadId ?? event.channelId;
     const session = deps.sessionTable.get(room);
-    if (!session?.chargen || session.campaignId !== undefined) {
+    if (!session || session.campaignId !== undefined) {
       await deps.reply("这里不是卡库的开卡房间。");
       return;
     }
-    const done = session.chargen.finish();
+    const done = session.finish();
     if (!done.ok) {
-      await deps.reply(`还不能存：${done.text}`);
+      await deps.reply(`还不能存：${done.reason}`);
       return;
     }
-    const { soul, sheet } = session.drafts;
+    const { soul, sheet } = done.card;
     const id = deps.newId();
     deps.vault.save({
       id,
-      system: session.system ?? DEFAULT_SYSTEM,
+      system: session.system,
       createdAt: deps.now().toISOString(),
-      soul: soul!,
-      sheet: sheet!,
+      soul,
+      sheet,
     });
-    await deps.reply(`已存入卡库：${done.result.persona.name}。`);
+    await deps.reply(`已存入卡库：${soul.personaCore.name}。`);
     deps.sessionTable.delete(room);
     deps.closeAssistant(room);
     deps.goHome(room);

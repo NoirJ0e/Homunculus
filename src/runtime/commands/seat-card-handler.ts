@@ -1,15 +1,18 @@
 import type { ActorId, CampaignId } from "../../domain/ids.js";
 import type { DiceSystem } from "../../ports/card-store.js";
 import type { CardVault, VaultCard } from "../../ports/card-vault.js";
-import { CardCreationSession, type CardCreationSessionTable } from "../card-creation-session.js";
-import { Coc7Chargen } from "../coc7-chargen.js";
+import {
+  CardCreationSession,
+  type CardCreationSessionTable,
+  type StartCardAssistant,
+} from "../card-creation-session.js";
 import { ruleSystem } from "../../rules/index.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
 
 /**
  * seat-card-handler.ts — 「带卡入座」(ADR-0016, #88): bring a vault card to
- * this campaign. The card is COPIED into a card room — the builder restored
- * from it, characteristics locked — and from there it is the ordinary
+ * this campaign. The card is COPIED into a card room — its system's builder
+ * restored from it (#132; CoC7: characteristics locked) — and from there it is the ordinary
  * ADR-0012 path: 提交审卡 against this campaign's legality, fix persona or
  * skills with the assistant if it doesn't fit, bind on pass. Nothing done
  * here touches the vault's original.
@@ -22,7 +25,7 @@ export interface SeatCardDeps {
   readonly resolveActor: (invokerId: string) => ActorId;
   readonly resolveCampaign: (event: CommandEvent) => CampaignId;
   readonly systemFor: (event: CommandEvent) => DiceSystem;
-  readonly startAssistant: (room: string, campaign?: CampaignId) => (text: string) => void;
+  readonly startAssistant: StartCardAssistant;
   readonly postOnboarding: (room: string, text: string) => Promise<void>;
   readonly reply: (text: string) => Promise<void>;
   readonly rng?: () => number;
@@ -57,22 +60,25 @@ export function createSeatCardHandler(deps: SeatCardDeps): CommandHandler {
       );
       return;
     }
-    // The seat path restores the CoC7 builder (#132 makes it the system's).
-    if (!ruleSystem(system).capabilities.seat || card.sheet.system !== "coc7") {
-      await deps.reply(`暂时不能带卡入座 ${ruleSystem(system).shortLabel} 的团。`);
+    // The card comes back as its system's builder (#132), or not at all.
+    const p = card.soul.personaCore;
+    const rules = ruleSystem(system);
+    const chargen = rules.capabilities.seat
+      ? rules.chargen?.restore(deps.rng ?? Math.random, {
+          persona: {
+            name: p.name,
+            background: p.background ?? "",
+            temperament: p.temperament,
+            goals: p.goals,
+            voice: p.voice ?? "",
+          },
+          sheet: card.sheet,
+        })
+      : undefined;
+    if (!chargen) {
+      await deps.reply(`暂时不能带卡入座 ${rules.shortLabel} 的团。`);
       return;
     }
-    const p = card.soul.personaCore;
-    const chargen = Coc7Chargen.restore(deps.rng ?? Math.random, {
-      persona: {
-        name: p.name,
-        background: p.background ?? "",
-        temperament: p.temperament,
-        goals: p.goals,
-        voice: p.voice ?? "",
-      },
-      sheet: card.sheet,
-    });
     const campaign = deps.resolveCampaign(event);
     const room = await deps.createThread(event.channelId, `开卡-${event.invokerId}`);
     const session = new CardCreationSession({
@@ -80,7 +86,7 @@ export function createSeatCardHandler(deps: SeatCardDeps): CommandHandler {
       actorId: deps.resolveActor(event.invokerId),
       campaignId: campaign,
       system,
-      deliver: deps.startAssistant(room, campaign),
+      deliver: deps.startAssistant(room, { system, chargen, campaign }),
       chargen,
       fromVault: card.id,
     });

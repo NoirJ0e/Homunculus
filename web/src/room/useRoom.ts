@@ -11,7 +11,7 @@ const ERROR_SPEAKER = { actorId: "system:error", name: "出错", kind: "system" 
 
 /** Commands an agent answers (the card assistant comments on a roll, the
  *  verifier gives its verdict, the DM goes on after a check). */
-const ANSWERED_COMMANDS = new Set(["chargen-roll", "chargen-choose", "verify-card", "check"]);
+const ANSWERED_COMMANDS = new Set(["chargen", "verify-card", "check"]);
 /** Give up on an answer that never came (a crashed query shows as an error). */
 const THINKING_TIMEOUT_MS = 180_000;
 

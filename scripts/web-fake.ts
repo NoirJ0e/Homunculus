@@ -23,10 +23,9 @@ import { SceneHub, WebSubstrate, roomOf, type Speaker } from "../src/adapters/we
 import { startWebServer } from "../src/adapters/web/server.js";
 import { vaultCardView } from "../src/adapters/web/card-view.js";
 import { LOBBY } from "../src/adapters/web/protocol.js";
-import { RULE_SYSTEMS } from "../src/rules/index.js";
+import { RULE_SYSTEMS, ruleSystem } from "../src/rules/index.js";
 
 import { PushInbox } from "../src/runtime/push-inbox.js";
-import { Coc7Chargen } from "../src/runtime/coc7-chargen.js";
 import {
   CardCreationSession,
   CardCreationSessionTable,
@@ -95,7 +94,7 @@ const newCard = createNewCardHandler({
       campaign: VAULT.campaign,
       scene: room.slice(room.indexOf("/") + 1),
     }),
-  chargen: () => new Coc7Chargen(seededRng(), "player"),
+  rng: seededRng(),
   startAssistant: () => () => {},
   post: async (room, prose) => void cardSay(prose, room),
   reply: async (prose) => void cardSay(prose, cmdRoom),
@@ -167,17 +166,20 @@ const server = await startWebServer(
       if (route.scene.startsWith("card-")) {
         const room = roomOf(route.campaign, route.scene);
         const session = cardSessions.get(room);
-        if (turn.kind !== "prose" || !session?.chargen) return;
+        if (turn.kind !== "prose" || !session) return;
         const name = turn.text.slice(0, 4);
-        session.chargen.draftPersona({
+        // The fake assistant calls the builder's own tools, as the real one does.
+        const call = (tool: string, args: Record<string, unknown>) =>
+          session.chargen.actions.find((a) => a.name === tool)?.run(args);
+        call("draft_persona", {
           name,
           background: "报馆跑社会版的记者。",
           temperament: "沉默",
           goals: ["找到弟弟"],
           voice: "话少。",
         });
-        if (session.chargen.snapshot().characteristics)
-          session.chargen.allocateSkills({
+        if (!session.chargen.missing().includes("属性"))
+          call("allocate_skills", {
             occupation: "记者",
             occupationSkills: { 侦查: 35 },
             interestSkills: {},
@@ -278,22 +280,22 @@ const server = await startWebServer(
           threadId: cardRoom,
           actorId: human.actorId,
           campaignId: camp,
+          system: "coc7",
           deliver: () => {},
-          chargen: new Coc7Chargen(seededRng(), "player"),
+          chargen: ruleSystem("coc7").chargen!.create(seededRng(), "player"),
         });
         cardSessions.bind(session);
         session.changed();
         cardSay("在这聊你的角色。");
         return;
       }
-      if (cmd.name === "chargen-roll" || cmd.name === "chargen-choose") {
+      if (cmd.name === "chargen") {
         await chargenDice(event);
         return;
       }
       if (cmd.name === "verify-card") {
-        const drafts = cardSessions.get(cardRoom)?.drafts;
-        if (drafts?.soul && drafts.sheet)
-          vaultOnPass(event, { soul: drafts.soul, sheet: drafts.sheet });
+        const done = cardSessions.get(cardRoom)?.finish();
+        if (done?.ok) vaultOnPass(event, done.card);
         hub.publish(cardRoom, { kind: "post", speaker: verifier, prose: "✅ 审卡通过。" });
         roster[0]!.approved = true;
         return;

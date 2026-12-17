@@ -1,7 +1,6 @@
 import { ChargenPanel } from "./room/ChargenPanel.tsx";
 import { CheckCard } from "./room/CheckCard.tsx";
 import { Composer } from "./room/Composer.tsx";
-import { DraftPanel } from "./room/DraftPanel.tsx";
 import { Drawer } from "./room/Drawer.tsx";
 import { FreeRoll } from "./room/FreeRoll.tsx";
 import { Header } from "./room/Header.tsx";
@@ -88,23 +87,28 @@ export function Scene({
       />
 
       {desktop && tablePanel}
-      {card && room.drafts?.chargen && (
+      {card && room.drafts && (
         <ChargenPanel
           snap={room.drafts.chargen}
-          onRoll={() => command("chargen-roll")}
-          onChoose={(version) => command("chargen-choose", { version: String(version) })}
+          onButton={(action, arg) =>
+            command("chargen", arg === undefined ? { action } : { action, arg })
+          }
           // A vault card (ADR-0016) is stored, not reviewed: no campaign yet.
           submitLabel={campaign === VAULT.campaign ? "存入卡库" : "提交审卡"}
           onVerify={() => command(campaign === VAULT.campaign ? "save-card" : "verify-card")}
           onClose={() => command("close-card")}
         />
       )}
-      {card && !room.drafts?.chargen && (
-        <DraftPanel
-          drafts={room.drafts}
-          onVerify={() => command("verify-card")}
-          onClose={() => command("close-card")}
-        />
+      {card && !room.drafts && (
+        <section aria-label="角色卡草稿" className="border-b border-line-subtle py-3 text-sm">
+          <p className="text-subtle">还没有草稿。</p>
+          <button
+            onClick={() => command("close-card")}
+            className="mt-2 rounded border border-line px-3 py-1 hover:bg-hover"
+          >
+            关闭
+          </button>
+        </section>
       )}
 
       {room.guests.length > 0 && (

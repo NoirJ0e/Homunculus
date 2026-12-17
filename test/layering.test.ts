@@ -8,7 +8,7 @@ import { expect, test } from "vite-plus/test";
 //
 //   domain       → domain
 //   ports        → domain, ports
-//   rules        → domain, ports                (ADR-0019, pure)
+//   rules        → domain, ports (+ zod)        (ADR-0019, pure)
 //   engine       → domain, ports, engine
 //   genesis      → domain, ports, genesis
 //   runtime      → domain, ports, engine, genesis, runtime   (no adapters, no SDK)
@@ -20,7 +20,8 @@ const SRC = resolve(import.meta.dirname, "../src");
 const ALLOWED: Record<string, readonly string[]> = {
   domain: ["domain"],
   ports: ["domain", "ports"],
-  // ADR-0019 — what a rule system is: pure, asked by everyone above.
+  // ADR-0019 — what a rule system is: pure (zod for its tools' parameters,
+  // no I/O), asked by everyone above.
   rules: ["domain", "ports", "rules"],
   engine: ["domain", "ports", "rules", "engine"],
   genesis: ["domain", "ports", "rules", "genesis"],

@@ -16,15 +16,11 @@ import type { CampaignScenarioStore } from "../ports/scenario-store.js";
 import { buildWriterPrompt } from "../adapters/agent-sdk/writer-prompt.js";
 import { createWriterMcpServer, WRITER_TOOLS } from "../adapters/agent-sdk/writer-mcp.js";
 import type { BookSeed } from "../ports/writing-job-store.js";
-import { createCardMcpServer, type CardDraftTarget } from "../adapters/agent-sdk/card-mcp.js";
 import {
-  buildCardAssistantPrompt,
-  buildPlayerChargenPrompt,
-} from "../adapters/agent-sdk/card-assistant-prompt.js";
-import {
-  createPlayerChargenMcpServer,
-  PLAYER_CHARGEN_TOOLS,
-} from "../adapters/agent-sdk/player-chargen-mcp.js";
+  chargenToolNames,
+  chargenTools,
+  createChargenMcpServer,
+} from "../adapters/agent-sdk/chargen-mcp.js";
 import type { CampaignSetup } from "../domain/campaign.js";
 import { assembleTable } from "./table-assembly.js";
 import type { CampaignStore } from "../ports/campaign-store.js";
@@ -33,7 +29,11 @@ import type { SoulStore } from "../ports/soul-store.js";
 import type { RosterStore } from "../ports/roster-store.js";
 import { runDmDriver } from "../runtime/dm-driver.js";
 import { openConversation, type ConversationOptions } from "../adapters/agent-sdk/stream-input.js";
-import { CARD_ASSISTANT_PERSONA } from "../runtime/card-creation.js";
+import {
+  CARD_ASSISTANT_PERSONA,
+  type CardCreationSession,
+  type StartCardAssistant,
+} from "../runtime/card-creation-session.js";
 import { CheckSessionTable } from "../runtime/check-session.js";
 import type {
   QueryHandle,
@@ -330,24 +330,25 @@ export function makeRunners(deps: RunnerDeps): Runners {
 }
 
 /**
- * Build the `startAssistant` seam the create-character-card handler injects
- * (#34). Each call spins up a streaming-input `query()` bound to ONE card room,
- * posts the assistant's replies back as 开卡向导, and returns the room's push
- * input. The assistant carries the `hold_card` MCP tool (arch-C2): what the
- * player settles on lands as PENDING drafts on the room's session — resolved
- * lazily via `resolveDraftTarget`, because the session is bound AFTER this
+ * Build the `startAssistant` seam the card-room handlers inject (#34). Each
+ * call spins up a streaming-input `query()` bound to ONE card room, posts the
+ * assistant's replies back as 开卡向导, and returns the room's push input. The
+ * assistant works from its system's card prompt and carries the builder's own
+ * tools (#132: the rule system declares them; the agentOnly dice are the
+ * player's buttons, not the assistant's). Each step re-publishes the room's
+ * draft — the session is looked up lazily, because it is bound AFTER this
  * factory runs. HITL GLUE — type-checked, not unit-tested.
  */
 export function makeCardCreationAssistant(deps: {
   readonly say: Say;
-  /** The room's draft landing target (session + campaign rule system). */
-  readonly resolveDraftTarget: (room: string) => CardDraftTarget | undefined;
+  /** The card room's session (bound after the assistant starts). */
+  readonly sessionFor: (room: string) => CardCreationSession | undefined;
   /** The campaign's setup — its framing feeds the assistant's prompt (#46
-   *  live fix). Undefined → generic prompt. */
+   *  live fix). Undefined → no campaign framing. */
   readonly setupFor?: (campaign: CampaignId) => CampaignSetup | undefined;
   readonly onError?: (where: string, error: unknown) => void;
 }): {
-  start: (room: string, campaign?: CampaignId) => (text: string) => void;
+  start: StartCardAssistant;
   /** Stop a room's assistant (the card panel closed). No-op when none. */
   close: (room: string) => void;
 } {
@@ -357,29 +358,29 @@ export function makeCardCreationAssistant(deps: {
     channels.get(room)?.close();
     channels.delete(room);
   };
-  const start = (room: string, campaign?: CampaignId) => {
+  const start: StartCardAssistant = (room, { system, chargen, campaign }) => {
     close(room); // re-opening a card room replaces its assistant
     const setup = campaign !== undefined ? deps.setupFor?.(campaign) : undefined;
-    // #84 — a CoC7 card is built in stages (the player's dice buttons + these
-    // tools on the session's builder); D&D5e still holds whole drafts.
-    const staged = ruleSystem(setup?.system).capabilities.stagedChargen;
-    const channel = openConversation(
-      staged
-        ? {
-            systemPrompt: buildPlayerChargenPrompt(setup),
-            mcpServers: {
-              chargen: createPlayerChargenMcpServer(() => deps.resolveDraftTarget(room)?.session),
-            },
-            allowedTools: PLAYER_CHARGEN_TOOLS,
-            permissionMode: "bypassPermissions",
-          }
-        : {
-            systemPrompt: buildCardAssistantPrompt(setup),
-            mcpServers: { card: createCardMcpServer(() => deps.resolveDraftTarget(room)) },
-            allowedTools: ["mcp__card__hold_card"],
-            permissionMode: "bypassPermissions",
-          },
-    );
+    const module = ruleSystem(system).chargen;
+    if (!module) throw new Error(`${system} has no card creation`);
+    const tools = chargenTools(chargen, {
+      mode: "player",
+      // The room's own builder, still open: a closed room refuses, never writes.
+      live: () => deps.sessionFor(room)?.chargen === chargen,
+      onChange: () => deps.sessionFor(room)?.changed(),
+    });
+    const channel = openConversation({
+      systemPrompt: module.prompt({
+        mode: "player",
+        vault: campaign === undefined,
+        ...(setup?.tone !== undefined && { tone: setup.tone }),
+        ...(setup?.era !== undefined && { era: setup.era }),
+        ...(setup?.levelBand !== undefined && { levelBand: setup.levelBand }),
+      }),
+      mcpServers: { chargen: createChargenMcpServer(tools) },
+      allowedTools: chargenToolNames(tools),
+      permissionMode: "bypassPermissions",
+    });
     channels.set(room, channel);
     void postAssistantText(channel.messages, (text) => deps.say(room, CARD_ASSISTANT, text)).catch(
       (e) => onError(`cardcreation-assistant:${room}`, e),

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { actorId, campaignId } from "../../src/domain/ids.js";
-import { createSoul } from "../../src/domain/soul.js";
+import { Coc7Chargen } from "../../src/rules/coc7/chargen.js";
 import {
   CardCreationSession,
   CardCreationSessionTable,
@@ -8,23 +8,32 @@ import {
 
 /**
  * #34 — the card-creation session table (keyed by threadId) and the per-thread
- * session that holds the PENDING soul/sheet drafts and delivers thread text to
- * the open-card assistant. All headless: the assistant `deliver` is a recording
- * stub (real `query()` streaming is the HITL glue).
+ * session that holds the card being built (its system's staged builder, #132)
+ * and delivers thread text to the open-card assistant. All headless: the
+ * assistant `deliver` is a recording stub (real `query()` streaming is the
+ * HITL glue).
  */
 
-const sampleSoul = createSoul(actorId("p-alice"), { name: "Alice", temperament: "好奇" });
-const sampleSheet = { system: "coc7" as const, skills: { 侦查: 60 } };
+const PERSONA = {
+  name: "Alice",
+  background: "图书管理员。",
+  temperament: "好奇",
+  goals: ["读完禁书"],
+  voice: "轻声细语。",
+};
 
-function makeSession(): { session: CardCreationSession; delivered: string[] } {
+function makeSession(): { session: CardCreationSession; delivered: string[]; coc: Coc7Chargen } {
   const delivered: string[] = [];
+  const coc = new Coc7Chargen(Math.random, "player");
   const session = new CardCreationSession({
     threadId: "thread-1",
     actorId: actorId("p-alice"),
     campaignId: campaignId("mine-01"),
+    system: "coc7",
     deliver: (text) => delivered.push(text),
+    chargen: coc,
   });
-  return { session, delivered };
+  return { session, delivered, coc };
 }
 
 describe("CardCreationSession — per-thread open-card session", () => {
@@ -35,18 +44,19 @@ describe("CardCreationSession — per-thread open-card session", () => {
     expect(delivered).toEqual(["我想玩一个图书管理员", "她有点神经质"]);
   });
 
-  test("holds soul + sheet drafts PENDING (not yet bound to any store)", () => {
-    const { session } = makeSession();
-    expect(session.drafts).toEqual({ status: "pending" });
+  test("its drafts are the builder's snapshot; the finished card is the session actor's", () => {
+    const { session, coc } = makeSession();
+    expect(session.drafts).toEqual({ chargen: coc.snapshot() });
+    expect(session.finish()).toMatchObject({ ok: false });
 
-    session.holdSoulDraft(sampleSoul);
-    session.holdSheetDraft(sampleSheet);
+    coc.draftPersona(PERSONA);
+    coc.rollCharacteristics();
+    coc.chooseCharacteristics(1);
+    coc.allocateSkills({ occupation: "图书管理员", occupationSkills: {}, interestSkills: {} });
 
-    expect(session.drafts).toEqual({
-      status: "pending",
-      soul: sampleSoul,
-      sheet: sampleSheet,
-    });
+    const done = session.finish();
+    expect(done.ok && done.card.soul.id).toBe(actorId("p-alice"));
+    expect(done.ok && done.card.sheet).toMatchObject({ system: "coc7", occupation: "图书管理员" });
   });
 
   test("exposes its actor + campaign for the later verify-bind step", () => {
@@ -82,11 +92,14 @@ describe("CardCreationSessionTable — keyed by threadId", () => {
     const table = new CardCreationSessionTable((room, d) => seen.push([room, d]));
     const { session } = makeSession();
     table.bind(session);
-    session.holdSoulDraft(sampleSoul);
-    session.holdSheetDraft(sampleSheet);
-    expect(seen).toEqual([
-      ["thread-1", { status: "pending", soul: sampleSoul }],
-      ["thread-1", { status: "pending", soul: sampleSoul, sheet: sampleSheet }],
+    const coc = session.chargen as Coc7Chargen;
+    session.changed();
+    coc.draftPersona(PERSONA);
+    session.changed();
+    expect(seen.map(([room]) => room)).toEqual(["thread-1", "thread-1"]);
+    expect(seen.map(([, d]) => (d as { chargen: { title: string } }).chargen.title)).toEqual([
+      "未命名调查员",
+      "Alice",
     ]);
   });
 });
