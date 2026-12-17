@@ -54,17 +54,26 @@ export interface DmQueryOptions {
   };
   /** The previous turn's session: carry on from it instead of opening again. */
   readonly resume?: string;
+  /** The first user turn, in place of the table's kickoff (the check-eval
+   *  bench drops the DM into the middle of a game, #141). */
+  readonly kickoff?: string;
+  /** Stops the query from outside (the eval bench aborts once it has the
+   *  DM's decision). */
+  readonly abortController?: AbortController;
 }
 
 export function dmQueryStream(o: DmQueryOptions): AsyncIterable<unknown> {
   const { referee, systemPrompt, skills, scenario, resume } = o;
   return query({
-    prompt: buildDmKickoff({
-      ...(o.system !== undefined && { system: o.system }),
-      resume: resume !== undefined,
-    }),
+    prompt:
+      o.kickoff ??
+      buildDmKickoff({
+        ...(o.system !== undefined && { system: o.system }),
+        resume: resume !== undefined,
+      }),
     options: {
       ...ISOLATED,
+      ...(o.abortController !== undefined && { abortController: o.abortController }),
       systemPrompt,
       mcpServers: {
         engine: createDmMcpServer(referee, skills, scenario.onNarrate),
