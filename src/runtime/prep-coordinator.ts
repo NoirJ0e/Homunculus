@@ -19,11 +19,11 @@ export interface AdaptMember {
   readonly actorId: string;
   readonly name: string;
   readonly human: boolean;
-  readonly occupation?: string;
   readonly background?: string;
   readonly temperament: string;
   readonly goals: readonly string[];
-  readonly skills: Readonly<Record<string, number>>;
+  /** Their sheet, as its system shows it (#131) — to see what this table can do. */
+  readonly sheet: readonly string[];
 }
 
 /** The table's identity for "adapted for this table?" — sorted actor ids. */

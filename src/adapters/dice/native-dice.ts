@@ -26,7 +26,7 @@ export class NativeDice implements DicePort {
       throw new Error(`NativeDice: no character sheet for "${req.actorId}"`);
     }
     if (sheet.system === "coc7") return this.rollCoc7(req, sheet.skills[req.skill] ?? 0);
-    return this.rollDnd5e(req, sheet.skills[req.skill] ?? 0, sheet.modifiers?.[req.skill] ?? 0);
+    return this.rollDnd5e(req, sheet.modifiers?.[req.skill] ?? 0);
   }
 
   /** d100 ≤ threshold; hard = ⌊skill/2⌋, extreme = ⌊skill/5⌋ (ADR-0001). */
@@ -46,7 +46,7 @@ export class NativeDice implements DicePort {
   }
 
   /** d20 + modifier ≥ DC. Difficulty carries the DC as `"dc15"` or `"15"`. */
-  private rollDnd5e(req: RollRequest, _skill: number, modifier: number): RollResult {
+  private rollDnd5e(req: RollRequest, modifier: number): RollResult {
     const roll = this.die(20);
     const total = roll + modifier;
     const dc = parseDc(req.difficulty);

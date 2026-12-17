@@ -1,5 +1,5 @@
 import type { ActorId, CampaignId } from "../../domain/ids.js";
-import type { CharacterSheet } from "../../ports/card-store.js";
+import type { RuleSystem } from "../../domain/campaign.js";
 import type { SoulStore } from "../../ports/soul-store.js";
 import type { CardWriter } from "../../ports/card-writer.js";
 import type { RosterStore } from "../../ports/roster-store.js";
@@ -9,6 +9,7 @@ import { addAiSeat, type AiReviser } from "../../runtime/ai-seat.js";
 import type { VerifiableCard } from "../../runtime/card-verifier.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
 import { findPresetArchetype } from "../../genesis/soul-genesis.js";
+import { ruleSystem } from "../../rules/index.js";
 
 /**
  * add-ai-seat-handler.ts — the owner-facing `/add-ai-seat` handler (ADR-0012 修正,
@@ -35,17 +36,11 @@ export interface AddAiSeatDeps {
   /** Read the campaign's authoritative legality NOW (setup knobs + exceptions). */
   readonly legality: (event: CommandEvent) => CampaignLegality;
   /**
-   * The mechanical sheet to attach to the draft, chosen by the RESOLVED archetype
-   * (#47 — live: `sheetForArchetype(systemFor(event), archetype)`), so a 游侠 seat
-   * gets ranger values and a 医生 a doctor's skills, not one system baseline.
+   * The campaign's rule system. Its sheet module (#131) gives the preset the
+   * request names, the default archetype (a CoC seat is an investigator, not a
+   * D&D "战士", #47) and that archetype's sheet (a 医生 rolls 医学).
    */
-  readonly sheetFor: (event: CommandEvent, archetype: string) => CharacterSheet;
-  /**
-   * The default genesis archetype when the owner gives no `archetype` option (#47).
-   * System-aware (live: `defaultArchetypeFor(systemFor(event))`), so a CoC campaign's
-   * empty seat fills with an investigator, NOT a hardcoded D&D "战士".
-   */
-  readonly defaultArchetype: (event: CommandEvent) => string;
+  readonly systemFor: (event: CommandEvent) => RuleSystem;
   /** The SAME provenance-agnostic verifier the human path uses (#35). */
   readonly verifierLlm: (event: CommandEvent) => CardVerifierLlm;
   /** Automated reviser seam (LLM in prod, stub in tests). */
@@ -79,14 +74,16 @@ export function createAddAiSeatHandler(deps: AddAiSeatDeps): CommandHandler {
     // name for the same option. The chargen reads it whole; the preset path can
     // only use a preset name found inside it.
     const request = (event.options["request"] ?? event.options["archetype"])?.trim() || undefined;
+    const system = deps.systemFor(event);
+    const rules = ruleSystem(system).sheet;
     const archetype =
-      (request && findPresetArchetype(request)) ?? request ?? deps.defaultArchetype(event);
+      (request && findPresetArchetype(request, system)) ?? request ?? rules.defaultArchetype;
 
     const result = await addAiSeat({
       campaignId: campaign,
       actorId: actor,
       archetype,
-      sheet: deps.sheetFor(event, archetype),
+      sheet: rules.presets[archetype] ?? rules.defaultSheet(),
       legality: deps.legality(event),
       verifierLlm: deps.verifierLlm(event),
       reviser: deps.reviser,

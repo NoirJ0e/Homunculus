@@ -1,9 +1,9 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { deserializeSoul, serializeSoul } from "../../domain/soul.js";
-import type { CharacterSheet } from "../../ports/card-store.js";
 import type { CardVault, VaultCard } from "../../ports/card-vault.js";
 import { readJsonFile, writeFileEnsuringDir } from "./layout.js";
+import { readSheet } from "../../rules/index.js";
 
 /**
  * File-backed {@link CardVault}: `<dataDir>/players/<playerId>/cards/<cardId>/`
@@ -37,10 +37,13 @@ export class FileCardVault implements CardVault {
     const soul = readJsonFile(join(dir, "soul.json"));
     const sheet = readJsonFile(join(dir, "sheet.json"));
     if (meta === undefined || soul === undefined || sheet === undefined) return undefined;
+    // #131 — the sheet read through its system (an unreadable one: no card).
+    const read = readSheet(JSON.parse(sheet));
+    if (read === undefined) return undefined;
     return {
       ...(JSON.parse(meta) as Omit<VaultCard, "soul" | "sheet">),
       soul: deserializeSoul(soul),
-      sheet: JSON.parse(sheet) as CharacterSheet,
+      sheet: read,
     };
   }
 

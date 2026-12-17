@@ -34,7 +34,9 @@ export interface ReadCardDeps {
  */
 export function readCardUnderReview(threadId: string, deps: ReadCardDeps): VerifiableCard {
   const drafts = deps.sessionFor(threadId)?.drafts;
-  const soul = drafts?.soul ?? genesisFullAuto(deps.actorId, deps.fallbackArchetype);
+  const soul =
+    drafts?.soul ??
+    genesisFullAuto(deps.actorId, deps.fallbackArchetype, deps.fallbackSheet.system);
   const sheet = drafts?.sheet ?? deps.fallbackSheet;
   return { soul, sheet };
 }

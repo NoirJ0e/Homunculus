@@ -51,7 +51,8 @@ export function NewCard({ run }: { run: RunCommand }) {
   );
 }
 
-/** 「我的卡」: the player's vault, each card folding open to the whole sheet.
+/** 「我的卡」: the player's vault, each card folding open to the whole sheet —
+ *  as its system's summary lines, from the server (#131).
  *  Re-fetched on every (re)connect, like the campaign list. */
 export function MyCards({ online }: { online: boolean }) {
   const [cards, setCards] = useState<readonly VaultCardView[]>();
@@ -81,7 +82,7 @@ export function MyCards({ online }: { online: boolean }) {
               <details className="rounded border border-line-subtle px-3 py-2">
                 <summary className="flex cursor-pointer flex-wrap items-center gap-2">
                   <strong className="text-human">{c.persona.name}</strong>
-                  {c.sheet.occupation && <span className="text-muted">{c.sheet.occupation}</span>}
+                  {c.headline && <span className="text-muted">{c.headline}</span>}
                   <span className="text-subtle">{c.system.toUpperCase()}</span>
                 </summary>
                 <div className="mt-1 space-y-1 text-muted">
@@ -89,18 +90,11 @@ export function MyCards({ online }: { online: boolean }) {
                   <p>性格：{c.persona.temperament}</p>
                   {c.persona.goals.length > 0 && <p>目标：{c.persona.goals.join("；")}</p>}
                   {c.persona.voice && <p>说话：{c.persona.voice}</p>}
-                  <p className="text-subtle">
-                    {Object.entries(c.sheet.attributes ?? {})
-                      .map(([k, v]) => `${k} ${v}`)
-                      .join(" · ")}
-                    {c.sheet.luck !== undefined && ` · 幸运 ${c.sheet.luck}`}
-                    {c.sheet.sanity !== undefined && ` · 理智 ${c.sheet.sanity}`}
-                  </p>
-                  <p className="text-subtle">
-                    {Object.entries(c.sheet.skills ?? {})
-                      .map(([k, v]) => `${k} ${v}`)
-                      .join(" · ")}
-                  </p>
+                  {c.summary.map((line) => (
+                    <p key={line} className="text-subtle">
+                      {line}
+                    </p>
+                  ))}
                 </div>
               </details>
             </li>
@@ -153,7 +147,7 @@ export function SeatCard({ system, run }: { system: string | undefined; run: Run
                 className="flex w-full items-center gap-2 rounded border border-line px-2 py-1 text-left hover:bg-hover"
               >
                 <strong className="text-human">{c.persona.name}</strong>
-                {c.sheet.occupation && <span className="text-muted">{c.sheet.occupation}</span>}
+                {c.headline && <span className="text-muted">{c.headline}</span>}
               </button>
             ))
           )}

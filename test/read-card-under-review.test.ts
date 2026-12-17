@@ -38,7 +38,7 @@ function sessionWith(drafts: {
 describe("readCardUnderReview", () => {
   test("prefers held drafts when present", () => {
     const soul = createSoul(actor, { name: "捏的", temperament: "稳重", goals: [] });
-    const sheet: CharacterSheet = { system: "dnd5e", skills: { 调查: 3 } };
+    const sheet: CharacterSheet = { system: "dnd5e", characterClass: "游侠" };
     const session = sessionWith({ soul, sheet });
     const card = readCardUnderReview("t1", { ...deps, sessionFor: () => session });
     expect(card.soul.personaCore.name).toBe("捏的");

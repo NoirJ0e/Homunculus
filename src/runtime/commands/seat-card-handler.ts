@@ -28,22 +28,18 @@ export interface SeatCardDeps {
   readonly rng?: () => number;
 }
 
-/** The card, as the assistant is told it (it can't see the panel). */
+/** The card, as the assistant is told it (it can't see the panel): the
+ *  persona, then the sheet as its system renders it (#131). */
 export function describeVaultCard(card: VaultCard): string {
   const p = card.soul.personaCore;
-  const list = (r: Readonly<Record<string, number>> = {}) =>
-    Object.entries(r)
-      .map(([k, v]) => `${k} ${v}`)
-      .join("、");
   return [
     `名字：${p.name}`,
     ...(p.background ? [`背景：${p.background}`] : []),
     `性格：${p.temperament}`,
     `目标：${p.goals.join("；")}`,
     ...(p.voice ? [`说话方式：${p.voice}`] : []),
-    `职业：${card.sheet.occupation ?? "未写"}`,
-    `属性（已锁定）：${list(card.sheet.attributes)}；幸运 ${card.sheet.luck ?? "?"}，理智 ${card.sheet.sanity ?? "?"}`,
-    `技能：${list(card.sheet.skills)}`,
+    ...ruleSystem(card.sheet.system).sheet.summary(card.sheet),
+    "（属性已锁定，不能改。）",
   ].join("\n");
 }
 
@@ -61,7 +57,8 @@ export function createSeatCardHandler(deps: SeatCardDeps): CommandHandler {
       );
       return;
     }
-    if (!ruleSystem(system).capabilities.seat) {
+    // The seat path restores the CoC7 builder (#132 makes it the system's).
+    if (!ruleSystem(system).capabilities.seat || card.sheet.system !== "coc7") {
       await deps.reply(`暂时不能带卡入座 ${ruleSystem(system).shortLabel} 的团。`);
       return;
     }

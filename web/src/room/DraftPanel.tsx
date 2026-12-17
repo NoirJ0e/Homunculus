@@ -16,12 +16,14 @@ export function DraftPanel({
   const desktop = useIsDesktop();
   const persona = drafts?.soul?.personaCore;
   const sheet = drafts?.sheet;
-  const stats = { ...sheet?.attributes, ...sheet?.skills };
+  const coc = sheet?.system === "coc7" ? sheet : undefined;
+  const dnd = sheet?.system === "dnd5e" ? sheet : undefined;
+  const stats = { ...sheet?.attributes, ...coc?.skills };
   const facts = [
-    sheet?.occupation,
-    sheet?.race,
-    sheet?.characterClass,
-    sheet?.level !== undefined ? `${sheet.level} 级` : undefined,
+    coc?.occupation,
+    dnd?.race,
+    dnd?.characterClass,
+    dnd?.level !== undefined ? `${dnd.level} 级` : undefined,
   ].filter(Boolean);
   const name = persona && <strong className="text-base text-human">{persona.name}</strong>;
   const details = persona && (
@@ -32,8 +34,8 @@ export function DraftPanel({
         {facts.length > 0 && <span className="ml-2 text-subtle">{facts.join(" · ")}</span>}
       </p>
       {persona.goals.length > 0 && <p className="text-muted">目标：{persona.goals.join("；")}</p>}
-      {sheet?.proficiencies && sheet.proficiencies.length > 0 && (
-        <p className="text-muted">熟练：{sheet.proficiencies.join("、")}</p>
+      {dnd?.proficiencies && dnd.proficiencies.length > 0 && (
+        <p className="text-muted">熟练：{dnd.proficiencies.join("、")}</p>
       )}
       {Object.keys(stats).length > 0 && (
         <p className="text-subtle">

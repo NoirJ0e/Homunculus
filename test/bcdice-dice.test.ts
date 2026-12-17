@@ -160,7 +160,6 @@ describe("BcdiceDice — CoC7", () => {
     // Regression: D&D5e used to throw "not supported yet". Now it resolves.
     const dnd: CharacterSheet = {
       system: "dnd5e",
-      skills: {},
       attributes: { 力量: 10, 敏捷: 10, 体质: 10, 智力: 10, 感知: 10, 魅力: 10 },
     };
     const dice = new BcdiceDice(
@@ -191,7 +190,6 @@ function dnd5eSheet(over: {
 }): CharacterSheet {
   return {
     system: "dnd5e",
-    skills: {},
     attributes: over.attributes ?? { 力量: 10, 敏捷: 10, 体质: 10, 智力: 10, 感知: 10, 魅力: 10 },
     ...(over.level !== undefined ? { level: over.level } : {}),
     ...(over.proficiencies !== undefined ? { proficiencies: over.proficiencies } : {}),

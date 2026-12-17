@@ -6,6 +6,7 @@ import { actorId } from "../src/domain/ids.js";
 import { createSoul } from "../src/domain/soul.js";
 import { FileCardVault, MemoryCardVault } from "../src/adapters/store/file-card-vault.js";
 import type { VaultCard } from "../src/ports/card-vault.js";
+import type { Coc7Sheet } from "../src/ports/card-store.js";
 import { Coc7Chargen } from "../src/runtime/coc7-chargen.js";
 import {
   CardCreationSession,
@@ -24,7 +25,7 @@ import type { CommandEvent } from "../src/runtime/commands/command-router.js";
 
 // ADR-0016 / #86 — a card made outside any campaign, kept in the player's vault.
 
-const card = (id: string, createdAt: string): VaultCard => ({
+const card = (id: string, createdAt: string): VaultCard & { readonly sheet: Coc7Sheet } => ({
   id,
   system: "coc7",
   createdAt,

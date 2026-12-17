@@ -127,7 +127,7 @@ describe("the card session — a staged card's drafts are the builder's state", 
       skills: { 侦查: 65 },
       sanity: 60,
     });
-    expect(d.sheet?.luck).toBeGreaterThanOrEqual(15);
+    expect(d.sheet?.system === "coc7" && d.sheet.luck).toBeGreaterThanOrEqual(15);
     expect(d.chargen?.missing).toEqual([]);
   });
 });

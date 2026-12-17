@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { actorId, campaignId, sceneId } from "../src/domain/ids.js";
 import { SceneHub, WebSubstrate, roomOf, type Speaker } from "../src/adapters/web/scene-hub.js";
 import { startWebServer } from "../src/adapters/web/server.js";
+import { vaultCardView } from "../src/adapters/web/card-view.js";
 import { LOBBY } from "../src/adapters/web/protocol.js";
 import { RULE_SYSTEMS } from "../src/rules/index.js";
 
@@ -239,14 +240,7 @@ const server = await startWebServer(
             },
           }
         : undefined,
-    listCards: () =>
-      vault.list().map((c) => ({
-        id: c.id,
-        system: c.system,
-        createdAt: c.createdAt,
-        persona: c.soul.personaCore,
-        sheet: c.sheet,
-      })),
+    listCards: () => vault.list().map(vaultCardView),
     campaignState: (c) =>
       c === camp
         ? {

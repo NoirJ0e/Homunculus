@@ -32,14 +32,9 @@ import {
 import { FileCardWriter, FileCardStore } from "./adapters/store/file-card-store.js";
 import { FileTraceSink } from "./adapters/trace/file-trace-sink.js";
 import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
-import {
-  LOBBY,
-  VAULT,
-  type ShelfBookView,
-  type VaultCardView,
-  type WritingJobView,
-} from "./adapters/web/protocol.js";
+import { LOBBY, VAULT, type ShelfBookView, type WritingJobView } from "./adapters/web/protocol.js";
 import { FileCardVault } from "./adapters/store/file-card-vault.js";
+import { vaultCardView } from "./adapters/web/card-view.js";
 import { FilePlayerStore } from "./adapters/store/file-player-store.js";
 import { createIdentity } from "./runtime/identity.js";
 import type { CardVault } from "./ports/card-vault.js";
@@ -68,11 +63,6 @@ import { CardCreationSessionTable } from "./runtime/card-creation-session.js";
 import { CardVerifySessionTable } from "./runtime/card-verify-session.js";
 import type { CampaignLegality } from "./runtime/card-verifier.js";
 import { readCardUnderReview } from "./runtime/read-card-under-review.js";
-import {
-  defaultArchetypeFor,
-  defaultSheetFor,
-  sheetForArchetype,
-} from "./runtime/card-creation.js";
 import { campaignId, actorId, type ActorId, type CampaignId } from "./domain/ids.js";
 import type { Speaker } from "./domain/post.js";
 import { createCommandRouter, type CommandEvent } from "./runtime/commands/command-router.js";
@@ -432,8 +422,8 @@ const commandSet = createCommandSet({
       readCardUnderReview(event.threadId ?? event.channelId, {
         sessionFor: (room) => cardSessions.get(room),
         actorId: actorId(event.invokerId),
-        fallbackArchetype: defaultArchetypeFor(systemFor(event)),
-        fallbackSheet: defaultSheetFor(systemFor(event)),
+        fallbackArchetype: ruleSystem(systemFor(event)).sheet.defaultArchetype,
+        fallbackSheet: ruleSystem(systemFor(event)).sheet.defaultSheet(),
       }),
     readLegality,
     soulStoreFor,
@@ -520,8 +510,7 @@ const commandSet = createCommandSet({
     // `ai:<archetype>` and overwrite each other. The roster shows the soul's name.
     resolveActor: (event) => actorId(event.options["name"] ?? `ai-${randomUUID().slice(0, 8)}`),
     legality: readLegality,
-    sheetFor: (event, archetype) => sheetForArchetype(systemFor(event), archetype),
-    defaultArchetype: (event) => defaultArchetypeFor(systemFor(event)),
+    systemFor,
     verifierLlm: () => verifierLlm,
     reviser: aiReviser,
     // #82 — CoC7 seats are created by the staged LLM chargen; other systems
@@ -681,17 +670,7 @@ const server = await startWebServer(
     campaignState: (campaign, player) => campaigns.get(campaign)?.state(player),
     // #100 — blindbox by default: only an owner who chose spoilers sees it.
     scenarioView: (campaign, player) => campaigns.get(campaign)?.scenarioView(player),
-    listCards: (player) =>
-      vaultOf(player)
-        .list()
-        .map((c): VaultCardView => ({
-          id: c.id,
-          system: c.system,
-          createdAt: c.createdAt,
-          ...(c.origin !== undefined && { origin: c.origin }),
-          persona: c.soul.personaCore,
-          sheet: c.sheet,
-        })),
+    listCards: (player) => vaultOf(player).list().map(vaultCardView),
     // #116 — what a player may follow: their own card rooms, the open table,
     // and the scenes they are a member of (ADR-0005: a scene is who sees it).
     canSee: (route) => canSee(route.campaign, route.scene, route.player),

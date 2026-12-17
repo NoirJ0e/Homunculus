@@ -105,7 +105,7 @@ describe("the instance's rules", () => {
     });
   });
 
-  test("the party the adaptation reads: approved seats with a soul, their strong skills", () => {
+  test("the party the adaptation reads: approved seats with a soul, their sheet's summary", () => {
     const h = setup();
     const c = h.campaigns.open("alice", h.book);
     h.campaigns.stores.rosters.set(c.id, [
@@ -126,10 +126,9 @@ describe("the instance's rules", () => {
         actorId: "alice",
         name: "林默",
         human: true,
-        occupation: "记者",
         temperament: "沉默",
         goals: [],
-        skills: { 侦查: 60 },
+        sheet: ["职业：记者", "属性：未写", "技能：侦查 60、潜行 20"],
       },
     ]);
   });

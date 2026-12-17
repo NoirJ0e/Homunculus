@@ -70,7 +70,7 @@ describe("NativeDice — deterministic check resolution via injected RNG", () =>
 
   test("DND5e: d20 + modifier vs DC; success iff total >= DC", async () => {
     const cards = new FakeCardStore({
-      "hero-1": { system: "dnd5e", skills: { 调查: 0 }, modifiers: { 调查: 3 } },
+      "hero-1": { system: "dnd5e", modifiers: { 调查: 3 } },
     });
     // rng 0.55 → d20 = floor(0.55*20)+1 = 12; total = 12+3 = 15.
     const dice = new NativeDice(cards, scriptRng([0.55]));
@@ -84,7 +84,7 @@ describe("NativeDice — deterministic check resolution via injected RNG", () =>
 
   test("DND5e: success flips just below the DC boundary", async () => {
     const cards = new FakeCardStore({
-      "hero-1": { system: "dnd5e", skills: { 调查: 0 }, modifiers: { 调查: 3 } },
+      "hero-1": { system: "dnd5e", modifiers: { 调查: 3 } },
     });
     // d20 = 11 (rng 0.5) → total 14 < 15 → failure.
     const dice = new NativeDice(cards, scriptRng([0.5]));

@@ -348,7 +348,8 @@ describe("Web substrate — lobby (#65)", () => {
       system: "coc7",
       createdAt: "2026-12-14T12:00:00.000Z",
       persona: { name: "林默", temperament: "沉默", goals: ["活下去"] },
-      sheet: { system: "coc7" as const, occupation: "记者", skills: { 侦查: 60 } },
+      headline: "记者",
+      summary: ["职业：记者", "技能：侦查 60"],
     };
     server = await startWebServer({
       hub: new SceneHub(),

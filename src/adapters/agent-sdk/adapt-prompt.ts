@@ -11,12 +11,12 @@ export interface AdaptInvestigator {
   readonly actorId: string;
   readonly name: string;
   readonly human: boolean;
-  readonly occupation?: string;
   readonly background?: string;
   readonly temperament: string;
   readonly goals: readonly string[];
-  /** Their strong skills (name → value), to see what this table can do. */
-  readonly skills: Readonly<Record<string, number>>;
+  /** Their sheet, as its system shows it (#131 — the same summary the verifier
+   *  and the vault use), to see what this table can do. */
+  readonly sheet: readonly string[];
 }
 
 /** `hooked`: the actor ids who get a hook this time (picked at random, ADR-0018). */
@@ -28,15 +28,10 @@ export function buildAdaptPrompt(
   const who = party.map((m) =>
     [
       `- ${m.name}（actorId: ${m.actorId}，${m.human ? "真人玩家" : "AI 队友"}）`,
-      `  职业：${m.occupation ?? "未写"}`,
       ...(m.background ? [`  背景：${m.background}`] : []),
       `  性格：${m.temperament}`,
       `  目标：${m.goals.join("；") || "未写"}`,
-      `  擅长：${
-        Object.entries(m.skills)
-          .map(([k, v]) => `${k} ${v}`)
-          .join("、") || "没有特别突出的"
-      }`,
+      ...m.sheet.map((line) => `  ${line}`),
     ].join("\n"),
   );
   return [

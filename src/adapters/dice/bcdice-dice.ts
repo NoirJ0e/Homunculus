@@ -1,5 +1,5 @@
 import type { DicePort, RollRequest, RollResult } from "../../ports/dice.js";
-import type { CardStore, CharacterSheet } from "../../ports/card-store.js";
+import type { CardStore, Coc7Sheet, Dnd5eSheet } from "../../ports/card-store.js";
 import { findSkill, recordValue } from "../../domain/skills.js";
 
 /**
@@ -20,7 +20,7 @@ import type { BcdiceEvaluator, BcdiceRand } from "../../ports/dice-expression.js
 import { ruleSystem } from "../../rules/index.js";
 
 /**
- * D&D5e skill → backing ability (in Chinese ability names matching CharacterSheet
+ * D&D5e skill → backing ability (in Chinese ability names matching Dnd5eSheet
  * `attributes`). Covers the standard 18 skills + 6 saving throws.
  * If a skill is absent the adapter falls back to ability mod 0.
  */
@@ -75,12 +75,14 @@ export class BcdiceDice implements DicePort {
     if (sheet.system === "coc7") return this.rollCoc7(req, sheet);
     if (sheet.system === "dnd5e") return this.rollDnd5e(req, sheet);
 
-    throw new Error(`BcdiceDice: system "${String(sheet.system)}" not supported`);
+    throw new Error(
+      `BcdiceDice: system "${String((sheet as { system: unknown }).system)}" not supported`,
+    );
   }
 
   // ── CoC7 path ─────────────────────────────────────────────────────────────
 
-  private async rollCoc7(req: RollRequest, sheet: CharacterSheet): Promise<RollResult> {
+  private async rollCoc7(req: RollRequest, sheet: Coc7Sheet): Promise<RollResult> {
     const skill = coc7Value(req.skill, sheet);
     const threshold = coc7Threshold(skill, req.difficulty);
     const systemId = ruleSystem("coc7").bcdiceId;
@@ -100,7 +102,7 @@ export class BcdiceDice implements DicePort {
 
   // ── D&D5e path (#42) ──────────────────────────────────────────────────────
 
-  private async rollDnd5e(req: RollRequest, sheet: CharacterSheet): Promise<RollResult> {
+  private async rollDnd5e(req: RollRequest, sheet: Dnd5eSheet): Promise<RollResult> {
     const mod = dnd5eMod(req.skill, sheet);
     const dc = parseDc(req.difficulty);
     const adv = req.advantage;
@@ -151,7 +153,7 @@ export class BcdiceDice implements DicePort {
  * entry), else 50. A name outside the vocabulary keeps the legacy
  * literal lookup.
  */
-function coc7Value(label: string, sheet: CharacterSheet): number {
+function coc7Value(label: string, sheet: Coc7Sheet): number {
   const entry = findSkill("coc7", label);
   if (entry === undefined) return sheet.skills[label] ?? 0;
   const attrs = sheet.attributes ?? {};
@@ -198,7 +200,7 @@ function coc7D100(rands: ReadonlyArray<BcdiceRand>): number {
  * The skill→ability mapping uses {@link DND5E_SKILL_ABILITY}; unknown skills
  * fall back to ability mod 0.
  */
-function dnd5eMod(skill: string, sheet: CharacterSheet): number {
+function dnd5eMod(skill: string, sheet: Dnd5eSheet): number {
   // A straight ability check (力量/STR …, #81) uses that ability itself.
   const ability = findSkill("dnd5e", skill);
   const abilityName =

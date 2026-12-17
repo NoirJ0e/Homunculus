@@ -50,7 +50,6 @@ describe("BcdiceDice — real bcdice CoC7 contract", () => {
 function dnd5eTestSheet(): CharacterSheet {
   return {
     system: "dnd5e",
-    skills: {},
     attributes: {
       力量: 10,
       敏捷: 10,
@@ -127,7 +126,6 @@ describe("BcdiceDice — real bcdice D&D5e contract", () => {
     // Use a low-ability sheet with no proficiency for a simple +0 mod
     const sheet: CharacterSheet = {
       system: "dnd5e",
-      skills: {},
       attributes: { 力量: 10, 敏捷: 10, 体质: 10, 智力: 10, 感知: 10, 魅力: 10 },
     };
     const dice = new BcdiceDice(cardsOf(sheet), new LibBcdiceEvaluator());

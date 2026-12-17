@@ -8,6 +8,7 @@ import type { LibraryEntry, ScenarioLibrary } from "../ports/scenario-store.js";
 import type { SanctionedException } from "../domain/card-lifecycle.js";
 import { buildLegality, type CampaignLegality } from "../runtime/card-verifier.js";
 import type { AdaptMember } from "../runtime/prep-coordinator.js";
+import { ruleSystem } from "../rules/index.js";
 import { FileCampaignStore } from "../adapters/store/file-campaign-store.js";
 import { FileCampaignMetaStore } from "../adapters/store/file-campaign-meta-store.js";
 import { FileRosterStore } from "../adapters/store/file-roster-store.js";
@@ -131,13 +132,10 @@ export function createCampaignInstances(deps: CampaignInstanceDeps) {
                 actorId: e.actorId,
                 name: p.name,
                 human: e.kind === "human",
-                ...(sheet?.occupation && { occupation: sheet.occupation }),
                 ...(p.background && { background: p.background }),
                 temperament: p.temperament,
                 goals: p.goals,
-                skills: Object.fromEntries(
-                  Object.entries(sheet?.skills ?? {}).filter(([, v]) => v >= 50),
-                ),
+                sheet: sheet ? ruleSystem(sheet.system).sheet.summary(sheet) : [],
               },
             ];
           });

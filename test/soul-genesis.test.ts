@@ -63,7 +63,7 @@ describe("#12 soul genesis — structured persona core from seed", () => {
   // --- genesisFullAuto (one-click full auto path) ---
 
   test("genesisFullAuto produces a complete Soul from an archetype label", () => {
-    const soul = genesisFullAuto(actorId("soul:auto-1"), "骗术师");
+    const soul = genesisFullAuto(actorId("soul:auto-1"), "骗术师", "dnd5e");
     expect(soul.personaCore.name.trim().length).toBeGreaterThan(0);
     expect(soul.personaCore.temperament.trim().length).toBeGreaterThan(0);
     expect(soul.personaCore.goals.length).toBeGreaterThan(0);
@@ -72,7 +72,7 @@ describe("#12 soul genesis — structured persona core from seed", () => {
   test("genesisFullAuto always populates name, temperament, and goals", () => {
     const archetypes = ["战士", "法师", "游侠", "盗贼", "牧师"];
     for (const archetype of archetypes) {
-      const soul = genesisFullAuto(actorId(`soul:${archetype}`), archetype);
+      const soul = genesisFullAuto(actorId(`soul:${archetype}`), archetype, "dnd5e");
       expect(soul.personaCore.name.trim().length).toBeGreaterThan(0);
       expect(soul.personaCore.temperament.trim().length).toBeGreaterThan(0);
       expect(soul.personaCore.goals.length).toBeGreaterThan(0);
@@ -80,7 +80,7 @@ describe("#12 soul genesis — structured persona core from seed", () => {
   });
 
   test("genesisFullAuto produces a PersonaCore with all required fields", () => {
-    const soul = genesisFullAuto(actorId("soul:auto-2"), "骑士");
+    const soul = genesisFullAuto(actorId("soul:auto-2"), "骑士", "dnd5e");
     const pc = soul.personaCore;
     expect(typeof pc.name).toBe("string");
     expect(typeof pc.temperament).toBe("string");
@@ -90,15 +90,15 @@ describe("#12 soul genesis — structured persona core from seed", () => {
   });
 
   test("genesisFullAuto produces empty episodic memory (fresh soul)", () => {
-    const soul = genesisFullAuto(actorId("soul:auto-3"), "德鲁伊");
+    const soul = genesisFullAuto(actorId("soul:auto-3"), "德鲁伊", "dnd5e");
     expect(soul.episodic).toEqual([]);
   });
 
   test("genesisFullAuto is deterministic — same archetype yields same soul id notwithstanding", () => {
     const id1 = actorId("soul:det-1");
     const id2 = actorId("soul:det-2");
-    const s1 = genesisFullAuto(id1, "法师");
-    const s2 = genesisFullAuto(id2, "法师");
+    const s1 = genesisFullAuto(id1, "法师", "dnd5e");
+    const s2 = genesisFullAuto(id2, "法师", "dnd5e");
     // Same archetype → same personaCore content (different id is expected)
     expect(s1.personaCore).toEqual(s2.personaCore);
   });
@@ -111,7 +111,7 @@ describe("#12 soul genesis — structured persona core from seed", () => {
     const cocArchetypes = ["调查员", "记者", "私家侦探", "医生", "教授", "古董商"];
     const names = new Set<string>();
     for (const archetype of cocArchetypes) {
-      const soul = genesisFullAuto(actorId(`soul:${archetype}`), archetype);
+      const soul = genesisFullAuto(actorId(`soul:${archetype}`), archetype, "coc7");
       expect(soul.personaCore.name.trim().length).toBeGreaterThan(0);
       expect(soul.personaCore.temperament.trim().length).toBeGreaterThan(0);
       expect(soul.personaCore.goals.length).toBeGreaterThan(0);

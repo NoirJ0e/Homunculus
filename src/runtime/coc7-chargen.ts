@@ -1,4 +1,4 @@
-import type { CharacterSheet } from "../ports/card-store.js";
+import type { Coc7Sheet } from "../ports/card-store.js";
 import type { PersonaSeed } from "../domain/soul.js";
 import { findSkill, SKILLS, type SkillEntry } from "../domain/skills.js";
 
@@ -54,7 +54,7 @@ export interface PersonaDraft {
 
 export interface ChargenResult {
   readonly persona: PersonaSeed & { readonly background: string; readonly voice: string };
-  readonly sheet: CharacterSheet;
+  readonly sheet: Coc7Sheet;
 }
 
 /** What a stage call answers: a fact to report back, or why it was refused. */
@@ -298,7 +298,7 @@ export class Coc7Chargen {
    */
   static restore(
     rng: () => number,
-    card: { readonly persona: PersonaDraft; readonly sheet: CharacterSheet },
+    card: { readonly persona: PersonaDraft; readonly sheet: Coc7Sheet },
   ): Coc7Chargen {
     const c = new Coc7Chargen(rng, "player");
     const attrs = card.sheet.attributes ?? {};

@@ -5,7 +5,6 @@
 import type { ActorId } from "../../domain/ids.js";
 import type { Speaker } from "../../domain/post.js";
 import type { CardDrafts } from "../../runtime/card-creation-session.js";
-import type { CharacterSheet } from "../../ports/card-store.js";
 import type { PrepReport, PrepStatus } from "../../ports/scenario-store.js";
 import type { Scenario } from "../../domain/scenario.js";
 import type { Ledger } from "../../domain/scenario-ledger.js";
@@ -85,7 +84,11 @@ export interface VaultCardView {
     readonly background?: string;
     readonly voice?: string;
   };
-  readonly sheet: CharacterSheet;
+  /** What the character is, beside the name (「记者」) — its system says (#131). */
+  readonly headline?: string;
+  /** The sheet as display lines, rendered by its system (#131) — the page
+   *  doesn't know any system's fields. */
+  readonly summary: readonly string[];
 }
 
 /** A campaign's table state for its page (GET /api/campaigns/:id) — the owner

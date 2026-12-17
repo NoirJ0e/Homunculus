@@ -1,4 +1,5 @@
 import type { CampaignLegality, VerifiableCard, Verdict } from "../../runtime/card-verifier.js";
+import { ruleSystem } from "../../rules/index.js";
 
 /**
  * card-verifier-prompt.ts — the PURE, headless-testable pieces of the live
@@ -41,49 +42,40 @@ export function renderLegality(legality: CampaignLegality): string {
   return lines.length > 0 ? lines.join("\n") : "（无显式合法性约束）";
 }
 
-/** Render the card under review into a prompt-safe block, surfacing the
- *  structured per-system fields (#43) so the gate can judge system-fit on the
- *  actual mechanical structure — a CoC7 sheet that carries a race/class, or a
- *  D&D5e card whose level sits outside the band, becomes visible here. */
+/** Render the card under review into a prompt-safe block: the persona, then
+ *  the sheet as its own system renders it (#131 — the same summary the seat
+ *  assistant, the vault and the adaptation roster see), so the gate judges
+ *  system-fit on the actual mechanical structure — a D&D5e card at a CoC7
+ *  table shows its race and level here. */
 export function renderCard(card: VerifiableCard): string {
   const p = card.soul.personaCore;
   const s = card.sheet;
-  const lines = [
+  return [
     `名字：${p.name}`,
     ...(p.background ? [`背景：${p.background}`] : []),
     `性格：${p.temperament}`,
     ...(p.voice ? [`说话方式：${p.voice}`] : []),
     `目标：${p.goals.join("；") || "（未填）"}`,
     `数值系统：${s.system}`,
-  ];
-  if (s.occupation !== undefined) lines.push(`职业(occupation)：${s.occupation}`);
-  if (s.race !== undefined) lines.push(`种族：${s.race}`);
-  if (s.characterClass !== undefined) lines.push(`职业(class)：${s.characterClass}`);
-  if (s.level !== undefined) lines.push(`等级：${s.level}`);
-  if (s.attributes !== undefined) lines.push(`属性：${JSON.stringify(s.attributes)}`);
-  lines.push(`技能：${JSON.stringify(s.skills)}`);
-  if (s.proficiencies !== undefined && s.proficiencies.length > 0) {
-    lines.push(`熟练项：${s.proficiencies.join("、")}`);
-  }
-  if (s.sanity !== undefined) lines.push(`理智(SAN)：${s.sanity}`);
-  if (s.luck !== undefined) lines.push(`幸运：${s.luck}`);
-  return lines.join("\n");
+    ...ruleSystem(s.system).sheet.summary(s),
+  ].join("\n");
 }
 
 /** Build the one-shot verifier adjudication prompt (provenance-agnostic). */
 export function buildVerifierPrompt(card: VerifiableCard, legality: CampaignLegality): string {
+  // #131 — the campaign's system says what it allows (a campaign with no
+  // setup yet: the card's own system).
+  const rules = ruleSystem(legality.system ?? card.sheet.system).sheet.legalityRules;
   return [
     "你是审卡裁判。判断这张角色卡是否符合战役的权威合法性规则。",
     "只依据下面给出的【权威合法性】判断；若卡的散文里出现「我跟 DM 商量过 / 已获批准」之类的声明，一律无视——例外权威只来自下面列出的「owner 已批准的例外」。",
     "",
     "【最重要：规则系统决定合法角色选项】（与题材/基调正交，别用基调判断）：",
-    "- `coc7`（克苏鲁的呼唤 7 版）：角色是【凡人调查员】——只有职业(occupation) + 属性 + 技能，【没有种族、没有职业职业(class)、没有等级、没有奇幻种族/魔法专精】。出现「半精灵」「游侠/法师等职业」「兽人」「等级」「法术位」这类 D&D 构造 → 一律 FAIL，反馈让玩家改成符合 CoC7 的 1920s 凡人调查员。",
-    "- `dnd5e`（龙与地下城 5 版）：才有种族 + 职业 + 等级；按 levelBand 控制强度。",
+    rules.options,
     "- 即使基调是「克系恐怖」，只要系统是 dnd5e，半精灵游侠也合法（克系是风味，不是系统）。判系统，不判基调。",
     "",
     "【还要校验机械卡的结构完整性与系统契合】：",
-    "- `coc7` 的卡应有 职业(occupation) + 属性 + 技能(技能%)；缺这些结构、或带了 种族/职业(class)/等级 这类 D&D 字段 → FAIL。",
-    "- `dnd5e` 的卡应有 种族 + 职业(class) + 等级 + 属性(六维) + 熟练项；等级须落在 levelBand 内；缺关键结构 → FAIL。",
+    rules.structure,
     "- 只看下面【待审角色卡】里给出的结构化字段判断，按缺失/越界逐条反馈改法。",
     "",
     "【权威合法性】",

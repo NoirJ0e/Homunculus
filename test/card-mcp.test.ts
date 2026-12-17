@@ -45,8 +45,9 @@ describe("card-mcp hold_card — 草稿真的落到 session（修断路）", () 
   test("dnd5e 团落 dnd5e 基线 sheet（不是 CoC7 卡）", async () => {
     const session = makeSession();
     await holdCardHandler(session, "dnd5e")({ name: "Borr", temperament: "鲁莽" }, {});
-    expect(session.drafts.sheet?.system).toBe("dnd5e");
-    expect(session.drafts.sheet?.characterClass).toBeDefined();
+    const sheet = session.drafts.sheet;
+    expect(sheet?.system).toBe("dnd5e");
+    expect(sheet?.system === "dnd5e" && sheet.characterClass).toBeTruthy();
   });
 
   test("再调一次覆盖旧草稿（玩家改主意是常态）", async () => {

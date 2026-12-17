@@ -12,6 +12,8 @@
 import type { ActorId } from "../domain/ids.js";
 import type { Soul, PersonaSeed } from "../domain/soul.js";
 import { createSoul } from "../domain/soul.js";
+import type { RuleSystem } from "../domain/campaign.js";
+import { ruleSystem } from "../rules/index.js";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -47,7 +49,7 @@ export interface SoulSeed {
  */
 export interface SoulDistiller {
   distill(id: ActorId, seed: SoulSeed): PersonaSeed;
-  fullAuto(id: ActorId, archetype: string): PersonaSeed;
+  fullAuto(id: ActorId, archetype: string, system: RuleSystem): PersonaSeed;
 }
 
 // ---------------------------------------------------------------------------
@@ -147,92 +149,14 @@ function distillSeed(seed: SoulSeed): PersonaSeed {
 }
 
 /**
- * Archetype → preset PersonaSeed mapping for the one-click full-auto path
- * (ADR-0006: 一键全自动，空座填补).
- */
-const ARCHETYPE_PRESETS: Readonly<Record<string, PersonaSeed>> = {
-  战士: {
-    name: "铁拳·冈",
-    temperament: "勇猛直接，以身体力行证明一切，对弱者有天然的庇护本能",
-    goals: ["在战场上为队友挡下每一刀", "找到值得效忠的旗帜"],
-  },
-  法师: {
-    name: "澄·玄月",
-    temperament: "博学沉思，以知识为武器，对未解之谜有近乎偏执的好奇心",
-    goals: ["破解这个世界最深的奥秘", "证明智慧能解决蛮力解决不了的问题"],
-  },
-  游侠: {
-    name: "风影·苔",
-    temperament: "独来独往，对荒野的感情深于人群，沉默是他/她最常用的语言",
-    goals: ["追踪并猎杀一个古老的威胁", "找到真正值得守护的那片土地"],
-  },
-  盗贼: {
-    name: "碎影",
-    temperament: "机智圆滑，在规则的夹缝中求存，用幽默掩盖内心的警觉",
-    goals: ["完成那个一直未完成的大局", "偿还一笔说不清楚的旧债"],
-  },
-  牧师: {
-    name: "柔光·徵",
-    temperament: "虔诚坚定，信仰是铠甲也是枷锁，对苦难有近乎超自然的承受力",
-    goals: ["治愈无法被治愈的人", "弄清楚神明是否真的在看"],
-  },
-  骑士: {
-    name: "铸誓·白锋",
-    temperament: "忠诚守护，荣誉重于生命，对承诺的重量极为敏感",
-    goals: ["守护所有承诺过的人", "在荣誉与情感的撕裂中找到答案"],
-  },
-  德鲁伊: {
-    name: "根脉·雨苔",
-    temperament: "与自然共鸣，变化是唯一的永恒，对城市文明保持着温和的疏离",
-    goals: ["阻止对原始之地的破坏", "找到自然与文明可以共存的那个支点"],
-  },
-  骗术师: {
-    name: "面具·昙",
-    temperament: "擅长欺骗与伪装，内心深处渴望真实的连接，谎言是保护也是囚笼",
-    goals: ["在危险的谎言网络中全身而退", "找到一个不需要伪装的地方"],
-  },
-  // --- CoC7 investigator archetypes (#47) ---
-  // A 1920s 克苏鲁 团需要的是调查员而非奇幻职业。这些预设让 coc7 空座填补出
-  // 题材相符的人格（不再退化成 D&D「战士」或泛用 FALLBACK）。
-  调查员: {
-    name: "周慎",
-    temperament: "审慎多疑，凭细节与直觉拼出真相，越是反常越冷静",
-    goals: ["查清这桩反常事件背后的真相", "在保住理智的前提下活着回来"],
-  },
-  记者: {
-    name: "林晚",
-    temperament: "嗅觉敏锐，为一篇报道敢闯禁地，话术是她的开锁器",
-    goals: ["挖出被掩盖的独家内幕", "让真相见报，哪怕代价高昂"],
-  },
-  私家侦探: {
-    name: "老赵",
-    temperament: "见惯人性阴暗，沉默务实，先观察再开口",
-    goals: ["接下的案子一定查到底", "在灰色地带守住自己的底线"],
-  },
-  医生: {
-    name: "沈愈",
-    temperament: "冷静理性，见过太多死亡，对异常的生理痕迹格外敏感",
-    goals: ["弄清这些不合常理的伤亡成因", "尽力救下还能救的人"],
-  },
-  教授: {
-    name: "顾砚",
-    temperament: "博学固执，痴迷古籍与禁忌知识，理智与好奇时常拉扯",
-    goals: ["破译那卷不该存在的文献", "在求知与疯狂之间守住边界"],
-  },
-  古董商: {
-    name: "唐砚秋",
-    temperament: "精于鉴别真伪，对古物的来历有第六感，利益与好奇并存",
-    goals: ["追查那件来历不明的古物", "在危险的交易中全身而退"],
-  },
-};
-
-/**
  * The preset archetype a player's free-text request names, if any (e.g. "我想要个
  * 战士" → 战士) — for systems without the LLM chargen, which can only pick a
- * preset. Longest name first, so 私家侦探 wins over a shorter key inside it.
+ * preset. Only the campaign system's presets (#131): a D&D table asking for
+ * 「医生」 doesn't land on CoC's doctor. Longest name first, so 私家侦探 wins
+ * over a shorter key inside it.
  */
-export function findPresetArchetype(request: string): string | undefined {
-  return Object.keys(ARCHETYPE_PRESETS)
+export function findPresetArchetype(request: string, system: RuleSystem): string | undefined {
+  return Object.keys(ruleSystem(system).sheet.personaPresets)
     .sort((a, b) => b.length - a.length)
     .find((k) => request.includes(k));
 }
@@ -248,8 +172,8 @@ class DeterministicSoulDistiller implements SoulDistiller {
     return distillSeed(seed);
   }
 
-  fullAuto(_id: ActorId, archetype: string): PersonaSeed {
-    return ARCHETYPE_PRESETS[archetype] ?? FALLBACK_PERSONA;
+  fullAuto(_id: ActorId, archetype: string, system: RuleSystem): PersonaSeed {
+    return ruleSystem(system).sheet.personaPresets[archetype] ?? FALLBACK_PERSONA;
   }
 }
 
@@ -279,14 +203,16 @@ export function genesisSoul(
  * One-click full-auto genesis (ADR-0006: 一键全自动，空座填补).
  *
  * Fills an empty seat with a complete, immediately-playable soul from an
- * archetype label (e.g. "战士", "骗术师"). Every path yields a structured
- * `PersonaCore`.
+ * archetype label of the campaign's system (e.g. "战士", "骗术师" under dnd5e;
+ * "医生" under coc7 — the presets are the system's, #131). Every path yields a
+ * structured `PersonaCore`.
  */
 export function genesisFullAuto(
   id: ActorId,
   archetype: string,
+  system: RuleSystem,
   distiller: SoulDistiller = DEFAULT_DISTILLER,
 ): Soul {
-  const personaSeed = distiller.fullAuto(id, archetype);
+  const personaSeed = distiller.fullAuto(id, archetype, system);
   return createSoul(id, personaSeed);
 }

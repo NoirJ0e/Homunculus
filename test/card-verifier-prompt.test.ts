@@ -97,7 +97,6 @@ describe("verifier prompt", () => {
         level: 3,
         attributes: { 力量: 15, 敏捷: 14 },
         proficiencies: ["运动", "察觉"],
-        skills: {},
       },
     });
     expect(out).toContain("半精灵"); // race surfaced → verifier can judge vs system/levelBand
@@ -112,6 +111,41 @@ describe("verifier prompt", () => {
     expect(p).toContain("结构");
     // coc7 needs occupation + characteristics + skill%; dnd5e needs abilities/level.
     expect(p).toMatch(/职业.*属性|属性.*技能/);
+  });
+});
+
+/**
+ * #131 — the rules paragraph comes from the campaign's system now; a CoC7
+ * campaign's verifier is told exactly what it was told before (its lines
+ * pinned here), minus the D&D5e bullets that were never its.
+ */
+describe("the verifier's rules come from the system", () => {
+  const promptFor = (system: "coc7" | "dnd5e") =>
+    buildVerifierPrompt(card, { system, bespokeRules: {}, exceptions: [] });
+
+  test("CoC7: the rules paragraph is unchanged", () => {
+    const p = promptFor("coc7");
+    for (const line of [
+      "【最重要：规则系统决定合法角色选项】（与题材/基调正交，别用基调判断）：",
+      "- `coc7`（克苏鲁的呼唤 7 版）：角色是【凡人调查员】——只有职业(occupation) + 属性 + 技能，【没有种族、没有职业职业(class)、没有等级、没有奇幻种族/魔法专精】。出现「半精灵」「游侠/法师等职业」「兽人」「等级」「法术位」这类 D&D 构造 → 一律 FAIL，反馈让玩家改成符合 CoC7 的 1920s 凡人调查员。",
+      "- 即使基调是「克系恐怖」，只要系统是 dnd5e，半精灵游侠也合法（克系是风味，不是系统）。判系统，不判基调。",
+      "【还要校验机械卡的结构完整性与系统契合】：",
+      "- `coc7` 的卡应有 职业(occupation) + 属性 + 技能(技能%)；缺这些结构、或带了 种族/职业(class)/等级 这类 D&D 字段 → FAIL。",
+      "- 只看下面【待审角色卡】里给出的结构化字段判断，按缺失/越界逐条反馈改法。",
+    ])
+      expect(p.split("\n")).toContain(line);
+    expect(p).not.toContain("`dnd5e` 的卡应有");
+  });
+
+  test("D&D5e: its own rules, not CoC's", () => {
+    const p = promptFor("dnd5e");
+    expect(p).toContain("`dnd5e` 的卡应有 种族 + 职业(class) + 等级");
+    expect(p).not.toContain("凡人调查员");
+  });
+
+  test("no setup yet: the card's own system's rules", () => {
+    const p = buildVerifierPrompt(card, { bespokeRules: {}, exceptions: [] });
+    expect(p).toContain("`coc7` 的卡应有");
   });
 });
 

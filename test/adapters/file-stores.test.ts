@@ -75,7 +75,7 @@ describe("#30 FileCardStore (read-only port + separate non-AIDM write seam)", ()
   test("the same actorId under different campaigns does not collide", () => {
     const id = actorId("actor:rin");
     const a: CharacterSheet = { system: "coc7", skills: { 侦查: 10 } };
-    const b: CharacterSheet = { system: "dnd5e", skills: { 调查: 99 } };
+    const b: CharacterSheet = { system: "dnd5e", race: "矮人", level: 3 };
     const writer = new FileCardWriter(dataDir);
 
     writer.write(campaignId("camp:alpha"), id, a);

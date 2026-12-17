@@ -3,6 +3,7 @@ import type { ActorId, CampaignId } from "../../domain/ids.js";
 import type { CardStore, CharacterSheet } from "../../ports/card-store.js";
 import type { CardWriter } from "../../ports/card-writer.js";
 import { campaignDir, readJsonFile, writeFileEnsuringDir } from "./layout.js";
+import { readSheet } from "../../rules/index.js";
 
 /** `<dataDir>/campaigns/<campaignId>/sheets/<actorId>.json` (ADR-0012). */
 function sheetPath(dataDir: string, campaign: CampaignId, actor: ActorId): string {
@@ -22,7 +23,8 @@ export class FileCardStore implements CardStore {
 
   read(actor: ActorId): CharacterSheet | undefined {
     const json = readJsonFile(sheetPath(this.dataDir, this.campaign, actor));
-    return json === undefined ? undefined : (JSON.parse(json) as CharacterSheet);
+    // #131 — read through the sheet's system, so an old card comes back typed.
+    return json === undefined ? undefined : readSheet(JSON.parse(json));
   }
 }
 

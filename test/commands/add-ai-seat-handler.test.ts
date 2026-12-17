@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
 import { actorId, campaignId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
+import { ruleSystem } from "../../src/rules/index.js";
 import type { CharacterSheet } from "../../src/ports/card-store.js";
+import type { RuleSystem } from "../../src/domain/campaign.js";
 import type { SoulStore } from "../../src/ports/soul-store.js";
 import type { CardWriter } from "../../src/ports/card-writer.js";
 import type { RosterStore } from "../../src/ports/roster-store.js";
@@ -24,7 +26,6 @@ import {
  * stub, reviser stub, store fakes, reply recorder.
  */
 
-const sheet: CharacterSheet = { system: "coc7", skills: { 侦查: 50 } };
 const camp = campaignId("camp-1");
 
 const event = (over: Partial<CommandEvent> = {}): CommandEvent => ({
@@ -38,20 +39,23 @@ const event = (over: Partial<CommandEvent> = {}): CommandEvent => ({
 interface Harness {
   handler: ReturnType<typeof createAddAiSeatHandler>;
   roster: RosterEntry[];
-  binds: { souls: string[]; sheets: number; approved: string[]; lastSoul?: Soul };
+  binds: {
+    souls: string[];
+    sheets: CharacterSheet[];
+    approved: string[];
+    lastSoul?: Soul;
+  };
   replies: string[];
-  /** Archetypes the `sheetFor` seam was asked for (proves archetype → sheet wiring). */
-  sheetArchetypes: string[];
 }
 
 function makeHarness(
   verdicts: Array<{ passed: boolean; feedback: string }>,
   extra: Partial<AddAiSeatDeps> = {},
+  system: RuleSystem = "coc7",
 ): Harness {
   const roster: RosterEntry[] = [];
-  const binds = { souls: [] as string[], sheets: 0, approved: [] as string[] } as Harness["binds"];
+  const binds: Harness["binds"] = { souls: [], sheets: [], approved: [] };
   const replies: string[] = [];
-  const sheetArchetypes: string[] = [];
 
   let i = 0;
   const llm: CardVerifierLlm = {
@@ -71,8 +75,8 @@ function makeHarness(
     },
   };
   const cardWriter: CardWriter = {
-    write: () => {
-      binds.sheets += 1;
+    write: (_c, _a, sheet) => {
+      binds.sheets.push(sheet);
     },
   };
   const rosterStore: RosterStore = {
@@ -90,13 +94,8 @@ function makeHarness(
     resolveCampaign: () => camp,
     resolveActor: (event) => actorId(`npc-${event.options["name"] ?? "teammate"}`),
     legality: (): CampaignLegality => ({ bespokeRules: {}, exceptions: [] }),
-    // The sheet is chosen by the RESOLVED archetype (#47), so capture what we're asked for.
-    sheetFor: (_event, archetype) => {
-      sheetArchetypes.push(archetype);
-      return sheet;
-    },
-    // System-aware default (#47): a CoC campaign's empty seat is an investigator.
-    defaultArchetype: () => "调查员",
+    // The campaign's system: its sheet module picks the archetype and the sheet (#131).
+    systemFor: () => system,
     verifierLlm: () => llm,
     reviser,
     soulStoreFor: () => soulStore,
@@ -109,7 +108,7 @@ function makeHarness(
     ...extra,
   });
 
-  return { handler, roster, binds, replies, sheetArchetypes };
+  return { handler, roster, binds, replies };
 }
 
 describe("add-ai-seat handler", () => {
@@ -119,7 +118,7 @@ describe("add-ai-seat handler", () => {
     await h.handler(event());
 
     expect(h.binds.souls).toEqual(["npc-teammate"]);
-    expect(h.binds.sheets).toBe(1);
+    expect(h.binds.sheets).toHaveLength(1);
     expect(h.binds.approved).toEqual(["npc-teammate"]);
     // The roster now carries the bound AI seat: kind "ai", approved.
     expect(h.roster).toHaveLength(1);
@@ -127,25 +126,34 @@ describe("add-ai-seat handler", () => {
     expect(h.replies.join("\n")).toMatch(/绑定|过审|已加入/);
   });
 
-  test("no archetype option → uses the system-aware default seam (not a hardcoded 战士)", async () => {
+  test("no archetype option → the system's default archetype (not a hardcoded 战士)", async () => {
     const h = makeHarness([{ passed: true, feedback: "通过" }]);
 
-    // No archetype in options → handler falls back to deps.defaultArchetype (调查员).
+    // No archetype in options → the CoC system's default archetype (调查员).
     await h.handler(event({ options: {} }));
 
     expect(h.binds.lastSoul).toBeDefined();
     // The bound persona is the CoC investigator, NOT the D&D fighter preset.
-    expect(h.binds.lastSoul?.personaCore.name).not.toBe("铁拳·冈");
-    // …and the SHEET is chosen by that same resolved archetype (#47 wiring).
-    expect(h.sheetArchetypes).toEqual(["调查员"]);
+    expect(h.binds.lastSoul?.personaCore.name).toBe("周慎");
+    // …and the SHEET is that same archetype's (#47 wiring).
+    expect(h.binds.sheets).toEqual([ruleSystem("coc7").sheet.defaultSheet()]);
   });
 
   test("explicit archetype option drives the sheet choice", async () => {
-    const h = makeHarness([{ passed: true, feedback: "通过" }]);
+    const h = makeHarness([{ passed: true, feedback: "通过" }], {}, "dnd5e");
 
     await h.handler(event({ options: { archetype: "游侠" } }));
 
-    expect(h.sheetArchetypes).toEqual(["游侠"]);
+    expect(h.binds.sheets).toEqual([ruleSystem("dnd5e").sheet.presets["游侠"]]);
+  });
+
+  test("#131 a D&D table asking for 「医生」 doesn't get CoC's doctor", async () => {
+    const h = makeHarness([{ passed: true, feedback: "通过" }], {}, "dnd5e");
+
+    await h.handler(event({ options: { request: "我想要个医生" } }));
+
+    expect(h.binds.sheets).toEqual([ruleSystem("dnd5e").sheet.defaultSheet()]);
+    expect(h.binds.lastSoul?.personaCore.name).not.toBe("沈愈");
   });
 
   test("verifier rejects past the cap → NOT bound, no approved seat, owner-fallback reply", async () => {
@@ -153,7 +161,7 @@ describe("add-ai-seat handler", () => {
 
     await h.handler(event());
 
-    expect(h.binds).toEqual({ souls: [], sheets: 0, approved: [] });
+    expect(h.binds).toEqual({ souls: [], sheets: [], approved: [] });
     expect(h.roster).toHaveLength(0);
     expect(h.replies.join("\n")).toContain("题材不符");
   });
@@ -170,6 +178,12 @@ describe("/add-ai-seat — the owner's free-text wish (#83)", () => {
     await h.handler(event({ options: { archetype: "记者" } })); // the older option name
     await h.handler(event({ options: {} }));
     expect(wishes).toEqual(["我想要个多金的私家侦探", "随便来一个", "记者", undefined]);
-    expect(h.sheetArchetypes).toEqual(["私家侦探", "随便来一个", "记者", "调查员"]);
+    const presets = ruleSystem("coc7").sheet.presets;
+    expect(h.binds.sheets).toEqual([
+      presets["私家侦探"],
+      presets["调查员"], // 「随便来一个」 names no preset: the standard card
+      presets["记者"],
+      presets["调查员"],
+    ]);
   });
 });

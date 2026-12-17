@@ -180,19 +180,19 @@ test("the adaptation prompt reads every card and states the limits", () => {
         actorId: "player",
         name: "林默",
         human: true,
-        occupation: "记者",
         background: "跑社会版",
         temperament: "沉默",
         goals: ["找到弟弟"],
-        skills: { 侦查: 60 },
+        sheet: ["职业：记者", "技能：侦查 60"],
       },
-      { actorId: "ai-1", name: "周慎", human: false, temperament: "多疑", goals: [], skills: {} },
+      { actorId: "ai-1", name: "周慎", human: false, temperament: "多疑", goals: [], sheet: [] },
     ],
     ["player"],
   );
   expect(p).toContain("林默（actorId: player，真人玩家）");
   expect(p).toContain("周慎（actorId: ai-1，AI 队友）");
-  expect(p).toContain("擅长：侦查 60");
+  // The card's sheet, as its system shows it (#131).
+  expect(p).toContain("  职业：记者\n  技能：侦查 60");
   expect(p).toContain("这次只给这几位调查员各埋一个钩子（put_hooks）：林默。其他人不要钩子");
   expect(p).toContain("母本的硬事实一字不改");
   expect(p).toContain("这桌 2 个人");
@@ -207,7 +207,7 @@ describe("coordinator — adapt the campaign's copy", () => {
     human: p.actorId === "player",
     temperament: "x",
     goals: [],
-    skills: {},
+    sheet: [],
   }));
   function setup(result: Scenario | undefined) {
     const library = new MemoryScenarioLibrary();

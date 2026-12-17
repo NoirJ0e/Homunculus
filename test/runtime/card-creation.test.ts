@@ -1,11 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
 import { actorId, campaignId } from "../../src/domain/ids.js";
 import { CardCreationSession } from "../../src/runtime/card-creation-session.js";
-import {
-  STANDARD_COC7_SHEET,
-  STANDARD_DND5E_SHEET,
-  holdInitialDrafts,
-} from "../../src/runtime/card-creation.js";
+import { holdInitialDrafts } from "../../src/runtime/card-creation.js";
+import { ruleSystem } from "../../src/rules/index.js";
 
 /**
  * #34 — the open-card assistant seams, headless. The live `query()`/LLM is HITL;
@@ -35,13 +32,13 @@ describe("holdInitialDrafts", () => {
     expect(drafts.soul?.personaCore.name).toBe("Alice");
     expect(drafts.soul?.personaCore.temperament).toBe("好奇而审慎");
     // Structured baseline matching the campaign system (#43).
-    expect(drafts.sheet).toEqual(STANDARD_COC7_SHEET);
+    expect(drafts.sheet).toEqual(ruleSystem("coc7").sheet.defaultSheet());
   });
 
   test("a dnd5e campaign holds the structured D&D5e sheet, not a CoC7 one", () => {
     const session = makeSession();
     holdInitialDrafts(session, { name: "Borr", temperament: "鲁莽" }, "dnd5e");
-    expect(session.drafts.sheet).toEqual(STANDARD_DND5E_SHEET);
+    expect(session.drafts.sheet).toEqual(ruleSystem("dnd5e").sheet.defaultSheet());
   });
 
   test("#66 the chatted archetype + race shape the sheet (a 半精灵游侠 is not drafted as 人类战士)", () => {
@@ -51,7 +48,7 @@ describe("holdInitialDrafts", () => {
       race: "半精灵",
     });
     expect(session.drafts.sheet).toMatchObject({ characterClass: "游侠", race: "半精灵" });
-    expect(session.drafts.sheet?.proficiencies).toContain("求生");
+    expect(session.drafts.sheet).toMatchObject({ proficiencies: expect.arrayContaining(["求生"]) });
   });
 
   test("CoC7 takes the occupation's build and never a race", () => {
@@ -60,8 +57,8 @@ describe("holdInitialDrafts", () => {
       archetype: "记者",
       race: "精灵",
     });
-    expect(session.drafts.sheet?.occupation).toBe("记者");
-    expect(session.drafts.sheet?.race).toBeUndefined();
+    expect(session.drafts.sheet).toMatchObject({ system: "coc7", occupation: "记者" });
+    expect(session.drafts.sheet).not.toHaveProperty("race");
   });
 
   test("chosen D&D5e proficiencies join the class build's; CoC7 skill values override", () => {
@@ -70,7 +67,8 @@ describe("holdInitialDrafts", () => {
       archetype: "游侠",
       proficiencies: ["潜行", "察觉", "洞察"],
     });
-    const profs = dnd.drafts.sheet?.proficiencies ?? [];
+    const sheet = dnd.drafts.sheet;
+    const profs = (sheet?.system === "dnd5e" && sheet.proficiencies) || [];
     expect(profs).toEqual(expect.arrayContaining(["求生", "察觉", "潜行", "洞察"]));
     expect(profs.filter((p) => p === "察觉")).toHaveLength(1);
 
@@ -79,6 +77,6 @@ describe("holdInitialDrafts", () => {
       archetype: "记者",
       skills: { 侦查: 75 },
     });
-    expect(coc.drafts.sheet?.skills["侦查"]).toBe(75);
+    expect(coc.drafts.sheet).toMatchObject({ skills: { 侦查: 75 } });
   });
 });

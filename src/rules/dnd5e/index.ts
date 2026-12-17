@@ -1,4 +1,5 @@
 import type { RuleSystemModule } from "../types.js";
+import { dnd5eSheet } from "./sheet.js";
 
 /** Dungeons & Dragons 5th edition (ADR-0019). */
 export const dnd5e: RuleSystemModule = {
@@ -7,5 +8,6 @@ export const dnd5e: RuleSystemModule = {
   shortLabel: "D&D5e",
   bcdiceId: "DungeonsAndDragons5",
   pitch: "龙与地下城第 5 版：奇幻冒险，种族、职业、等级成长与战斗；角色是冒险者。",
+  sheet: dnd5eSheet,
   capabilities: { writeBooks: false, vault: false, seat: false, stagedChargen: false },
 };

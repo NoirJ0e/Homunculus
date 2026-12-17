@@ -87,7 +87,7 @@ export async function addAiSeat(deps: AiSeatDeps): Promise<AiSeatResult> {
 
   // create: the chargen agent's draft (#82), else the deterministic preset.
   let card: VerifiableCard = (await deps.draft?.()) ?? {
-    soul: genesisFullAuto(deps.actorId, deps.archetype),
+    soul: genesisFullAuto(deps.actorId, deps.archetype, deps.sheet.system),
     sheet: deps.sheet,
   };
 

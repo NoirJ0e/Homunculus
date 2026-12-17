@@ -46,7 +46,6 @@ const souls: Record<string, Soul> = {
 const sheets: Record<string, CharacterSheet> = {
   [BROM]: {
     system: "dnd5e",
-    skills: {},
     attributes: { 力量: 16, 敏捷: 10, 体质: 14, 智力: 8, 感知: 12, 魅力: 10 },
     race: "人类",
     characterClass: "战士",
@@ -55,7 +54,6 @@ const sheets: Record<string, CharacterSheet> = {
   },
   [KIRA]: {
     system: "dnd5e",
-    skills: {},
     attributes: { 力量: 10, 敏捷: 16, 体质: 12, 智力: 12, 感知: 14, 魅力: 10 },
     race: "精灵",
     characterClass: "游侠",

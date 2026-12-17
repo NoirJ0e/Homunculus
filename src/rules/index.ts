@@ -1,9 +1,10 @@
 import type { RuleSystem } from "../domain/campaign.js";
+import type { CharacterSheet } from "../domain/sheet.js";
 import { coc7 } from "./coc7/index.js";
 import { dnd5e } from "./dnd5e/index.js";
 import type { RuleSystemModule } from "./types.js";
 
-export type { RuleSystemModule } from "./types.js";
+export type { RuleSystemModule, SheetModule } from "./types.js";
 
 /**
  * index.ts — the rule-system registry (ADR-0019). Asked whenever something
@@ -23,3 +24,16 @@ export function ruleSystem(id?: string): RuleSystemModule {
 
 /** Whether an id names a registered system. */
 export const isRuleSystem = (id: string): id is RuleSystem => RULE_SYSTEMS.some((s) => s.id === id);
+
+/**
+ * A card read off disk, as its system's sheet (#131) — old `{system, skills}`
+ * shapes included; `undefined` if it isn't a sheet of a known system. A card
+ * with no `system` is the default system's (cards have always carried one).
+ */
+export function readSheet(raw: unknown): CharacterSheet | undefined {
+  const system =
+    typeof raw === "object" && raw !== null ? (raw as { system?: unknown }).system : undefined;
+  if (system !== undefined && (typeof system !== "string" || !isRuleSystem(system)))
+    return undefined;
+  return ruleSystem(system).sheet.normalize(raw);
+}
