@@ -275,6 +275,16 @@ export interface CheckModule<S extends CharacterSheet = CharacterSheet> {
   };
   /** The extra dice a roller may declare (none = a straight roll). */
   readonly modifiers: readonly CheckModifier[];
+  /** #144 — the DM's check rules in this system's words. Absent: the
+   *  generic wording (its contests aren't rated by evidence — D&D, deferred). */
+  readonly dmRules?: {
+    /** What its best result is called (CoC 「大成功」). */
+    readonly critical: string;
+    /** How a social contest's difficulty is set — the engine's ladder for
+     *  pressing a key character, the DM's for a favour (prompt lines, `- `
+     *  bullets, indented under the contest rule). */
+    readonly contests: string;
+  };
   /** The BCDice command for this roll by this sheet. An unreadable difficulty
    *  rolls at the default (call_check refuses those before they get here).
    *  `times` > 1: the command is rolled that many times in a row and every

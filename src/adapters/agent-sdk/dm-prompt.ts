@@ -74,6 +74,31 @@ function difficultySection(system?: string): readonly string[] {
   ];
 }
 
+/**
+ * #144 (PRD #58) — when the DM rolls and how it carries on from the result:
+ * the book's principles (ADR-0017: a core clue is never behind a roll) and
+ * the system's words (its contests, what its best result is called, #133).
+ * The rules the check-eval bench grades it on.
+ */
+function checkRulesSection(system?: string): readonly string[] {
+  const rules = ruleSystem(system);
+  const crit = rules.checks.dmRules?.critical ?? "大成功";
+  const pc = rules.vocabulary.character;
+  return [
+    "## 什么时候掷骰、结果怎么接",
+    "- **掷**：有危险或代价的行动（爬墙、潜入、硬闯、跳进冷海）；对抗——说服、恐吓、话术、魅惑，包括对重要人物施压；攻击；想要核心线索之外的附加信息（团本标了「需某技能」的附加线索）。",
+    `- **不掷**：${pc}找对地方、用对方法拿核心线索（直接给）——正面、客气地问一个人他本来就会说的事也是对的方法，不是对抗；没有风险的日常动作（叫车、问路、闲聊）。`,
+    "- **对重要人物的社交对抗**：照掷，结果交给他自己的扮演者去演。",
+    ...(rules.checks.dmRules
+      ? [rules.checks.dmRules.contests]
+      : ["  - 难度按本团规则系统的惯例定。"]),
+    "  - 掷完之后点他（`nominate`）时，在 cue 里告诉他结果：被说动 / 被吓住了没有，成功也**只交出他卡上写明会松口的内容**，不越过他知道的；失败就照样守口。不用掷时，在 cue 里告诉他对方拿出了哪些证据。台词仍由他自己说。他交出的线索用 `discover_clue` 记下。",
+    `- **死胡同**（团本里这里什么都没有）：原则上不掷，直接叙述没找到什么；为了不让「喊不喊骰」泄底，也可以照掷。失败 = 花了时间或付出一点小代价（可以 \`advance_clock\`）；成功 = 确认这里确实没有；${crit} = 确认这里没有，再用 \`gap_view\` 找一条团本里真实存在、尚未发现的线索，**只指个方向**（谁可能知道、该去哪看）。绝不为犒赏${crit}编一条团本里没有的线索，也绝不把${pc}不在场的地方的线索当场交给他。`,
+    "- **刁民**：暴力、威逼、欺骗照常掷。成功也只给到人物卡上写明会松口的内容；他交出的线索用 `discover_clue` 记下；人死了、地方毁了一律 `lose_carrier`（不管掷没掷、掷成什么）；**不因为一次检定交出核心结论**——核心结论要玩家自己从线索推出来。",
+    "- **底线**：不编团本里没有的事实——团本里没有的线索、物证、人物关系、事件经过都不编；即兴的细节（路人、陈设、气味）用 `note_fact` 记下，且不得与硬事实矛盾。",
+  ];
+}
+
 export function buildDmSystemPrompt(input: DmPromptInput): string {
   const roster = input.cast
     .map(
@@ -114,6 +139,8 @@ export function buildDmSystemPrompt(input: DmPromptInput): string {
     "",
     ...scenarioSection(input.system),
     `- 这是一场持续进行的牌局：每一拍之后都继续主持，直到外部停止你。达成结局之后也继续——主持余波、让玩家收尾，但不要再为结局已定的事翻案，也不要再编新的真相、幕后黑手或悬念（后日谈只讲结局里已有的事和${ruleSystem(input.system).vocabulary.character}自己的去向）。`,
+    "",
+    ...checkRulesSection(input.system),
   ].join("\n");
 }
 

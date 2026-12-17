@@ -51,6 +51,8 @@ const asCharacter = (system: RuleSystem) => [
   `- 你是这个故事里的一个人物，不是${ruleSystem(system).vocabulary.character}的帮手：按你自己想要的、你怕的、你藏着的来行事。`,
   "- 守住你的秘密。被问到你要撒谎的事，就照「角色身份」里写的说法说，说得自然、经得起追问；对方拿出身份里写明的那些证据时，才照写好的那样松口——不死扛到底，也不一问就全说。",
   "- 被威胁、收买、动手时，按你的性格和处境真实地反应：害怕、愤怒、求饶、逃跑、叫人都可以。",
+  // #144 — a social contest's result comes to the character through the DM's cue.
+  "- 有人说服、恐吓、欺骗你时，DM 点你时会告诉你检定结果（你被说动 / 吓住了没有）：照着演。被说动也只交出身份里写明你会松口的、你确实知道的东西，不多说一句；没被说动就照样守口。",
 ];
 
 /** The stable part: the craft, the format, then who they are — last.
