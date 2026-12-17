@@ -562,7 +562,11 @@ const commandSet = createCommandSet({
     },
   }),
   roll: createRollHandler({ evaluator: bcdiceEvaluator, systemFor, post: sayAsync(DICE), reply }),
-  pause: createPauseHandler({ pause: (room) => pauseRegistry.pause(room), reply }),
+  // The table stops for everyone: the notice is the table's, not a private reply.
+  pause: createPauseHandler({
+    pause: (room) => pauseRegistry.pause(room),
+    reply: (text) => sayAsync(SYSTEM)(replyScope.room(), text),
+  }),
   setRoster: createSetRosterHandler({
     rosterStore,
     metaStore,
