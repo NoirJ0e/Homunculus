@@ -36,6 +36,8 @@ import { FileTraceSink } from "./adapters/trace/file-trace-sink.js";
 import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
 import { LOBBY, VAULT, type VaultCardView } from "./adapters/web/protocol.js";
 import { FileCardVault } from "./adapters/store/file-card-vault.js";
+import { FilePlayerStore } from "./adapters/store/file-player-store.js";
+import { createIdentity } from "./runtime/identity.js";
 import type { CardVault } from "./ports/card-vault.js";
 import {
   FileCampaignScenarioStore,
@@ -106,10 +108,17 @@ useAgentModel(cfg.agentModel);
 const dataDir = process.env.DATA_DIR ?? "data";
 
 // ── the local player + the table's own voices ──────────────────────────────
-// #114 — players are who the request says (a cookie); HUMAN_ID is just the
-// first, local one's id. Who a player is at a table: their seated card's name.
-const playerName = (player: string) =>
-  player === cfg.humanId ? cfg.humanName : `玩家${player.slice(-4)}`;
+// ADR-0018 — players: a device holds a token (cookie), a new device joins by
+// a pairing code. The local player from before identities (HUMAN_ID) is
+// claimed with a code printed at startup while no device holds it.
+const players = new FilePlayerStore(dataDir);
+const identity = createIdentity(players);
+if (!players.player(cfg.humanId)) players.savePlayer({ id: cfg.humanId, name: cfg.humanName });
+if (players.deviceCount(cfg.humanId) === 0)
+  console.log(
+    `[identity] 原有身份「${players.player(cfg.humanId)!.name}」还没有设备——在第一次打开的页面上输入配对码 ${identity.pairCode(cfg.humanId, 7 * 24 * 3600_000)} 认领（7 天内有效）。`,
+  );
+const playerName = (player: string) => players.player(player)?.name ?? `玩家${player.slice(-4)}`;
 const systemVoice = (name: string): Speaker => ({
   actorId: actorId(`system:${name}`),
   name,
@@ -612,6 +621,7 @@ prep.recover(campaignStore.list());
 const server = await startWebServer(
   {
     hub,
+    identity,
     humanFor: (campaign, player) => speakerFor(campaign, player),
     onInbound: (route, inbound) => {
       const room =

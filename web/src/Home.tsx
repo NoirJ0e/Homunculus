@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { LOBBY } from "../../src/adapters/web/protocol.ts";
 import { Header } from "./room/Header.tsx";
 import { useRoom } from "./room/useRoom.ts";
@@ -9,11 +10,12 @@ import { ThemeToggle } from "./ThemeToggle.tsx";
  * (the campaign list + the concierge, on /find), and the player's vault. It
  * rides the lobby room for its commands and the navigation they send back.
  */
-export function Home() {
+export function Home({ me }: { me?: ReactNode }) {
   const room = useRoom(LOBBY.campaign, LOBBY.scene, true);
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-4">
       <Header home campaign="" scene="" online={room.online} actions={<ThemeToggle />} />
+      {me}
       <div className="grid grid-cols-2 items-start gap-3 py-4">
         <NewCard run={room.run} />
         <a

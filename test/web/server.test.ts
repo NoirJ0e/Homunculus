@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { actorId, campaignId, sceneId } from "../../src/domain/ids.js";
 import { SceneHub, WebSubstrate, roomOf, type Speaker } from "../../src/adapters/web/scene-hub.js";
+import { createIdentity } from "../../src/runtime/identity.js";
+import { MemoryPlayerStore } from "../../src/adapters/store/file-player-store.js";
 import {
   startWebServer,
   type Command,
@@ -554,7 +556,7 @@ describe("Web substrate — reconnect, pause, errors (#69)", () => {
 });
 
 describe("#114 who is asking — a player id per browser", () => {
-  test("a first visit gets a player cookie; it is kept; ?player= adopts another", async () => {
+  test("without an identity: a first visit gets a player cookie, and keeps it", async () => {
     let n = 0;
     const seen: string[] = [];
     server = await startWebServer({
@@ -568,11 +570,50 @@ describe("#114 who is asking — a player id per browser", () => {
     expect(first.headers.get("set-cookie")).toMatch(/^hp=p-1; Path=\/;.*HttpOnly/);
     const again = await fetch(`${server.url}/api/cards`, { headers: { cookie: "hp=p-1" } });
     expect(again.headers.get("set-cookie")).toBeNull();
-    const adopt = await fetch(`${server.url}/api/cards?player=player`, {
-      headers: { cookie: "hp=p-1" },
+    // ?player= no longer adopts anyone.
+    await fetch(`${server.url}/api/cards?player=player`, { headers: { cookie: "hp=p-1" } });
+    expect(seen).toEqual(["p-1", "p-1", "p-1"]);
+  });
+
+  test("device pairing: name yourself, unknown devices get 401, a code joins another device", async () => {
+    const identity = createIdentity(new MemoryPlayerStore(), { newId: () => "p-ah" });
+    const seen: string[] = [];
+    server = await startWebServer({
+      hub: new SceneHub(),
+      humanFor: () => me,
+      onInbound: () => {},
+      identity,
+      listCards: (player) => (seen.push(player), []),
     });
-    expect(adopt.headers.get("set-cookie")).toMatch(/^hp=player;/);
-    expect(seen).toEqual(["p-1", "p-1", "player"]);
+    const u = server.url;
+    expect(await (await fetch(`${u}/api/me`)).json()).toEqual({ anonymous: true });
+    expect((await fetch(`${u}/api/cards`)).status).toBe(401);
+    expect((await fetch(`${u}/api/cards`, { headers: { cookie: "hp=forged" } })).status).toBe(401);
+
+    const named = await fetch(`${u}/api/me`, {
+      method: "POST",
+      body: JSON.stringify({ name: "阿铁" }),
+    });
+    expect(await named.json()).toEqual({ id: "p-ah", name: "阿铁" });
+    const token = /hp=([^;]+)/.exec(named.headers.get("set-cookie")!)![1]!;
+    const asA = { cookie: `hp=${token}` };
+    expect((await fetch(`${u}/api/cards`, { headers: asA })).status).toBe(200);
+
+    const { code } = (await (
+      await fetch(`${u}/api/me/pair`, { method: "POST", headers: asA })
+    ).json()) as { code: string };
+    expect(
+      (await fetch(`${u}/api/me/claim`, { method: "POST", body: '{"code":"000000"}' })).status,
+    ).toBe(403);
+    const joined = await fetch(`${u}/api/me/claim`, {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    });
+    expect(await joined.json()).toEqual({ id: "p-ah", name: "阿铁" });
+    const token2 = /hp=([^;]+)/.exec(joined.headers.get("set-cookie")!)![1]!;
+    expect(token2).not.toBe(token);
+    await fetch(`${u}/api/cards`, { headers: { cookie: `hp=${token2}` } });
+    expect(seen).toEqual(["p-ah", "p-ah"]);
   });
 
   test("two players' turns carry who sent them; each has their own lobby", async () => {

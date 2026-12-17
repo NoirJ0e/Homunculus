@@ -2,6 +2,7 @@ import { LOBBY } from "../../src/adapters/web/protocol.ts";
 import { Home } from "./Home.tsx";
 import { Scene } from "./Scene.tsx";
 import { ScenarioPage } from "./ScenarioPage.tsx";
+import { MeBar, useMe, Welcome } from "./Identity.tsx";
 
 // ponytail: one regex instead of a router lib — add one when there are >3 routes.
 const SCENE_ROUTE = /^\/c\/([^/]+)\/s\/([^/]+)\/?$/;
@@ -9,6 +10,15 @@ const SCENE_ROUTE = /^\/c\/([^/]+)\/s\/([^/]+)\/?$/;
 const SCENARIO_ROUTE = /^\/c\/([^/]+)\/scenario\/?$/;
 
 export default function App() {
+  // ADR-0018 — a device the server doesn't know names itself or pairs first.
+  const me = useMe();
+  if (me === undefined) return <main className="min-h-screen bg-canvas text-fg" />;
+  if ("anonymous" in me)
+    return (
+      <main className="min-h-screen bg-canvas text-fg">
+        <Welcome />
+      </main>
+    );
   const m = SCENE_ROUTE.exec(location.pathname);
   const scn = SCENARIO_ROUTE.exec(location.pathname);
   if (scn)
@@ -26,7 +36,7 @@ export default function App() {
       ) : location.pathname === "/find" ? (
         <Scene campaign={LOBBY.campaign} scene={LOBBY.scene} lobby />
       ) : (
-        <Home />
+        <Home me={<MeBar me={me} />} />
       )}
     </main>
   );

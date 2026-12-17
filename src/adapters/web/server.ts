@@ -13,6 +13,7 @@ import type {
   VaultCardView,
 } from "./protocol.js";
 import { LOBBY } from "./protocol.js";
+import type { Identity } from "../../runtime/identity.js";
 import { randomUUID } from "node:crypto";
 
 export type { Inbound } from "./protocol.js";
@@ -29,9 +30,11 @@ export type { Inbound } from "./protocol.js";
  *   GET  /api/campaigns/:id/scenario         the whole scenario — spoiler owners only (#100)
  *   GET  anything else                       the built SPA (index.html fallback)
  *
- * Who is asking (ADR-0018, #114): a player id from the `hp` cookie — handed out
- * on first visit, or adopted with `?player=<id>` (to keep an identity across
- * devices). No accounts, no auth: serve it on a private network only. The
+ * Who is asking (ADR-0018): with an {@link Identity}, the `hp` cookie is a
+ * device token — a first visit names itself (POST /api/me), another device
+ * joins by a pairing code (POST /api/me/pair → POST /api/me/claim), and an
+ * unknown device gets 401 everywhere else. Without one (tests, the web fake)
+ * the cookie simply is the player id. Serve it on a private network only. The
  * lobby is per player (its scene IS the player id), so each has their own
  * concierge.
  * Everything behind the routes is injected, so the whole surface is testable
@@ -67,8 +70,10 @@ export interface WebServerDeps {
   readonly listCards?: (player: string) => readonly VaultCardView[];
   /** #116 — may this player follow this room? Absent → yes. */
   readonly canSee?: (route: Route) => boolean;
-  /** A fresh player id for a first visit (tests pin it). */
+  /** A fresh player id for a first visit, without an identity (tests pin it). */
   readonly newPlayer?: () => string;
+  /** Device pairing (production): the cookie is a device token. */
+  readonly identity?: Identity;
   /** Built SPA directory (web/dist). Absent → API only (dev uses Vite's proxy). */
   readonly staticDir?: string;
 }
@@ -129,7 +134,18 @@ export function startWebServer(
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", "http://x");
     const rawPath = url.pathname;
-    const player = playerOf(req, res, url);
+    if (rawPath.startsWith("/api/me")) return me(req, res, rawPath);
+    const player = playerOf(req, res);
+    // An unknown device may load the page (to name itself), nothing else.
+    if (player === undefined) {
+      if (rawPath.startsWith("/api/")) return void res.writeHead(401).end();
+      if (req.method !== "GET" || deps.staticDir === undefined)
+        return void res.writeHead(404).end();
+      const path = decodeURIComponentSafe(rawPath);
+      return path === undefined
+        ? void res.writeHead(400).end()
+        : serveStatic(deps.staticDir, path, res);
+    }
     const m = ROUTE.exec(rawPath);
     if (m) {
       // Decode per segment: an encoded "/" must never forge a room separator.
@@ -183,19 +199,61 @@ export function startWebServer(
     return serveStatic(deps.staticDir, path, res);
   }
 
-  /** #114 — the asking player: `?player=` adopts an id, else the cookie, else a new one. */
-  function playerOf(req: IncomingMessage, res: ServerResponse, url: URL): string {
-    const asked = url.searchParams.get("player");
-    const cookie = /(?:^|;\s*)hp=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
-    const valid = (id: string | null | undefined): id is string =>
-      id !== null && id !== undefined && /^[A-Za-z0-9_-]{1,40}$/.test(id);
-    if (valid(asked) && asked !== cookie) return remember(res, asked);
-    if (valid(cookie)) return cookie;
-    return remember(res, (deps.newPlayer ?? (() => `p-${randomUUID().slice(0, 8)}`))());
+  const cookieOf = (req: IncomingMessage) =>
+    /(?:^|;\s*)hp=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
+  function setCookie(res: ServerResponse, value: string): void {
+    res.setHeader("set-cookie", `hp=${value}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly`);
   }
-  function remember(res: ServerResponse, id: string): string {
-    res.setHeader("set-cookie", `hp=${id}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly`);
+
+  /** The asking player: the device's player (identity), or — without one —
+   *  the cookie itself, minted on a first visit. */
+  function playerOf(req: IncomingMessage, res: ServerResponse): string | undefined {
+    const cookie = cookieOf(req);
+    if (deps.identity) return deps.identity.whoIs(cookie)?.id;
+    if (cookie !== undefined && /^[A-Za-z0-9_-]{1,40}$/.test(cookie)) return cookie;
+    const id = (deps.newPlayer ?? (() => `p-${randomUUID().slice(0, 8)}`))();
+    setCookie(res, id);
     return id;
+  }
+
+  /** /api/me — who am I; name myself; pair another device; join by a code. */
+  async function me(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
+    const json = (status: number, body: unknown) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+    const id = deps.identity;
+    if (!id) {
+      const player = playerOf(req, res)!;
+      return json(200, { id: player, name: player });
+    }
+    const known = id.whoIs(cookieOf(req));
+    if (path === "/api/me" && req.method === "GET") return json(200, known ?? { anonymous: true });
+    let body: Record<string, unknown>;
+    try {
+      body = JSON.parse((await readBody(req)) || "{}") as Record<string, unknown>;
+    } catch {
+      return void res.writeHead(400).end();
+    }
+    const text = (k: string) => (typeof body[k] === "string" ? (body[k] as string) : "");
+    if (path === "/api/me" && req.method === "POST") {
+      if (known) return json(200, id.rename(known.id, text("name")) ?? known);
+      if (!text("name").trim()) return void res.writeHead(400).end();
+      const r = id.register(text("name"));
+      setCookie(res, r.token);
+      return json(200, r.player);
+    }
+    if (path === "/api/me/pair" && req.method === "POST") {
+      if (!known) return void res.writeHead(401).end();
+      return json(200, { code: id.pairCode(known.id), minutes: 5 });
+    }
+    if (path === "/api/me/claim" && req.method === "POST") {
+      const r = id.claim(text("code"));
+      if (!r) return void res.writeHead(403).end();
+      setCookie(res, r.token);
+      return json(200, r.player);
+    }
+    return void res.writeHead(404).end();
   }
 
   function events(req: IncomingMessage, res: ServerResponse, route: Route): void {
