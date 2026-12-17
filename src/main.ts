@@ -29,12 +29,7 @@ import {
   CARD_ASSISTANT,
   type Say,
 } from "./composition/runners.js";
-import { FileCampaignStore } from "./adapters/store/file-campaign-store.js";
-import { FileRosterStore } from "./adapters/store/file-roster-store.js";
-import { FileSoulStore } from "./adapters/store/file-soul-store.js";
-import { FileCampaignMetaStore } from "./adapters/store/file-campaign-meta-store.js";
 import { FileCardWriter, FileCardStore } from "./adapters/store/file-card-store.js";
-import { FileExceptionStore } from "./adapters/store/file-exception-store.js";
 import { FileTraceSink } from "./adapters/trace/file-trace-sink.js";
 import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
 import {
@@ -44,13 +39,11 @@ import {
   type VaultCardView,
   type WritingJobView,
 } from "./adapters/web/protocol.js";
-import type { LibraryEntry } from "./ports/scenario-store.js";
 import { FileCardVault } from "./adapters/store/file-card-vault.js";
 import { FilePlayerStore } from "./adapters/store/file-player-store.js";
 import { createIdentity } from "./runtime/identity.js";
 import type { CardVault } from "./ports/card-vault.js";
 import {
-  FileCampaignScenarioStore,
   FileScenarioLibrary,
   migrateShelf,
   FileWritingJobStore,
@@ -58,13 +51,8 @@ import {
 import { createReplyScope } from "./runtime/reply-scope.js";
 import { createOpenCampaignHandler } from "./runtime/commands/open-campaign-handler.js";
 import { createBookWriter } from "./runtime/book-writer.js";
-import {
-  createPrepCoordinator,
-  partyKey,
-  prepBlocksStart,
-  type AdaptMember,
-} from "./runtime/prep-coordinator.js";
-import { EMPTY_LEDGER } from "./domain/scenario-ledger.js";
+import { createCampaignInstances } from "./composition/campaign-instance.js";
+import { createPrepCoordinator, partyKey, prepBlocksStart } from "./runtime/prep-coordinator.js";
 import { createQuickPrep } from "./adapters/agent-sdk/prep-agent.js";
 import { createAdapt } from "./adapters/agent-sdk/adapt-agent.js";
 import { createFullPrep } from "./adapters/agent-sdk/full-prep-agent.js";
@@ -74,19 +62,18 @@ import {
   createSaveCardHandler,
   createVaultOnPass,
 } from "./runtime/commands/vault-card-handlers.js";
-import type { Referee } from "./engine/referee.js";
 import { startWebServer } from "./adapters/web/server.js";
 import { Dispatcher, type Routing } from "./runtime/dispatcher.js";
 import { CardCreationSessionTable } from "./runtime/card-creation-session.js";
 import { CardVerifySessionTable } from "./runtime/card-verify-session.js";
-import { buildLegality, type CampaignLegality } from "./runtime/card-verifier.js";
+import type { CampaignLegality } from "./runtime/card-verifier.js";
 import { readCardUnderReview } from "./runtime/read-card-under-review.js";
 import {
   defaultArchetypeFor,
   defaultSheetFor,
   sheetForArchetype,
 } from "./runtime/card-creation.js";
-import { campaignId, actorId, sceneId, type ActorId, type CampaignId } from "./domain/ids.js";
+import { campaignId, actorId, type ActorId, type CampaignId } from "./domain/ids.js";
 import type { Speaker } from "./domain/post.js";
 import { createCommandRouter, type CommandEvent } from "./runtime/commands/command-router.js";
 import { createCommandSet } from "./runtime/commands/command-set.js";
@@ -172,25 +159,8 @@ const tableRoomOf = (route: { campaign: string; scene: string }): string =>
   route.scene.startsWith("card-")
     ? roomOf(route.campaign, route.scene)
     : roomOf(route.campaign, "main");
-/** Each campaign's live referee — the scene list reads its membership (ADR-0005). */
-const referees = new Map<string, Referee>();
-/** The campaign's scenes that have a record, minus any the local player is
- *  not a member of (a scene with no declared members is the open table). */
-const scenesFor = (campaign: CampaignId, player: string): string[] => {
-  const members = referees.get(campaign)?.snapshot().sceneMembership ?? {};
-  const prefix = `${campaign}/`;
-  const seen = hub
-    .rooms()
-    .filter((r) => r.startsWith(prefix))
-    .map((r) => r.slice(prefix.length))
-    .filter((s) => !s.startsWith("card-") && s !== "main")
-    .filter((s) => {
-      const m = members[sceneId(s)];
-      return m === undefined || m.length === 0 || m.includes(actorId(player));
-    });
-  return ["main", ...seen];
-};
-/** #116 — may this player follow this room? */
+/** #116 — may this player follow this room? The lobby is theirs, a vault card
+ *  room its owner's; a campaign's rooms are the instance's call. */
 const canSee = (campaign: CampaignId, scene: string, player: string): boolean => {
   if (campaign === LOBBY.campaign) return scene === player;
   if (scene.startsWith("card-")) {
@@ -200,9 +170,7 @@ const canSee = (campaign: CampaignId, scene: string, player: string): boolean =>
     }
     return scene === `card-${player}`;
   }
-  if (scene === "main") return true;
-  const members = referees.get(campaign)?.snapshot().sceneMembership[sceneId(scene)];
-  return members === undefined || members.length === 0 || members.includes(actorId(player));
+  return campaigns.get(campaign)?.canSee(scene, player) ?? true;
 };
 const aidmRouting = (room: string): Routing => ({
   campaign: campaignOf(room),
@@ -229,11 +197,6 @@ const reportError = (tag: string, where: string, error: unknown): void => {
 };
 
 // ── stores (file-backed: survive restart) ──────────────────────────────────
-const campaignStore = new FileCampaignStore(dataDir);
-const rosterStore = new FileRosterStore(dataDir);
-// Souls are per campaign (ADR-0012): one player's 艾琳 here must not overwrite
-// their character in another campaign (a single global store did, #66 live).
-const soulStoreFor = (campaign: CampaignId) => new FileSoulStore(dataDir, campaign);
 const cardWriter = new FileCardWriter(dataDir);
 // ADR-0016 — the player's own cards, outside any campaign.
 // #114 — each player's own vault; a command acts on its invoker's.
@@ -242,23 +205,35 @@ const vaultOf = (player: string) => new FileCardVault(dataDir, player);
 // ADR-0020 #135 — books written before versioning become the local player's.
 migrateShelf(dataDir, cfg.humanId);
 const library = new FileScenarioLibrary(dataDir);
-const scenarios = new FileCampaignScenarioStore(dataDir);
-const exceptionStore = new FileExceptionStore(dataDir);
-const metaStore = new FileCampaignMetaStore(dataDir);
 
-/** #114 — who a player is at a table: their seated card's name, else a default. */
-const speakerFor = (campaign: CampaignId, player: string): Speaker => ({
-  actorId: actorId(player),
-  name: soulStoreFor(campaign).load(actorId(player))?.personaCore.name ?? playerName(player),
-  kind: "human",
+// ADR-0020 #113 — one campaign, one instance: its stores, its views, its rules.
+const campaigns = createCampaignInstances({
+  dataDir,
+  library,
+  copyBook: (campaign, book) => prep.start(campaign, { libraryId: book.id, version: book.version }),
+  isStarted: (room) => dispatcher.isActive(room),
+  isPaused: (room) => pauseRegistry.isHeld(room),
+  rooms: () => hub.rooms(),
+  playerName,
+  newId: () => randomUUID().slice(0, 8),
 });
+const {
+  setups: campaignStore,
+  metas: metaStore,
+  rosters: rosterStore,
+  exceptions: exceptionStore,
+  scenarios,
+  // Souls are per campaign (ADR-0012): one player's 艾琳 here must not overwrite
+  // their character in another campaign (a single global store did, #66 live).
+  souls: soulStoreFor,
+  cards: makeCards,
+} = campaigns.stores;
 
 // #44 — the live check loop: BCDice over the campaign's READ-ONLY card store.
 const bcdiceEvaluator = new LibBcdiceEvaluator();
 const checkSessions = new CheckSessionTable();
 const makeDice = (campaign: CampaignId) =>
   new BcdiceDice(new FileCardStore(dataDir, campaign), bcdiceEvaluator);
-const makeCards = (campaign: CampaignId) => new FileCardStore(dataDir, campaign);
 
 // Observability: every AIDM session records its agents' streams to
 // `data/traces/<campaign>/<runId>.{jsonl,md}`. Disable with TRACE=0.
@@ -276,34 +251,6 @@ const skillResolver = cfg.openrouterKey
     })
   : new ExactSkillResolver();
 console.log(`[skills] check names: ${cfg.openrouterKey ? "exact + Jev judge" : "exact only"}`);
-
-/** #95 — the table as the adaptation reads it: every approved seat's card. */
-const partyOf = (campaign: CampaignId): AdaptMember[] => {
-  const souls = soulStoreFor(campaign);
-  const cards = makeCards(campaign);
-  return (rosterStore.get(campaign) ?? [])
-    .filter((e) => e.approved)
-    .flatMap((e) => {
-      const soul = souls.load(e.actorId);
-      if (!soul) return [];
-      const sheet = cards.read(e.actorId);
-      const p = soul.personaCore;
-      return [
-        {
-          actorId: e.actorId,
-          name: p.name,
-          human: e.kind === "human",
-          ...(sheet?.occupation && { occupation: sheet.occupation }),
-          ...(p.background && { background: p.background }),
-          temperament: p.temperament,
-          goals: p.goals,
-          skills: Object.fromEntries(
-            Object.entries(sheet?.skills ?? {}).filter(([, v]) => v >= 50),
-          ),
-        },
-      ];
-    });
-};
 
 // ADR-0017 / ADR-0020 — each campaign's copy of its book, tailored to the
 // table before it opens; the table hears when it lands.
@@ -346,7 +293,10 @@ const runners = makeRunners({
       : "已开始快速写本，几分钟就好。";
   },
   skillResolver,
-  onTable: (campaign, referee) => void referees.set(campaign, referee),
+  onTable: (campaign, referee) => {
+    const c = campaigns.get(campaign);
+    if (c) c.referee = referee;
+  },
   say,
   makeSubstrate: (campaign, speakers) => new WebSubstrate(hub, campaign, speakers),
   onAwaiting: (room, a: ActorId | undefined, check) => {
@@ -419,12 +369,8 @@ const authority = createCampaignAuthority({ metaStore, rosterStore, resolveCampa
 
 // The authoritative legality the verifier adjudicates against (#35): the
 // campaign's setup (its book's system and setting, ADR-0020) + owner exceptions.
-const readLegality = (event: CommandEvent): CampaignLegality => {
-  const campaign = resolveCampaign(event);
-  const exceptions = exceptionStore.list(campaign);
-  const setup = campaignStore.get(campaign);
-  return setup === undefined ? { bespokeRules: {}, exceptions } : buildLegality(setup, exceptions);
-};
+const readLegality = (event: CommandEvent): CampaignLegality =>
+  campaigns.get(resolveCampaign(event))?.legality() ?? { bespokeRules: {}, exceptions: [] };
 
 // #107 — each command replies in its own room, however long it runs.
 const replyScope = createReplyScope();
@@ -454,26 +400,6 @@ const openCardRoom = (room: string): Promise<string> => {
   const card = `card-${replyScope.player()}`;
   hub.publish(replyScope.room(), { kind: "goto", campaign: campaignOf(room), scene: card });
   return Promise.resolve(roomOf(campaignOf(room), card));
-};
-
-/**
- * ADR-0020 #136 — a campaign opened from a book: the book's system and
- * setting are its setup (what the table and the card verifier read), the
- * opener owns it and is seated, and the chosen version is copied in (the
- * campaign keeps it).
- */
-const openFromBook = (owner: string, book: LibraryEntry): CampaignId => {
-  const campaign = campaignId(randomUUID().slice(0, 8));
-  campaignStore.set(campaign, {
-    system: book.system,
-    tone: book.scenario.tone,
-    ...(book.setting.era !== undefined && { era: book.setting.era }),
-    ...(book.setting.levelBand !== undefined && { levelBand: book.setting.levelBand }),
-  });
-  metaStore.set(campaign, { ownerId: owner, title: book.title });
-  rosterStore.set(campaign, [{ actorId: actorId(owner), kind: "human", approved: false }]);
-  prep.start(campaign, { libraryId: book.id, version: book.version });
-  return campaign;
 };
 
 const commandSet = createCommandSet({
@@ -651,7 +577,7 @@ const commandSet = createCommandSet({
   // ADR-0020 #136 — 「用这本开团」 from the shelf.
   openCampaign: createOpenCampaignHandler({
     library,
-    open: openFromBook,
+    open: (owner, book) => campaigns.open(owner, book).id,
     goto: (campaign) => hub.publish(replyScope.room(), { kind: "goto", campaign, scene: "main" }),
     reply,
   }),
@@ -667,7 +593,7 @@ const commandSet = createCommandSet({
       const st = scenarios.status(campaign);
       if (st?.state !== "ready") return prepBlocksStart(st);
       // #95 — tailor it to THIS table first (again if the table changed).
-      const party = partyOf(campaign);
+      const party = campaigns.get(campaign)?.party() ?? [];
       if (st.adaptedFor?.join() === partyKey(party).join()) return undefined;
       void prep.adapt(campaign, party);
       return "开场前先按这桌的卡改编团本（几分钟），好了会在牌桌上说一声，再点开场。";
@@ -683,7 +609,12 @@ const server = await startWebServer(
   {
     hub,
     identity,
-    humanFor: (campaign, player) => speakerFor(campaign, player),
+    humanFor: (campaign, player) =>
+      campaigns.get(campaign)?.speaker(player) ?? {
+        actorId: actorId(player),
+        name: playerName(player),
+        kind: "human",
+      },
     onInbound: (route, inbound) => {
       const room =
         route.campaign === LOBBY.campaign
@@ -747,48 +678,9 @@ const server = await startWebServer(
         },
         route.player,
       ),
-    campaignState: (campaign, player) => {
-      const setup = campaignStore.get(campaign);
-      if (setup === undefined) return undefined;
-      const meta = metaStore.get(campaign);
-      const souls = soulStoreFor(campaign);
-      return {
-        id: campaign,
-        title: meta?.title ?? campaign,
-        system: setup.system,
-        ...(scenarios.status(campaign) && { prep: scenarios.status(campaign)! }),
-        spoiler: meta?.spoiler === true,
-        me: player,
-        isOwner: meta?.ownerId === player,
-        seated: (rosterStore.get(campaign) ?? []).some((e) => e.actorId === player),
-        started: dispatcher.isActive(roomOf(campaign, "main")),
-        paused: pauseRegistry.isHeld(roomOf(campaign, "main")),
-        scenes: scenesFor(campaign, player),
-        roster: (rosterStore.get(campaign) ?? []).map((e) => ({
-          actorId: e.actorId,
-          name:
-            souls.load(e.actorId)?.personaCore.name ??
-            (e.kind === "human" ? playerName(e.actorId) : e.actorId),
-          kind: e.kind === "ai" ? "ai" : "human",
-          approved: e.approved,
-        })),
-        exceptions: exceptionStore.list(campaign),
-      };
-    },
+    campaignState: (campaign, player) => campaigns.get(campaign)?.state(player),
     // #100 — blindbox by default: only an owner who chose spoilers sees it.
-    scenarioView: (campaign, player) => {
-      const scenario = scenarios.scenario(campaign);
-      if (!scenario) return undefined;
-      const meta = metaStore.get(campaign);
-      if (meta?.ownerId !== player || !meta.spoiler) return "blind";
-      const st = scenarios.status(campaign);
-      const report = st?.state === "ready" ? library.get(st.from, st.version)?.report : undefined;
-      return {
-        scenario,
-        ledger: scenarios.ledger(campaign) ?? EMPTY_LEDGER,
-        ...(report && { report }),
-      };
-    },
+    scenarioView: (campaign, player) => campaigns.get(campaign)?.scenarioView(player),
     listCards: (player) =>
       vaultOf(player)
         .list()
@@ -812,14 +704,7 @@ const server = await startWebServer(
       })),
     // #136 — 「我在跑的团」: the ones this player owns or sits in.
     listCampaigns: (player) =>
-      campaignStore
-        .list()
-        .filter(
-          (id) =>
-            metaStore.get(id)?.ownerId === player ||
-            (rosterStore.get(id) ?? []).some((e) => e.actorId === actorId(player)),
-        )
-        .map((id) => ({ id, title: metaStore.get(id)?.title ?? id })),
+      campaigns.forPlayer(player).map((c) => ({ id: c.id, title: c.meta()?.title ?? c.id })),
     listWriting: (player) =>
       writingJobs
         .list(player)

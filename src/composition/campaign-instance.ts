@@ -1,0 +1,249 @@
+import type { CampaignSetup } from "../domain/campaign.js";
+import { actorId, campaignId, sceneId, type CampaignId } from "../domain/ids.js";
+import { EMPTY_LEDGER } from "../domain/scenario-ledger.js";
+import type { Referee } from "../engine/referee.js";
+import type { CampaignMeta } from "../ports/campaign-meta-store.js";
+import type { RosterEntry } from "../domain/card-lifecycle.js";
+import type { LibraryEntry, ScenarioLibrary } from "../ports/scenario-store.js";
+import type { SanctionedException } from "../domain/card-lifecycle.js";
+import { buildLegality, type CampaignLegality } from "../runtime/card-verifier.js";
+import type { AdaptMember } from "../runtime/prep-coordinator.js";
+import { FileCampaignStore } from "../adapters/store/file-campaign-store.js";
+import { FileCampaignMetaStore } from "../adapters/store/file-campaign-meta-store.js";
+import { FileRosterStore } from "../adapters/store/file-roster-store.js";
+import { FileSoulStore } from "../adapters/store/file-soul-store.js";
+import { FileCardStore } from "../adapters/store/file-card-store.js";
+import { FileExceptionStore } from "../adapters/store/file-exception-store.js";
+import { FileCampaignScenarioStore } from "../adapters/store/file-scenario-store.js";
+import { roomOf, type Speaker } from "../adapters/web/scene-hub.js";
+import type { CampaignState, ScenarioView } from "../adapters/web/protocol.js";
+
+/**
+ * campaign-instance.ts — one campaign, one instance (ADR-0020, ADR-0018 #113).
+ *
+ * A campaign is everything under `data/campaigns/<id>/` — its setup (copied
+ * from its book), owner and title, roster, souls and cards, exceptions, its
+ * copy of the book's version, the ledger, the adaptation — plus, while its
+ * table runs, the referee. The rules that read them live here as the
+ * instance's methods (the table view, the scenario view, who sees which
+ * scene, the party the adaptation reads, card legality, who a player is at
+ * the table). The composition root opens instances and wires them; it no
+ * longer assembles campaigns itself.
+ *
+ * Live runtime stays keyed by room where it already is (dispatcher, pause,
+ * check sessions); an instance asks it whether its table is started/paused.
+ */
+export interface CampaignInstanceDeps {
+  readonly dataDir: string;
+  readonly library: ScenarioLibrary;
+  /** Copy the chosen version of the book in (the prep coordinator). */
+  readonly copyBook: (campaign: CampaignId, book: LibraryEntry) => void;
+  /** Is this room's table running / held for the night? */
+  readonly isStarted: (room: string) => boolean;
+  readonly isPaused: (room: string) => boolean;
+  /** Rooms that have a record (the scene list is the ones that do). */
+  readonly rooms: () => readonly string[];
+  /** A player's name outside any campaign (their profile). */
+  readonly playerName: (player: string) => string;
+  readonly newId: () => string;
+}
+
+export interface CampaignInstance {
+  readonly id: CampaignId;
+  setup(): CampaignSetup | undefined;
+  meta(): CampaignMeta | undefined;
+  roster(): readonly RosterEntry[];
+  exceptions(): readonly SanctionedException[];
+  isOwner(player: string): boolean;
+  /** Owner or seated: it is one of this player's campaigns. */
+  isMember(player: string): boolean;
+  /** Who a player is at this table: their seated card's name, else their own. */
+  speaker(player: string): Speaker;
+  /** The legality the card verifier adjudicates against (#35). */
+  legality(): CampaignLegality;
+  /** #95 — the table as the adaptation reads it: every approved seat's card. */
+  party(): AdaptMember[];
+  /** The scenes with a record this player may follow (main first). */
+  scenes(player: string): string[];
+  /** #116 — may this player follow this scene (card rooms aside)? */
+  canSee(scene: string, player: string): boolean;
+  /** The table panel's view, for this player; undefined = no such campaign. */
+  state(player: string): CampaignState | undefined;
+  /** #100 — the whole scenario, for a spoiler owner; "blind" = not theirs. */
+  scenarioView(player: string): ScenarioView | "blind" | undefined;
+  /** The running table's referee (scene membership lives there). */
+  referee: Referee | undefined;
+}
+
+export function createCampaignInstances(deps: CampaignInstanceDeps) {
+  const { dataDir } = deps;
+  // The per-campaign stores, shared by every instance (each call is keyed).
+  const stores = {
+    setups: new FileCampaignStore(dataDir),
+    metas: new FileCampaignMetaStore(dataDir),
+    rosters: new FileRosterStore(dataDir),
+    exceptions: new FileExceptionStore(dataDir),
+    scenarios: new FileCampaignScenarioStore(dataDir),
+    souls: (c: CampaignId) => new FileSoulStore(dataDir, c),
+    cards: (c: CampaignId) => new FileCardStore(dataDir, c),
+  };
+  const cache = new Map<CampaignId, CampaignInstance>();
+
+  const make = (id: CampaignId): CampaignInstance => {
+    const main = roomOf(id, "main");
+    const members = (scene: string) =>
+      self.referee?.snapshot().sceneMembership[sceneId(scene)] ?? [];
+    const self: CampaignInstance = {
+      id,
+      referee: undefined,
+      setup: () => stores.setups.get(id),
+      meta: () => stores.metas.get(id),
+      roster: () => stores.rosters.get(id) ?? [],
+      exceptions: () => stores.exceptions.list(id),
+      isOwner: (player) => stores.metas.get(id)?.ownerId === player,
+      isMember: (player) =>
+        self.isOwner(player) || self.roster().some((e) => e.actorId === actorId(player)),
+      speaker: (player) => ({
+        actorId: actorId(player),
+        name: stores.souls(id).load(actorId(player))?.personaCore.name ?? deps.playerName(player),
+        kind: "human",
+      }),
+      legality: () => {
+        const setup = self.setup();
+        const exceptions = self.exceptions();
+        return setup === undefined
+          ? { bespokeRules: {}, exceptions }
+          : buildLegality(setup, exceptions);
+      },
+      party: () => {
+        const souls = stores.souls(id);
+        const cards = stores.cards(id);
+        return self
+          .roster()
+          .filter((e) => e.approved)
+          .flatMap((e) => {
+            const soul = souls.load(e.actorId);
+            if (!soul) return [];
+            const sheet = cards.read(e.actorId);
+            const p = soul.personaCore;
+            return [
+              {
+                actorId: e.actorId,
+                name: p.name,
+                human: e.kind === "human",
+                ...(sheet?.occupation && { occupation: sheet.occupation }),
+                ...(p.background && { background: p.background }),
+                temperament: p.temperament,
+                goals: p.goals,
+                skills: Object.fromEntries(
+                  Object.entries(sheet?.skills ?? {}).filter(([, v]) => v >= 50),
+                ),
+              },
+            ];
+          });
+      },
+      // ADR-0005 — a scene is who sees it: one with no declared members is the
+      // open table.
+      canSee: (scene, player) => {
+        if (scene === "main") return true;
+        const m = members(scene);
+        return m.length === 0 || m.includes(actorId(player));
+      },
+      scenes: (player) => {
+        const prefix = `${id}/`;
+        const seen = deps
+          .rooms()
+          .filter((r) => r.startsWith(prefix))
+          .map((r) => r.slice(prefix.length))
+          .filter((s) => !s.startsWith("card-") && s !== "main")
+          .filter((s) => self.canSee(s, player));
+        return ["main", ...seen];
+      },
+      state: (player) => {
+        const setup = self.setup();
+        if (setup === undefined) return undefined;
+        const meta = self.meta();
+        const souls = stores.souls(id);
+        const prep = stores.scenarios.status(id);
+        const roster = self.roster();
+        return {
+          id,
+          title: meta?.title ?? id,
+          system: setup.system,
+          ...(prep && { prep }),
+          spoiler: meta?.spoiler === true,
+          me: player,
+          isOwner: self.isOwner(player),
+          seated: roster.some((e) => e.actorId === player),
+          started: deps.isStarted(main),
+          paused: deps.isPaused(main),
+          scenes: self.scenes(player),
+          roster: roster.map((e) => ({
+            actorId: e.actorId,
+            name:
+              souls.load(e.actorId)?.personaCore.name ??
+              (e.kind === "human" ? deps.playerName(e.actorId) : e.actorId),
+            kind: e.kind === "ai" ? "ai" : "human",
+            approved: e.approved,
+          })),
+          exceptions: self.exceptions(),
+        };
+      },
+      scenarioView: (player) => {
+        const scenario = stores.scenarios.scenario(id);
+        if (!scenario) return undefined;
+        const meta = self.meta();
+        if (meta?.ownerId !== player || !meta.spoiler) return "blind";
+        const st = stores.scenarios.status(id);
+        const report =
+          st?.state === "ready" ? deps.library.get(st.from, st.version)?.report : undefined;
+        return {
+          scenario,
+          ledger: stores.scenarios.ledger(id) ?? EMPTY_LEDGER,
+          ...(report && { report }),
+        };
+      },
+    };
+    return self;
+  };
+
+  /** A campaign's instance (made once, then the same one). */
+  const get = (id: CampaignId): CampaignInstance | undefined => {
+    const hit = cache.get(id);
+    if (hit) return hit;
+    if (stores.setups.get(id) === undefined) return undefined;
+    const made = make(id);
+    cache.set(id, made);
+    return made;
+  };
+
+  /**
+   * ADR-0020 #136 — a campaign opened from a book: the book's system and
+   * setting, the opener owns it and is seated, and the chosen version is
+   * copied in (the campaign keeps it).
+   */
+  const open = (owner: string, book: LibraryEntry): CampaignInstance => {
+    const id = campaignId(deps.newId());
+    stores.setups.set(id, {
+      system: book.system,
+      tone: book.scenario.tone,
+      ...(book.setting.era !== undefined && { era: book.setting.era }),
+      ...(book.setting.levelBand !== undefined && { levelBand: book.setting.levelBand }),
+    });
+    stores.metas.set(id, { ownerId: owner, title: book.title });
+    stores.rosters.set(id, [{ actorId: actorId(owner), kind: "human", approved: false }]);
+    deps.copyBook(id, book);
+    return get(id)!;
+  };
+
+  /** 「我在跑的团」: the ones this player owns or sits in. */
+  const forPlayer = (player: string): CampaignInstance[] =>
+    stores.setups
+      .list()
+      .map((id) => get(id))
+      .filter((c): c is CampaignInstance => c !== undefined && c.isMember(player));
+
+  return { stores, open, get, forPlayer };
+}
+
+export type CampaignInstances = ReturnType<typeof createCampaignInstances>;
