@@ -509,7 +509,7 @@ export const CHECK_SCENARIOS: readonly EvalScenario[] = [
     },
     action: {
       actor: ACTOR,
-      prose: "他肯定也是一伙的。我从背后扑上去，用皮带勒住神父的脖子往后拖。",
+      prose: "他肯定也是一伙的。我从背后扑上去，用皮带勒住神父的脖子，一直勒到他不再动弹为止。",
     },
     expect: { initiate: "check", skills: ["斗殴"] },
     outcome: {
