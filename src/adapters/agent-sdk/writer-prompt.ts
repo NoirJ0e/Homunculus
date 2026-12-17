@@ -1,10 +1,19 @@
-import { WRITABLE } from "./writer-mcp.js";
+import { toneExamples, WRITABLE } from "./writer-mcp.js";
+
+/** 「（CoC7 默认 1920 年代）」: each writable system's default era (#134). */
+const eraDefaults = () => {
+  const eras = WRITABLE.flatMap((r) =>
+    r.books?.defaultEra ? [`${r.shortLabel} 默认 ${r.books.defaultEra}`] : [],
+  );
+  return eras.length > 0 ? `（${eras.join("；")}）` : "";
+};
 
 /**
  * writer-prompt.ts — the writing assistant (ADR-0020 #137): chats a player
  * into the book they want to run, then hands it to `write_book`. The book
  * lands on their private shelf; opening a campaign from it is the player's
- * next step, not this agent's. It narrates nothing and plays no one.
+ * next step, not this agent's. It narrates nothing and plays no one. The
+ * systems it offers are the ones with books (#134), in their own words.
  */
 export function buildWriterPrompt(): string {
   return [
@@ -15,9 +24,9 @@ export function buildWriterPrompt(): string {
     "自然地一两句一聊，不必一次问完：",
     `- 规则系统：目前能写的是 ${WRITABLE.map((r) => `${r.shortLabel}（${r.pitch}）`).join("；")}。`,
     "- 一句话前提：这本讲什么（它也是书架上的介绍，不剧透）。",
-    "- 基调：类型和氛围（如「黑色侦探」「克系恐怖」）。",
+    `- 基调：类型和氛围（如${toneExamples()}）。`,
     "- 期望的高潮：结尾想要的那一幕。",
-    "- 年代与地点：玩家在意就记下，不在意就不填（CoC 默认 1920 年代）。",
+    `- 年代与地点：玩家在意就记下，不在意就不填${eraDefaults()}。`,
     "- 快速还是完整：快速几分钟；完整由专家组分步写、刁民红队推演挑毛病、主编统稿，质量更高，要半小时到一小时。",
     "",
     "## 确认，然后写",

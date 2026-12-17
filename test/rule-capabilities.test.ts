@@ -2,15 +2,15 @@ import { describe, expect, test } from "vite-plus/test";
 import { RULE_SYSTEMS } from "../src/rules/index.js";
 import { prepBlocksStart } from "../src/runtime/prep-coordinator.js";
 
-// ADR-0019 #130 — what a system can do is the system's to say; writing books,
-// the vault and seating ask its flags; card creation is a sub-module (#132):
-// a system has one or it can't make cards yet.
+// ADR-0019 #130 — what a system can do is the system's to say; the vault and
+// seating ask its flags; card creation (#132) and writing books (#134) are
+// sub-modules — a system has one or it can't do that yet.
 
 describe("capabilities", () => {
-  test("CoC7 has books written for it, keeps a vault, seats vault cards; D&D5e none yet", () => {
+  test("CoC7 keeps a vault, seats vault cards; D&D5e none yet", () => {
     expect(RULE_SYSTEMS.map((r) => [r.id, r.capabilities])).toEqual([
-      ["coc7", { writeBooks: true, vault: true, seat: true }],
-      ["dnd5e", { writeBooks: false, vault: false, seat: false }],
+      ["coc7", { vault: true, seat: true }],
+      ["dnd5e", { vault: false, seat: false }],
     ]);
   });
 
@@ -19,6 +19,10 @@ describe("capabilities", () => {
       ["coc7", true],
       ["dnd5e", false],
     ]);
+  });
+
+  test("#134 CoC7 has books written for it; D&D5e has no books module yet", () => {
+    expect(RULE_SYSTEMS.filter((r) => r.books).map((r) => r.id)).toEqual(["coc7"]);
   });
 });
 

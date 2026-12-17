@@ -2,6 +2,7 @@ import type { RuleSystemModule } from "../types.js";
 import { Coc7Chargen } from "./chargen.js";
 import { COC7_ONBOARDING, coc7ChargenPrompt } from "./chargen-prompt.js";
 import { coc7Checks } from "./checks.js";
+import { coc7Books, coc7Vocabulary } from "./books.js";
 import { coc7Sheet } from "./sheet.js";
 
 /** Call of Cthulhu 7th edition (ADR-0019). */
@@ -23,5 +24,7 @@ export const coc7: RuleSystemModule = {
     onboarding: COC7_ONBOARDING,
   },
   checks: coc7Checks,
-  capabilities: { writeBooks: true, vault: true, seat: true },
+  vocabulary: coc7Vocabulary,
+  books: coc7Books,
+  capabilities: { vault: true, seat: true },
 };

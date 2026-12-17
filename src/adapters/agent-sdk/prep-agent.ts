@@ -1,7 +1,7 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { Scenario } from "../../domain/scenario.js";
 import { ScenarioPrep } from "../../runtime/scenario-prep.js";
-import { createPrepMcpServer, PREP_TOOLS } from "./prep-mcp.js";
+import { createPrepMcpServer, prepToolNames } from "./prep-mcp.js";
 import { buildPrepPrompt, type PrepSeed } from "./prep-prompt.js";
 import { ISOLATED } from "./sdk-runner.js";
 
@@ -23,7 +23,7 @@ export function createQuickPrep(
   } = {},
 ): QuickPrep {
   return async (seed) => {
-    const prep = new ScenarioPrep();
+    const prep = new ScenarioPrep(seed.system);
     let done: Scenario | undefined;
     const stream = query({
       prompt: "开始写这本模组。",
@@ -31,7 +31,7 @@ export function createQuickPrep(
         ...ISOLATED,
         systemPrompt: buildPrepPrompt(seed),
         mcpServers: { prep: createPrepMcpServer(prep, (s) => (done = s)) },
-        allowedTools: PREP_TOOLS,
+        allowedTools: prepToolNames(seed.system),
         permissionMode: "bypassPermissions",
         maxTurns: opts.maxTurns ?? 60,
         ...(opts.model !== undefined && { model: opts.model }),

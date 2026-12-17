@@ -61,6 +61,7 @@ describe("the book writer", () => {
       [
         "quick",
         {
+          system: "coc7",
           premise: "钢琴师失踪",
           tone: "上海克系",
           desiredClimax: "废船召唤",

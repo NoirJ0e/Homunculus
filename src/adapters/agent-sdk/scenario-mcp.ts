@@ -25,6 +25,7 @@ import {
   worldNotes,
 } from "../../domain/scenario-ledger.js";
 import type { CampaignScenarioStore } from "../../ports/scenario-store.js";
+import { ruleSystem } from "../../rules/index.js";
 
 /**
  * scenario-mcp.ts — the DM's window onto its campaign's scenario (ADR-0017,
@@ -54,6 +55,9 @@ export function scenarioTools(
     return s && { s, ledger: store.ledger(campaign) ?? EMPTY_LEDGER };
   };
   const none = text("这个团没有团本。", true);
+  // #134 — what a place card holds besides its clues: the book's system's own beats.
+  const system = store.scenario(campaign)?.system;
+  const own = system ? (ruleSystem(system).books?.sections ?? []).map((s) => s.label) : [];
   return [
     tool(
       "npc_card",
@@ -68,7 +72,7 @@ export function scenarioTools(
     ),
     tool(
       "place_card",
-      "查一个地点：描述、恐怖时刻、这里能找到哪些线索。玩家到一个地方时先查。",
+      `查一个地点：${["描述", ...own, "这里能找到哪些线索"].join("、")}。玩家到一个地方时先查。`,
       { id: z.string() },
       async (a) => {
         const r = read();

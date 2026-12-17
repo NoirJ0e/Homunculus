@@ -95,6 +95,8 @@ export interface ScenarioLibrary {
 
 /** What a new book is written from (the prep agents' input). */
 export interface PrepSeed {
+  /** #134 — the book's rule system: its words and its own sections. */
+  readonly system: RuleSystem;
   readonly premise: string;
   readonly tone: string;
   readonly desiredClimax: string;

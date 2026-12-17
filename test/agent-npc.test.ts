@@ -25,6 +25,7 @@ describe("#21 AgentNpc — single-turn NPC backed by a generate() seam", () => {
   test("takeTurn returns the generated prose as a speak", async () => {
     const seen: NpcRequest[] = [];
     const sut = new AgentNpc({
+      system: "coc7",
       persona: "你是一名老练佣兵，话少、刀快。",
       nameOf: (id) => (id === "aidm" ? "地下城主" : id),
       generate: async (req) => {
@@ -42,30 +43,34 @@ describe("#21 AgentNpc — single-turn NPC backed by a generate() seam", () => {
   });
 
   test("empty / whitespace generation maps to an explicit pass (nothing to add)", async () => {
-    const sut = new AgentNpc({ persona: "沉默的守卫。", generate: async () => "   " });
+    const sut = new AgentNpc({
+      system: "coc7",
+      persona: "沉默的守卫。",
+      generate: async () => "   ",
+    });
     expect(await sut.takeTurn(ctx())).toEqual({ kind: "pass" });
   });
   test("a literal 「空」 (the prompt's own word for nothing) is a pass too, not a line", async () => {
     for (const reply of ["空", " （空） ", "(空)"]) {
-      const sut = new AgentNpc({ persona: "x", generate: async () => reply });
+      const sut = new AgentNpc({ system: "coc7", persona: "x", generate: async () => reply });
       expect(await sut.takeTurn(ctx())).toEqual({ kind: "pass" });
     }
   });
 
   test("shouldSpeak is always true in v1 (wake-gate deferred, ADR-0010)", async () => {
-    const sut = new AgentNpc({ persona: "x", generate: async () => "y" });
+    const sut = new AgentNpc({ system: "coc7", persona: "x", generate: async () => "y" });
     expect(await sut.shouldSpeak!(ctx())).toBe(true);
   });
 });
 
 describe("the actor's prompts — craft and format, then who they are", () => {
   test("the system prompt: format and rules, the identity last", () => {
-    const sys = buildNpcSystemPrompt("character", "你是「沈管家」。");
+    const sys = buildNpcSystemPrompt("coc7", "character", "你是「沈管家」。");
     expect(sys).toContain("动作、神态写在全角括号（）里");
     expect(sys).toContain("不替 DM 宣布你行动的结果");
     expect(sys).toContain("守住你的秘密");
     expect(sys.endsWith("## 这是你的角色身份\n你是「沈管家」。")).toBe(true);
-    const inv = buildNpcSystemPrompt("investigator", "你是周慎。");
+    const inv = buildNpcSystemPrompt("coc7", "investigator", "你是周慎。");
     expect(inv).toContain("你是调查员");
     expect(inv).not.toContain("守住你的秘密");
   });

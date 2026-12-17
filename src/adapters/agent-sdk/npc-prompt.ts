@@ -1,4 +1,6 @@
+import type { RuleSystem } from "../../domain/campaign.js";
 import type { Post } from "../../domain/post.js";
+import { ruleSystem } from "../../rules/index.js";
 
 /**
  * npc-prompt.ts — pure assembly of an agent-played character's prompts
@@ -11,6 +13,7 @@ import type { Post } from "../../domain/post.js";
  *
  * Two kinds of character: an investigator (an AI teammate, a player character
  * at the table) and a scenario character (a key NPC the DM called on stage).
+ * The table and the words are the campaign's system's (#134).
  */
 export type NpcKind = "investigator" | "character";
 
@@ -19,9 +22,9 @@ export interface NpcRequest {
   readonly prompt: string;
 }
 
-const CRAFT = [
+const craft = (system: RuleSystem) => [
   "## 你在做什么",
-  "你在一张克苏鲁的呼唤（CoC 第 7 版）的跑团桌上扮演一个角色。主持人（DM）负责世界、环境，以及所有人行动的结果；你只负责你这个角色此刻说什么、做什么。",
+  `你在一张${ruleSystem(system).label}的跑团桌上扮演一个角色。主持人（DM）负责世界、环境，以及所有人行动的结果；你只负责你这个角色此刻说什么、做什么。`,
   "",
   "## 每次回复的格式",
   "- 只写你这个角色这一拍的言行，一到三句，口语，第一人称。",
@@ -35,23 +38,27 @@ const CRAFT = [
   "- 前后一致：已经说过的话、已经定下的事，后面不能自相矛盾。",
 ];
 
-const AS_INVESTIGATOR = [
-  "- 你是调查员，和队友一起查案。可以主动提出想法和下一步；想做需要判定的事，就说出你要做什么，由 DM 决定要不要掷骰。",
-  "- 队友在这一拍请你帮忙时，回应他：答应、推脱或拒绝，贴合你的性格。",
-  "- 桌上有真人玩家，他们也是主角：别一个人把推理全做完、把线索全说破，给别人留出手的余地。",
-];
+const asInvestigator = (system: RuleSystem) => {
+  const v = ruleSystem(system).vocabulary;
+  return [
+    `- 你是${v.character}，和队友一起${v.pursuit}。可以主动提出想法和下一步；想做需要判定的事，就说出你要做什么，由 DM 决定要不要掷骰。`,
+    "- 队友在这一拍请你帮忙时，回应他：答应、推脱或拒绝，贴合你的性格。",
+    "- 桌上有真人玩家，他们也是主角：别一个人把推理全做完、把线索全说破，给别人留出手的余地。",
+  ];
+};
 
-const AS_CHARACTER = [
-  "- 你是这个故事里的一个人物，不是调查员的帮手：按你自己想要的、你怕的、你藏着的来行事。",
+const asCharacter = (system: RuleSystem) => [
+  `- 你是这个故事里的一个人物，不是${ruleSystem(system).vocabulary.character}的帮手：按你自己想要的、你怕的、你藏着的来行事。`,
   "- 守住你的秘密。被问到你要撒谎的事，就照「角色身份」里写的说法说，说得自然、经得起追问；对方拿出身份里写明的那些证据时，才照写好的那样松口——不死扛到底，也不一问就全说。",
   "- 被威胁、收买、动手时，按你的性格和处境真实地反应：害怕、愤怒、求饶、逃跑、叫人都可以。",
 ];
 
-/** The stable part: the craft, the format, then who they are — last. */
-export function buildNpcSystemPrompt(kind: NpcKind, identity: string): string {
+/** The stable part: the craft, the format, then who they are — last.
+ *  `system`: the campaign's (#134). */
+export function buildNpcSystemPrompt(system: RuleSystem, kind: NpcKind, identity: string): string {
   return [
-    ...CRAFT,
-    ...(kind === "investigator" ? AS_INVESTIGATOR : AS_CHARACTER),
+    ...craft(system),
+    ...(kind === "investigator" ? asInvestigator(system) : asCharacter(system)),
     "",
     "## 这是你的角色身份",
     identity,

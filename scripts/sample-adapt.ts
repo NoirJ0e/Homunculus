@@ -11,7 +11,7 @@ import { checkAdaptation } from "../src/domain/scenario-check.js";
 import { useAgentModel } from "../src/adapters/agent-sdk/sdk-runner.js";
 import { createAdapt } from "../src/adapters/agent-sdk/adapt-agent.js";
 import type { AdaptInvestigator } from "../src/adapters/agent-sdk/adapt-prompt.js";
-import { ruleSystem } from "../src/rules/index.js";
+import { ruleSystem, scenarioTerms } from "../src/rules/index.js";
 
 useAgentModel(process.env.AGENT_MODEL || "claude-sonnet-5-5");
 
@@ -72,7 +72,7 @@ if (!adapted) {
   console.log("❌ 没完成改编");
   process.exit(1);
 }
-const v = checkAdaptation(master, adapted, party);
+const v = checkAdaptation(master, adapted, party, scenarioTerms(master.system));
 console.log(`✅ 改编完成，违规 ${v.length} 处`);
 for (const h of adapted.hooks ?? [])
   console.log(`钩子 ${h.name}：${h.text}（${h.ties.join("、")}）`);

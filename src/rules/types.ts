@@ -1,5 +1,6 @@
 import type { CheckMode } from "../domain/agent.js";
 import type { RuleSystem } from "../domain/campaign.js";
+import type { SystemSectionName } from "../domain/scenario.js";
 import type { CharacterSheet } from "../domain/sheet.js";
 import type { SkillEntry } from "../domain/skills.js";
 import type { PersonaSeed } from "../domain/soul.js";
@@ -11,7 +12,7 @@ import type { BcdiceEval } from "../ports/dice-expression.js";
  * types.ts — what a rule system is to the table (ADR-0019). Every decision of
  * the form "this campaign is CoC / D&D, so …" asks its system's module; this
  * interface grows one concern at a time (#128 identity → #130 capabilities →
- * #131 sheet → #132 chargen → #133 checks → …).
+ * #131 sheet → #132 chargen → #133 checks → #134 vocabulary, books → …).
  */
 export interface RuleSystemModule {
   readonly id: RuleSystem;
@@ -32,11 +33,14 @@ export interface RuleSystemModule {
   /** Checks: the skill list, difficulty, extra dice, the BCDice command and
    *  what its verdict means (#133). */
   readonly checks: CheckModule;
+  /** The words the prompts use for it (#134). */
+  readonly vocabulary: Vocabulary;
+  /** Books written for it (#134); absent = the prep agents can't write one
+   *  yet (ADR-0020: a campaign is opened from a book, so it can't be played
+   *  yet either). */
+  readonly books?: BookModule;
   /** What this system supports (the page shows only what works). */
   readonly capabilities: {
-    /** The prep agents can write a book for it (ADR-0020: a campaign is
-     *  opened from a book, so without books it can't be played yet). */
-    readonly writeBooks: boolean;
     /** Cards can be made in the vault, outside any campaign (ADR-0016). */
     readonly vault: boolean;
     /** A vault card can be brought to a campaign's seat. */
@@ -267,4 +271,54 @@ export interface CheckModule<S extends CharacterSheet = CharacterSheet> {
   compose(check: CheckSpec, sheet: S): { readonly command: string };
   /** BCDice's verdict on that command, as this system's outcome. */
   interpret(result: BcdiceEval, check: CheckSpec, sheet: S): CheckOutcome;
+}
+
+/**
+ * The words a system's prompts use (ADR-0019 词汇, #134): the DM, the
+ * characters, the writers and the checker say 「调查员」「KP」 at a CoC table
+ * and 「冒险者」「DM」 at a D&D one. Only the words some prompt needs.
+ */
+export interface Vocabulary {
+  /** A player character (调查员 / 冒险者). */
+  readonly character: string;
+  /** What the characters do together, as a verb (查案 / 冒险). */
+  readonly pursuit: string;
+  /** The game master, as the writers and a book's notes call them (KP / DM). */
+  readonly host: string;
+  /** A scenario of this system (调查模组 / 冒险模组). */
+  readonly module: string;
+  /** Its genre in a word, an example of a tone (克系恐怖 / 剑与魔法). */
+  readonly genre: string;
+}
+
+/**
+ * A system's books (ADR-0019 写本, #134): present = the writing assistant
+ * offers it and the prep agents can write one. Says what a book of this
+ * system has that other systems' books don't.
+ */
+export interface BookModule {
+  /** The era a book is set in when the player doesn't mind (「1920 年代」). */
+  readonly defaultEra?: string;
+  /** The scenario sections only this system's books have (CoC: 恐怖时刻 and
+   *  their sanity loss). A book of this system must have them — its draft
+   *  isn't finished and the checker fails without them; other books never do. */
+  readonly sections: readonly BookSection[];
+}
+
+/** One system-only scenario section — beats placed on a node — and what
+ *  each writer is told about it. */
+export interface BookSection {
+  readonly key: SystemSectionName;
+  /** 「恐怖时刻」 */
+  readonly label: string;
+  /** What the section is, for its writing tool. */
+  readonly hint: string;
+  /** How to write it well: a line of the craft every writer reads. */
+  readonly craft: string;
+  /** Full prep: the places specialist writes it alongside them; its line. */
+  readonly brief: string;
+  /** What the import's patch pass fills in when a module never wrote it. */
+  readonly patch: string;
+  /** What the red team calls out when it is weak. */
+  readonly flaw: string;
 }

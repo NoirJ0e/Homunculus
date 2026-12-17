@@ -1,4 +1,5 @@
 import type { TurnContext } from "../../domain/agent.js";
+import type { RuleSystem } from "../../domain/campaign.js";
 import type { NpcPort, NpcTurn } from "../../ports/npc.js";
 import {
   buildNpcSystemPrompt,
@@ -23,6 +24,8 @@ export interface AgentNpcDeps {
   readonly persona: string;
   /** An AI teammate (investigator) or a scenario character (ADR-0018). */
   readonly kind?: NpcKind;
+  /** The campaign's rule system: the table it sits at, its words (#134). */
+  readonly system: RuleSystem;
   /** Who an actor id is, so the scene reads by name. */
   readonly nameOf?: (actorId: string) => string;
   /** Run one turn (system + this turn's prompt), returning its prose
@@ -39,7 +42,11 @@ export class AgentNpc implements NpcPort {
 
   async takeTurn(ctx: TurnContext): Promise<NpcTurn> {
     const req: NpcRequest = {
-      system: buildNpcSystemPrompt(this.deps.kind ?? "investigator", this.deps.persona),
+      system: buildNpcSystemPrompt(
+        this.deps.system,
+        this.deps.kind ?? "investigator",
+        this.deps.persona,
+      ),
       prompt: buildNpcTurnPrompt({
         transcript: ctx.transcript,
         ...(this.deps.nameOf !== undefined && { nameOf: this.deps.nameOf }),

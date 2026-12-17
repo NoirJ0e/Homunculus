@@ -34,6 +34,7 @@ export interface BookWriterDeps {
 
 export function createBookWriter(deps: BookWriterDeps) {
   const prepSeed = (s: BookSeed): PrepSeed => ({
+    system: s.system,
     premise: s.premise,
     tone: s.tone,
     desiredClimax: s.desiredClimax,

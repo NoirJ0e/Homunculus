@@ -11,6 +11,7 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { Scenario } from "../src/domain/scenario.js";
 import { checkScenario } from "../src/domain/scenario-check.js";
 import { LIST_SECTIONS, ScenarioPrep } from "../src/runtime/scenario-prep.js";
+import { scenarioTerms } from "../src/rules/index.js";
 import {
   createPrepMcpServer,
   prepTools,
@@ -31,7 +32,7 @@ useAgentModel(process.env.AGENT_MODEL || "claude-sonnet-5-5");
 const source = readFileSync(process.argv[2]!, "utf8");
 const out = process.argv[3] || "imported.json";
 
-const prep = new ScenarioPrep();
+const prep = new ScenarioPrep("coc7");
 let done: Scenario | undefined;
 const t0 = Date.now();
 const minutes = () => ((Date.now() - t0) / 60000).toFixed(1);
@@ -74,7 +75,7 @@ async function pass(
 }
 
 // Pass 1 — faithful: no check, no finish, no patching.
-const { calls: c1 } = await pass(buildFaithfulImportPrompt(source), {
+const { calls: c1 } = await pass(buildFaithfulImportPrompt(prep.system, source), {
   check: false,
   finish: false,
 });
@@ -82,7 +83,7 @@ const { calls: c1 } = await pass(buildFaithfulImportPrompt(source), {
 for (const s of LIST_SECTIONS) if (prep.missing().includes(s) && s !== "hooks") prep.write(s, []);
 const missing = prep.missing().filter((s) => s !== "hooks");
 const faithful = prep.scenario();
-const baseline = faithful ? checkScenario(faithful) : [];
+const baseline = faithful ? checkScenario(faithful, scenarioTerms(prep.system).sections) : [];
 const baselineText = faithful
   ? baseline.map((v, i) => `${i + 1}. [${v.rule}] ${v.message}`).join("\n") || "（无）"
   : `还没写：${missing.join("、")}`;
@@ -98,7 +99,7 @@ console.log(
 );
 
 // Pass 2 — patch.
-const { calls: c2 } = await pass(buildImportPrompt(source, baselineText), {});
+const { calls: c2 } = await pass(buildImportPrompt(prep.system, source, baselineText), {});
 console.log(`\n第二遍（补丁，累计 ${minutes()} 分钟）：工具调用 ${c2} 次`);
 if (!done) {
   console.log("❌ 没交稿");
@@ -107,19 +108,21 @@ if (!done) {
 
 // Pass 3 — the checker reads structure, not prose: audit the text against the
 // hard facts, and fix what it finds.
-const audit = (await pass(buildConsistencyAuditPrompt(prep.render()), "none", 1)).said.trim();
+const audit = (
+  await pass(buildConsistencyAuditPrompt(prep.system, prep.render()), "none", 1)
+).said.trim();
 console.log(`\n===== 一致性校对（累计 ${minutes()} 分钟）=====\n${audit || "（无输出）"}`);
 if (auditFound(audit)) {
   const patchedDone = done;
   done = undefined;
-  const { calls: c3 } = await pass(buildImportFixPrompt(source, audit), {});
+  const { calls: c3 } = await pass(buildImportFixPrompt(prep.system, source, audit), {});
   console.log(`\n第三遍（修矛盾，累计 ${minutes()} 分钟）：工具调用 ${c3} 次`);
   done ??= patchedDone;
 }
 writeFileSync(out, JSON.stringify(done, null, 2));
 const patched = JSON.stringify(done).split("【补】").length - 1;
 console.log(
-  `\n✅ 交稿：${done.title}，违规 ${checkScenario(done).length} 处，【补】${patched} 处，已写入 ${out}`,
+  `\n✅ 交稿：${done.title}，违规 ${checkScenario(done, scenarioTerms(done.system).sections).length} 处，【补】${patched} 处，已写入 ${out}`,
 );
 console.log(
   `结论 ${done.revelations.length}（核心 ${done.revelations.filter((r) => r.core).length}）· 线索 ${done.clues.length} · 人物 ${done.npcs.length} · 地点 ${done.locations.length} · 时钟 ${done.clocks.length} · 主动节点 ${done.proactive.length} · 结局 ${done.endings.length}`,

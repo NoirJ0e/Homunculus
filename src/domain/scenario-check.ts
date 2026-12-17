@@ -1,4 +1,10 @@
-import { mustBeKey, type Clue, type OnLost, type Scenario } from "./scenario.js";
+import {
+  mustBeKey,
+  type Clue,
+  type OnLost,
+  type Scenario,
+  type SystemSectionName,
+} from "./scenario.js";
 
 /**
  * scenario-check.ts — what the engine verifies about a scenario before anyone
@@ -19,6 +25,8 @@ import { mustBeKey, type Clue, type OnLost, type Scenario } from "./scenario.js"
  *   core-no-check  a core clue is never behind a roll
  *   reachable      investigating from the opening reaches every core conclusion
  *                  and some ending that is not a doom
+ *   system         the sections only this book's rule system has are written
+ *                  (#134: CoC's 恐怖时刻)
  *
  * "Reachable" is about investigating: following clues from the opening nodes.
  * Proactive nodes and clocks don't count there — they are the safety net that
@@ -35,6 +43,7 @@ export type ScenarioRule =
   | "grounded"
   | "core-no-check"
   | "reachable"
+  | "system"
   | "adapt";
 
 export interface Violation {
@@ -42,12 +51,31 @@ export interface Violation {
   readonly message: string;
 }
 
+/** A system-only section a book must write (#134), as the checker names it. */
+export interface RequiredSection {
+  readonly key: SystemSectionName;
+  readonly label: string;
+}
+
+/**
+ * What the book's rule system tells the checker (ADR-0019, #134 — `src/rules`
+ * answers, the domain can't ask): what a player character is called, and the
+ * sections only its books have, which a book of it must write.
+ */
+export interface ScenarioTerms {
+  readonly character: string;
+  readonly sections: readonly RequiredSection[];
+}
+
 /** A clue's redundancy only counts when no roll can take it away. */
 const ungated = (c: Clue) => c.check === undefined;
 
-export function checkScenario(s: Scenario): Violation[] {
+/** `sections`: the ones only this book's system has (#134), which it must
+ *  write; none by default. */
+export function checkScenario(s: Scenario, sections: readonly RequiredSection[] = []): Violation[] {
   const out: Violation[] = [];
   const bad = (rule: ScenarioRule, message: string) => out.push({ rule, message });
+  const horror = s.horror ?? [];
 
   const facts = new Set(s.truth.facts.map((f) => f.id));
   const revelations = new Map(s.revelations.map((r) => [r.id, r]));
@@ -69,7 +97,7 @@ export function checkScenario(s: Scenario): Violation[] {
     ...revelations.keys(),
     ...clues.keys(),
     ...carriers,
-    ...s.horror.map((h) => h.id),
+    ...horror.map((h) => h.id),
     ...s.endings.map((e) => e.id),
     ...(s.hooks ?? []).map((h) => h.id),
   ];
@@ -110,7 +138,7 @@ export function checkScenario(s: Scenario): Violation[] {
       for (const k of seg.clues) ref(`时钟「${c.id}」`, k, clues, "线索");
   for (const p of s.proactive)
     for (const k of p.delivers) ref(`主动节点「${p.id}」`, k, clues, "线索");
-  for (const h of s.horror) ref(`恐怖时刻「${h.id}」`, h.at, carriers, "节点");
+  for (const h of horror) ref(`恐怖时刻「${h.id}」`, h.at, carriers, "节点");
   for (const e of s.endings) {
     for (const r of e.requires) ref(`结局「${e.id}」`, r, revelations, "结论");
     if (e.clock !== undefined)
@@ -217,6 +245,11 @@ export function checkScenario(s: Scenario): Violation[] {
         `核心线索「${c.id}」设了「${c.check}」检定；核心线索找对地方就该拿到，骰子只决定代价和附加信息。`,
       );
 
+  // ── system ───────────────────────────────────────────────────────────────
+  for (const sec of sections)
+    if (s[sec.key] === undefined)
+      bad("system", `没有写「${sec.label}」：这个规则系统的团本必须有。`);
+
   return out;
 }
 
@@ -251,13 +284,13 @@ export function reachableRevelations(s: Scenario, lost?: string): Set<string> {
   return new Set(s.clues.filter((c) => found.has(c.id)).map((c) => c.revelation));
 }
 
-/** One investigator at the table, as the adaptation sees them (#95). */
+/** One character at the table, as the adaptation sees them (#95). */
 export interface PartyMember {
   readonly actorId: string;
   readonly name: string;
 }
 
-/** ADR-0018 — how many investigators get hooks: at least one, at most ⌊n/2⌋+1. */
+/** ADR-0018 — how many characters get hooks: at least one, at most ⌊n/2⌋+1. */
 export function hookBounds(n: number): { min: number; max: number } {
   return n === 0 ? { min: 0, max: 0 } : { min: 1, max: Math.floor(n / 2) + 1 };
 }
@@ -279,14 +312,15 @@ export function pickHooked<T>(party: readonly T[], random: () => number = Math.r
  * people, places, clues and facts, and clues may change carriers — but the
  * 母本's truth stands (every fact, word for word), every core conclusion
  * stays core, every core clue stays a core clue to the same conclusion, and
- * between one and ⌊n/2⌋+1 investigators get hooks (ADR-0018: hooks on
+ * between one and ⌊n/2⌋+1 characters get hooks (ADR-0018: hooks on
  * everyone crowd the story into personal subplots). The adapted copy must
- * also pass {@link checkScenario} on its own.
+ * also pass {@link checkScenario} on its own. `terms`: the book's system's.
  */
 export function checkAdaptation(
   master: Scenario,
   adapted: Scenario,
   party: readonly PartyMember[],
+  terms: ScenarioTerms,
 ): Violation[] {
   const out: Violation[] = [];
   const bad = (message: string) => out.push({ rule: "adapt", message });
@@ -317,13 +351,14 @@ export function checkAdaptation(
   const hooks = adapted.hooks ?? [];
   const hooked = party.filter((m) => hooks.some((h) => h.investigator === m.actorId));
   const { min, max } = hookBounds(party.length);
-  if (hooked.length < min) bad(`还没有任何调查员有钩子；至少给 ${min} 人埋一个。`);
+  const who = terms.character;
+  if (hooked.length < min) bad(`还没有任何${who}有钩子；至少给 ${min} 人埋一个。`);
   if (hooked.length > max)
     bad(
-      `${hooked.length} 位调查员都有钩子，太多会把故事挤成个人戏；这桌 ${party.length} 人，最多 ${max} 人有钩子。`,
+      `${hooked.length} 位${who}都有钩子，太多会把故事挤成个人戏；这桌 ${party.length} 人，最多 ${max} 人有钩子。`,
     );
   for (const h of hooks)
     if (!party.some((m) => m.actorId === h.investigator))
       bad(`钩子「${h.id}」挂在了不在这桌的「${h.investigator}」身上。`);
-  return [...out, ...checkScenario(adapted)];
+  return [...out, ...checkScenario(adapted, terms.sections)];
 }

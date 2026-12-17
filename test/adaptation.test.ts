@@ -3,7 +3,8 @@ import type { Scenario } from "../src/domain/scenario.js";
 import { checkAdaptation, hookBounds, pickHooked } from "../src/domain/scenario-check.js";
 import { scenarioBrief } from "../src/domain/scenario-ledger.js";
 import { ScenarioPrep } from "../src/runtime/scenario-prep.js";
-import { prepTools, prepToolNames, PREP_TOOLS } from "../src/adapters/agent-sdk/prep-mcp.js";
+import { prepTools, prepToolNames } from "../src/adapters/agent-sdk/prep-mcp.js";
+import { ruleSystem, scenarioTerms } from "../src/rules/index.js";
 import { buildAdaptPrompt } from "../src/adapters/agent-sdk/adapt-prompt.js";
 import { createPrepCoordinator, partyKey } from "../src/runtime/prep-coordinator.js";
 import {
@@ -15,6 +16,8 @@ import { SCENARIO } from "./fixtures/scenario.js";
 import { bookOf } from "./fixtures/book.js";
 
 // ADR-0017 / #95 — a 母本 tailored to this table's cards.
+
+const COC = scenarioTerms("coc7");
 
 const PARTY = [
   { actorId: "player", name: "林默" },
@@ -40,7 +43,7 @@ const adapted: Scenario = { ...SCENARIO, hooks: HOOKS };
 
 describe("checkAdaptation — what the table may and may not change", () => {
   test("hooks for everyone, nothing of the 母本's truth touched: passes", () => {
-    expect(checkAdaptation(SCENARIO, adapted, PARTY)).toEqual([]);
+    expect(checkAdaptation(SCENARIO, adapted, PARTY, COC)).toEqual([]);
   });
 
   test("new facts, people and carriers are fine", () => {
@@ -54,7 +57,7 @@ describe("checkAdaptation — what the table may and may not change", () => {
         c.id === "c3" ? { ...c, carriers: ["office", "priest"] } : c,
       ),
     };
-    expect(checkAdaptation(SCENARIO, more, PARTY)).toEqual([]);
+    expect(checkAdaptation(SCENARIO, more, PARTY, COC)).toEqual([]);
   });
 
   test("a hook on a stranger; not everyone needs one", () => {
@@ -62,9 +65,10 @@ describe("checkAdaptation — what the table may and may not change", () => {
       SCENARIO,
       { ...SCENARIO, hooks: [HOOKS[0]!, { ...HOOKS[1]!, investigator: "ghost" }] },
       PARTY,
+      COC,
     );
     expect(v.map((x) => x.message).join()).toContain("挂在了不在这桌的「ghost」身上");
-    expect(checkAdaptation(SCENARIO, { ...SCENARIO, hooks: [HOOKS[0]!] }, PARTY)).toEqual([]);
+    expect(checkAdaptation(SCENARIO, { ...SCENARIO, hooks: [HOOKS[0]!] }, PARTY, COC)).toEqual([]);
   });
 
   test("#122 the 母本's conclusions, core clues, summary, endings and clocks stand", () => {
@@ -75,7 +79,7 @@ describe("checkAdaptation — what the table may and may not change", () => {
       clues: adapted.clues.map((c) => (c.id === "c1" ? { ...c, text: "改过的线索" } : c)),
       endings: adapted.endings.filter((e) => e.id !== "e2"),
     };
-    const v = checkAdaptation(SCENARIO, rewritten, PARTY)
+    const v = checkAdaptation(SCENARIO, rewritten, PARTY, COC)
       .map((x) => x.message)
       .join();
     expect(v).toContain("真相摘要被改写了");
@@ -84,20 +88,22 @@ describe("checkAdaptation — what the table may and may not change", () => {
     expect(v).toContain("结局「e2」被删掉了");
     const noClock = { ...adapted, clocks: [] };
     expect(
-      checkAdaptation(SCENARIO, noClock, PARTY)
+      checkAdaptation(SCENARIO, noClock, PARTY, COC)
         .map((x) => x.message)
         .join(),
     ).toContain("时钟「ritual」被删掉了");
   });
 
   test("ADR-0018: at least one hooked investigator, at most ⌊n/2⌋+1", () => {
-    const none = checkAdaptation(SCENARIO, { ...SCENARIO, hooks: [] }, PARTY);
+    const none = checkAdaptation(SCENARIO, { ...SCENARIO, hooks: [] }, PARTY, COC);
     expect(none.map((x) => x.message).join()).toContain("还没有任何调查员有钩子");
     const four = ["a", "b", "c", "d"].map((id) => ({ actorId: id, name: id }));
     const all = four.map((m, i) => ({ ...HOOKS[0]!, id: `k${i}`, investigator: m.actorId }));
-    const v = checkAdaptation(SCENARIO, { ...SCENARIO, hooks: all }, four);
+    const v = checkAdaptation(SCENARIO, { ...SCENARIO, hooks: all }, four, COC);
     expect(v.map((x) => x.message).join()).toContain("最多 3 人有钩子");
-    expect(checkAdaptation(SCENARIO, { ...SCENARIO, hooks: all.slice(0, 3) }, four)).toEqual([]);
+    expect(checkAdaptation(SCENARIO, { ...SCENARIO, hooks: all.slice(0, 3) }, four, COC)).toEqual(
+      [],
+    );
   });
 
   test("who gets hooks is picked at random within the bounds", () => {
@@ -127,7 +133,7 @@ describe("checkAdaptation — what the table may and may not change", () => {
       revelations: adapted.revelations.map((r) => (r.id === "r2" ? { ...r, core: false } : r)),
       clues: adapted.clues.map((c) => (c.id === "c1" ? { ...c, revelation: "r3" } : c)),
     };
-    const m = checkAdaptation(SCENARIO, broken, PARTY)
+    const m = checkAdaptation(SCENARIO, broken, PARTY, COC)
       .map((x) => x.message)
       .join();
     expect(m).toContain("硬事实「f2」被删改");
@@ -140,6 +146,7 @@ describe("checkAdaptation — what the table may and may not change", () => {
       SCENARIO,
       { ...adapted, hooks: [{ ...HOOKS[0]!, ties: ["nowhere"] }, HOOKS[1]!] },
       PARTY,
+      COC,
     );
     expect(v.some((x) => x.rule === "ref" && x.message.includes("钩子「k1」"))).toBe(true);
   });
@@ -148,15 +155,15 @@ describe("checkAdaptation — what the table may and may not change", () => {
 describe("adapting through the prep tools", () => {
   test("starts from the 母本, hooks are writable only in an adaptation", async () => {
     let done: Scenario | undefined;
-    const prep = new ScenarioPrep({
+    const prep = new ScenarioPrep("coc7", {
       from: SCENARIO,
-      check: (s) => checkAdaptation(SCENARIO, s, PARTY),
+      check: (s) => checkAdaptation(SCENARIO, s, PARTY, COC),
     });
     expect(prep.missing()).toEqual([]);
     expect(prep.check().ok).toBe(false); // no hooks yet
     const tools = prepTools(prep, (s) => (done = s), { hooks: true });
-    expect(prepToolNames(true)).toContain("mcp__prep__put_hooks");
-    expect(PREP_TOOLS).not.toContain("mcp__prep__put_hooks");
+    expect(prepToolNames("coc7", true)).toContain("mcp__prep__put_hooks");
+    expect(prepToolNames("coc7")).not.toContain("mcp__prep__put_hooks");
     const call = (name: string, args: unknown) =>
       tools.find((t) => t.name === name)!.handler(args as never, undefined);
     await call("put_hooks", { items: HOOKS });
@@ -167,14 +174,15 @@ describe("adapting through the prep tools", () => {
 });
 
 test("the DM's brief carries the table's ties", () => {
-  const b = scenarioBrief(adapted);
+  const b = scenarioBrief(adapted, ruleSystem("coc7").vocabulary);
   expect(b).toContain("这桌调查员和故事的牵连");
   expect(b).toContain("- 林默：失踪的会计是林默的大学同窗。");
-  expect(scenarioBrief(SCENARIO)).not.toContain("牵连");
+  expect(scenarioBrief(SCENARIO, ruleSystem("coc7").vocabulary)).not.toContain("牵连");
 });
 
 test("the adaptation prompt reads every card and states the limits", () => {
   const p = buildAdaptPrompt(
+    "coc7",
     [
       {
         actorId: "player",

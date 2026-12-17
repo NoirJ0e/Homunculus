@@ -5,10 +5,13 @@ import {
   type McpSdkServerConfigWithInstance,
   type SdkMcpToolDefinition,
 } from "@anthropic-ai/claude-agent-sdk";
-import type { Scenario } from "../../domain/scenario.js";
+import type { RuleSystem } from "../../domain/campaign.js";
+import type { Scenario, SystemSectionName } from "../../domain/scenario.js";
+import { ruleSystem, type Vocabulary } from "../../rules/index.js";
 import {
   LIST_SECTIONS,
-  SECTIONS,
+  sectionLabel,
+  sectionsOf,
   type ListItem,
   type ListSection,
   type ScenarioPrep,
@@ -19,7 +22,8 @@ import {
  * prep-mcp.ts — the prep agent's tools (ADR-0017, #93): one writer per
  * section of the scenario, `check` (the engine's verdict with reasons) and
  * `finish` (only with no violations). Thin — {@link ScenarioPrep} and
- * `scenario-check.ts` decide what is acceptable.
+ * `scenario-check.ts` decide what is acceptable. The sections and the words
+ * are the draft's system's (#134).
  */
 
 const ids = z.array(z.string());
@@ -45,129 +49,131 @@ const onLost = z.object({
   moves: z.record(z.string(), z.string()).describe("线索 id → 接手它的载体 id"),
 });
 
-const SCHEMAS = {
-  title: z.string(),
-  tone: z.string(),
-  truth: z.object({
-    summary: z.string().describe("800 字以内：发生了什么、谁、为什么"),
-    facts: z.array(z.object({ id: z.string(), text: z.string() })).describe("不可违背的硬事实"),
-  }),
-  revelations: z.array(
-    z.object({
-      id: z.string(),
-      text: z.string(),
-      core: z.boolean().describe("true = 玩家推进剧情必须得出"),
-      facts: ids.describe("它揭示的硬事实 id"),
+/** Each section's shape; the descriptions speak the system's words (#134). */
+const schemas = (v: Vocabulary) =>
+  ({
+    title: z.string(),
+    tone: z.string(),
+    truth: z.object({
+      summary: z.string().describe("800 字以内：发生了什么、谁、为什么"),
+      facts: z.array(z.object({ id: z.string(), text: z.string() })).describe("不可违背的硬事实"),
     }),
-  ),
-  npcs: z.array(
-    z.object({
-      id: z.string(),
-      name: z
-        .string()
-        .describe("简短的显示名（如「诺特先生」），身份写进 persona，不要带括号译名和头衔后缀"),
-      persona: z
-        .string()
-        .describe(
-          "他是什么样的人、怎么说话：身份、脾气、口头禅、说话的腔调——给扮演他的 agent 定声音",
-        ),
-      inMind: z
-        .string()
-        .describe(
-          "他心里知道和以为的事，用他的视角写（「我只知道马卡里奥家住了一年就出事了」），不是给主持人的说明；他不知道的别写",
-        ),
-      variants: z
-        .array(
-          z.object({
-            id: z.string(),
-            when: z
-              .string()
-              .describe("什么情况下是这一种（给 DM 看，比如「调查员的法律检定失败」）"),
-            persona: z.string().optional(),
-            motive: z.string().optional(),
-            secret: z.string().optional(),
-            inMind: z.string().optional(),
-            lies: z.array(lie).optional().describe("只有这一种才会撒的谎（替换人物本身的）"),
-            reactsTo: z
-              .array(reaction)
-              .optional()
-              .describe("只有这一种才有的反应（替换人物本身的）"),
-          }),
-        )
-        .optional()
-        .describe(
-          "这个人是哪一种人要看场上情况时才写（原文「若……则……」）：每种写清 when 和它不同的为人/动机/秘密/心里知道的事；人物本身的字段只写两种都成立的部分",
-        ),
-      tier: z
-        .enum(["key", "minor"])
-        .describe(
-          "key = 重要人物，由独立 agent 扮演（承载核心线索、撒谎、能推动局面的必须是 key）；minor = 次要人物，由 DM 代言",
-        ),
-      motive: z.string(),
-      resources: z.string(),
-      secret: z.string(),
-      knows: ids.describe("知道的事实或线索 id"),
-      lies: z.array(lie),
-      reactsTo: z.array(reaction),
-      onDeath: onLost,
-    }),
-  ),
-  locations: z.array(
-    z.object({ id: z.string(), name: z.string(), description: z.string(), onDestroyed: onLost }),
-  ),
-  clues: z.array(
-    z.object({
-      id: z.string(),
-      text: z.string(),
-      revelation: z.string(),
-      vector: z.enum(["document", "social", "trace", "proactive"]),
-      tier: z.enum(["core", "bonus"]),
-      carriers: ids.describe("人物/地点/主动节点/时钟 id，可以多个"),
-      leadsTo: ids.describe("找到它之后能去的人物/地点 id"),
-      facts: ids,
-      check: z.string().optional().describe("只有 bonus 线索可以设检定技能"),
-    }),
-  ),
-  clocks: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      segments: z.array(z.object({ text: z.string(), consequence: z.string(), clues: ids })),
-    }),
-  ),
-  proactive: z.array(
-    z.object({
-      id: z.string(),
-      trigger: z.enum(["stall", "gap", "killed", "loud", "clock"]),
-      when: z.string(),
-      who: z.string(),
-      delivers: ids,
-    }),
-  ),
-  horror: z.array(z.object({ id: z.string(), text: z.string(), at: z.string() })),
-  endings: z.array(
-    z.object({
-      id: z.string(),
-      text: z.string(),
-      requires: ids,
-      bad: z.boolean(),
-      clock: z.string().optional(),
-    }),
-  ),
-  public: z.object({ hook: z.string(), background: z.string() }),
-  opening: ids.describe("开场就能接触到的人物/地点 id（至少两个）"),
-  hooks: z.array(
-    z.object({
-      id: z.string(),
-      investigator: z.string().describe("调查员的 actorId"),
-      name: z.string().describe("调查员的名字"),
-      text: z.string().describe("这个调查员和故事的联系，用他卡上已有的背景/职业/目标"),
-      ties: ids.describe("牵涉的人物/地点/线索/事实 id"),
-    }),
-  ),
-} satisfies Record<SectionName, z.ZodType>;
+    revelations: z.array(
+      z.object({
+        id: z.string(),
+        text: z.string(),
+        core: z.boolean().describe("true = 玩家推进剧情必须得出"),
+        facts: ids.describe("它揭示的硬事实 id"),
+      }),
+    ),
+    npcs: z.array(
+      z.object({
+        id: z.string(),
+        name: z
+          .string()
+          .describe("简短的显示名（如「诺特先生」），身份写进 persona，不要带括号译名和头衔后缀"),
+        persona: z
+          .string()
+          .describe(
+            "他是什么样的人、怎么说话：身份、脾气、口头禅、说话的腔调——给扮演他的 agent 定声音",
+          ),
+        inMind: z
+          .string()
+          .describe(
+            "他心里知道和以为的事，用他的视角写（「我只知道马卡里奥家住了一年就出事了」），不是给主持人的说明；他不知道的别写",
+          ),
+        variants: z
+          .array(
+            z.object({
+              id: z.string(),
+              when: z
+                .string()
+                .describe(`什么情况下是这一种（给 DM 看，比如「${v.character}的法律检定失败」）`),
+              persona: z.string().optional(),
+              motive: z.string().optional(),
+              secret: z.string().optional(),
+              inMind: z.string().optional(),
+              lies: z.array(lie).optional().describe("只有这一种才会撒的谎（替换人物本身的）"),
+              reactsTo: z
+                .array(reaction)
+                .optional()
+                .describe("只有这一种才有的反应（替换人物本身的）"),
+            }),
+          )
+          .optional()
+          .describe(
+            "这个人是哪一种人要看场上情况时才写（原文「若……则……」）：每种写清 when 和它不同的为人/动机/秘密/心里知道的事；人物本身的字段只写两种都成立的部分",
+          ),
+        tier: z
+          .enum(["key", "minor"])
+          .describe(
+            "key = 重要人物，由独立 agent 扮演（承载核心线索、撒谎、能推动局面的必须是 key）；minor = 次要人物，由 DM 代言",
+          ),
+        motive: z.string(),
+        resources: z.string(),
+        secret: z.string(),
+        knows: ids.describe("知道的事实或线索 id"),
+        lies: z.array(lie),
+        reactsTo: z.array(reaction),
+        onDeath: onLost,
+      }),
+    ),
+    locations: z.array(
+      z.object({ id: z.string(), name: z.string(), description: z.string(), onDestroyed: onLost }),
+    ),
+    clues: z.array(
+      z.object({
+        id: z.string(),
+        text: z.string(),
+        revelation: z.string(),
+        vector: z.enum(["document", "social", "trace", "proactive"]),
+        tier: z.enum(["core", "bonus"]),
+        carriers: ids.describe("人物/地点/主动节点/时钟 id，可以多个"),
+        leadsTo: ids.describe("找到它之后能去的人物/地点 id"),
+        facts: ids,
+        check: z.string().optional().describe("只有 bonus 线索可以设检定技能"),
+      }),
+    ),
+    clocks: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        segments: z.array(z.object({ text: z.string(), consequence: z.string(), clues: ids })),
+      }),
+    ),
+    proactive: z.array(
+      z.object({
+        id: z.string(),
+        trigger: z.enum(["stall", "gap", "killed", "loud", "clock"]),
+        when: z.string(),
+        who: z.string(),
+        delivers: ids,
+      }),
+    ),
+    horror: z.array(z.object({ id: z.string(), text: z.string(), at: z.string() })),
+    endings: z.array(
+      z.object({
+        id: z.string(),
+        text: z.string(),
+        requires: ids,
+        bad: z.boolean(),
+        clock: z.string().optional(),
+      }),
+    ),
+    public: z.object({ hook: z.string(), background: z.string() }),
+    opening: ids.describe("开场就能接触到的人物/地点 id（至少两个）"),
+    hooks: z.array(
+      z.object({
+        id: z.string(),
+        investigator: z.string().describe(`${v.character}的 actorId`),
+        name: z.string().describe(`${v.character}的名字`),
+        text: z.string().describe(`这个${v.character}和故事的联系，用他卡上已有的背景/职业/目标`),
+        ties: ids.describe("牵涉的人物/地点/线索/事实 id"),
+      }),
+    ),
+  }) satisfies Record<SectionName, z.ZodType>;
 
-const HINT: Record<SectionName, string> = {
+const hints = (v: Vocabulary): Record<Exclude<SectionName, SystemSectionName>, string> => ({
   title: "模组标题。",
   tone: "基调（年代、类型、氛围）。",
   truth: "真相：摘要 + 硬事实表。跑团中不可改，所有线索都要落在这些事实上。",
@@ -177,12 +183,19 @@ const HINT: Record<SectionName, string> = {
   clues: "线索：指向哪个结论、类型、分级、载体（可多个）、找到后通向哪里、依据哪些事实。",
   clocks: "时钟：没人行动时依次发生的事，每格写具体后果和放出的线索。",
   proactive: "主动节点：卡住、缺口、杀人、闹大、时钟推进时，谁上门、带来哪些线索。",
-  horror: "恐怖时刻：3–4 个预埋的难忘场面，挂在某个节点上。",
   endings: "结局：需要哪些结论；坏结局标 bad 并写是哪个时钟走满。",
   public: "公开部分：开场引子和玩家可知的背景，不能泄露真相。",
   opening: "开场节点。",
-  hooks: "钩子：把这桌的某位调查员和故事连起来（旧交、专业、过去、私人利害）。",
-};
+  hooks: `钩子：把这桌的某位${v.character}和故事连起来（旧交、专业、过去、私人利害）。`,
+});
+
+/** A section's hint (a system's own: its books say, #134). */
+function hintOf(system: RuleSystem, section: SectionName): string {
+  const r = ruleSystem(system);
+  const core = hints(r.vocabulary) as Partial<Record<SectionName, string>>;
+  const own = r.books?.sections.find((s) => s.key === section);
+  return core[section] ?? (own ? `${own.label}：${own.hint}` : sectionLabel(system, section));
+}
 
 const text = (t: string, error = false) => ({
   content: [{ type: "text" as const, text: t }],
@@ -198,12 +211,16 @@ const text = (t: string, error = false) => ({
 export const PUT_BATCH = 5;
 
 /** Sections written whole (short); the rest are lists written in small batches. */
-const WHOLE = SECTIONS.filter(
-  (k): k is Exclude<SectionName, ListSection> => !(LIST_SECTIONS as readonly string[]).includes(k),
-);
+const wholeOf = (sections: readonly SectionName[]) =>
+  sections.filter(
+    (k): k is Exclude<SectionName, ListSection> =>
+      !(LIST_SECTIONS as readonly string[]).includes(k),
+  );
 
-/** List sections a tool set writes: hooks only when adapting (#95). */
-const listsFor = (hooks: boolean) => LIST_SECTIONS.filter((s) => hooks || s !== "hooks");
+/** List sections a tool set writes: the book's (#134: a system's own only
+ *  when it has them), hooks only when adapting (#95). */
+const listsFor = (sections: readonly SectionName[], hooks: boolean) =>
+  LIST_SECTIONS.filter((s) => (s === "hooks" ? hooks : sections.includes(s)));
 
 /** Which tools a prep agent gets. Defaults: every section (hooks only when
  *  adapting), check and finish. Full prep's specialists (#99) each get only
@@ -221,22 +238,26 @@ export function prepTools(
   onFinish: (scenario: Scenario) => void,
   opts: PrepToolOptions = {},
 ): SdkMcpToolDefinition<any>[] {
+  const SCHEMAS = schemas(ruleSystem(prep.system).vocabulary);
+  const hint = (s: SectionName) => hintOf(prep.system, s);
   const mine = (s: SectionName) => !opts.only || opts.only.includes(s);
-  const writers = WHOLE.filter(mine).map((section) =>
-    tool(
-      `write_${section}`,
-      `写入（或整段改写）${HINT[section]}`,
-      { value: SCHEMAS[section] },
-      async (a: { value: unknown }) =>
-        text(prep.write(section, a.value as Scenario[typeof section])),
-    ),
-  );
-  const lists = listsFor(opts.hooks ?? false)
+  const writers = wholeOf(prep.sections)
+    .filter(mine)
+    .map((section) =>
+      tool(
+        `write_${section}`,
+        `写入（或整段改写）${hint(section)}`,
+        { value: SCHEMAS[section] },
+        async (a: { value: unknown }) =>
+          text(prep.write(section, a.value as Scenario[typeof section])),
+      ),
+    );
+  const lists = listsFor(prep.sections, opts.hooks ?? false)
     .filter(mine)
     .flatMap((section) => [
       tool(
         `put_${section}`,
-        `加入或替换（同 id 则替换）1–${PUT_BATCH} 条。${HINT[section]}`,
+        `加入或替换（同 id 则替换）1–${PUT_BATCH} 条。${hint(section)}`,
         {
           items: z
             .array((SCHEMAS[section] as z.ZodArray<z.ZodType>).element)
@@ -250,7 +271,7 @@ export function prepTools(
       ),
       tool(
         `remove_${section}`,
-        `删除一条${HINT[section].split("：")[0]}。`,
+        `删除一条${hint(section).split("：")[0]}。`,
         { id: z.string() },
         async (a: { id: string }) => text(prep.remove(section, a.id)),
       ),
@@ -282,14 +303,17 @@ export function prepTools(
   ];
 }
 
-export const prepToolNames = (hooks = false) => [
-  ...WHOLE.map((s) => `mcp__prep__write_${s}`),
-  ...listsFor(hooks).flatMap((s) => [`mcp__prep__put_${s}`, `mcp__prep__remove_${s}`]),
+/** The tool names a prep agent for a book of `system` is allowed. */
+export const prepToolNames = (system: RuleSystem, hooks = false) => [
+  ...wholeOf(sectionsOf(system)).map((s) => `mcp__prep__write_${s}`),
+  ...listsFor(sectionsOf(system), hooks).flatMap((s) => [
+    `mcp__prep__put_${s}`,
+    `mcp__prep__remove_${s}`,
+  ]),
   "mcp__prep__read_draft",
   "mcp__prep__check",
   "mcp__prep__finish",
 ];
-export const PREP_TOOLS = prepToolNames();
 
 export function createPrepMcpServer(
   prep: ScenarioPrep,
