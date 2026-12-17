@@ -69,7 +69,7 @@ describe("the DM's check rules", () => {
 
   test("diaomin and the floor", () => {
     expect(coc).toContain("**刁民**：暴力、威逼、欺骗照常掷");
-    expect(coc).toContain("一律 `lose_carrier`");
+    expect(coc).toContain("先调 `lose_carrier` 再叙述");
     expect(coc).toContain("用 `discover_clue` 记下");
     expect(coc).toContain("不因为一次检定交出核心结论");
     expect(coc).toContain("**底线**：不编团本里没有的事实");
