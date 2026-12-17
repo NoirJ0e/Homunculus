@@ -9,6 +9,7 @@ export function Header({
   home = false,
   lobby = false,
   title,
+  campaignTitle,
   campaign,
   scene,
   online,
@@ -16,13 +17,16 @@ export function Header({
 }: {
   /** A page of its own under home (the shelf): its name. */
   title?: string;
+  /** The campaign's name (its book's title); its id until the table is read. */
+  campaignTitle?: string;
   /** The home page (no way back — it IS home). */
   home?: boolean;
   /** The writing-assistant chat (ADR-0020 #137). */
   lobby?: boolean;
   campaign: string;
   scene: string;
-  online: boolean;
+  /** Absent → no connection to speak of (a refused room). */
+  online?: boolean;
   actions: ReactNode;
 }) {
   return (
@@ -46,15 +50,17 @@ export function Header({
               "开一张卡"
             ) : (
               <>
-                {campaign} <span className="text-subtle">/ {scene}</span>
+                {campaignTitle ?? campaign} <span className="text-subtle">/ {scene}</span>
               </>
             )}
           </>
         )}
       </h1>
-      <span className={`shrink-0 text-xs ${online ? "text-success" : "text-danger"}`}>
-        {online ? "已连接" : "连接中…"}
-      </span>
+      {online !== undefined && (
+        <span className={`shrink-0 text-xs ${online ? "text-success" : "text-danger"}`}>
+          {online ? "已连接" : "连接中…"}
+        </span>
+      )}
       <div className="flex shrink-0 items-center gap-3">{actions}</div>
     </header>
   );

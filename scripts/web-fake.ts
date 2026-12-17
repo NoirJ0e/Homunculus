@@ -201,6 +201,8 @@ const server = await startWebServer(
         vault: s.capabilities.vault,
       })),
     listCampaigns: () => [{ id: camp, title: "雾中矿坑" }],
+    // #116 — a scene the player is not in, to see the page refuse it.
+    canSee: (route) => route.scene !== "locked",
     // #137 — one book that failed to be written, to retry from the shelf.
     listWriting: () => [
       {

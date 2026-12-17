@@ -68,7 +68,7 @@ describe("prep coordinator", () => {
       version: 1,
     });
     expect(h.store.scenario(camp)).toEqual({ ...SCENARIO, title: "旧本" });
-    expect(h.told).toEqual(["📜 团本已就绪：《旧本》（来自母本库）。"]);
+    expect(h.told).toEqual(["📜 团本已就绪：《旧本》（来自书架）。"]);
   });
 
   test("a book that isn't on the shelf is a failure", () => {
@@ -76,7 +76,7 @@ describe("prep coordinator", () => {
     h.prep.start(camp, { libraryId: "missing" });
     expect(h.store.status(camp)).toEqual({
       state: "failed",
-      reason: "母本库里没有「missing」。",
+      reason: "书架上没有「missing」。",
     });
     expect(h.store.scenario(camp)).toBeUndefined();
   });

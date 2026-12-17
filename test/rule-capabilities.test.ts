@@ -32,8 +32,8 @@ describe("the start gate (ADR-0020: the DM runs only a scenario)", () => {
       "改编",
     );
     expect(prepBlocksStart({ state: "ready", title: "x", from: "y", version: 1 })).toBeUndefined();
-    expect(prepBlocksStart({ state: "failed", reason: "母本库里没有「x」。" })).toBe(
-      "团本没备成（母本库里没有「x」。），开不了场。回首页从书架选一本，开一场新团。",
+    expect(prepBlocksStart({ state: "failed", reason: "书架上没有「x」。" })).toBe(
+      "团本没备成（书架上没有「x」。），开不了场。回首页从书架选一本，开一场新团。",
     );
     // A campaign from before ADR-0020 that never got a scenario.
     expect(prepBlocksStart(undefined)).toBe(

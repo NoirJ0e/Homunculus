@@ -69,7 +69,7 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
     if (!entry) {
       deps.store.setStatus(campaign, {
         state: "failed",
-        reason: `母本库里没有「${choice.libraryId}」。`,
+        reason: `书架上没有「${choice.libraryId}」。`,
       });
       return;
     }
@@ -80,7 +80,7 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
       from: entry.id,
       version: entry.version,
     });
-    deps.announce(campaign, `📜 团本已就绪：《${entry.title}》（来自母本库）。`);
+    deps.announce(campaign, `📜 团本已就绪：《${entry.title}》（来自书架）。`);
   };
 
   /**
@@ -110,7 +110,7 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
     if (!adapted) {
       deps.store.setScenario(campaign, master);
       deps.store.setStatus(campaign, { state: "ready", ...base, adaptedFor: key, unadapted: true });
-      deps.announce(campaign, "⚠️ 改编没成，这一团按母本原样跑。可以开场了。");
+      deps.announce(campaign, "⚠️ 改编没成，这一团按原书跑。可以开场了。");
       return;
     }
     deps.store.setScenario(campaign, adapted);

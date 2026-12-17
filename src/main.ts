@@ -37,6 +37,7 @@ import { FileCardVault } from "./adapters/store/file-card-vault.js";
 import { vaultCardView } from "./adapters/web/card-view.js";
 import { checkView } from "./adapters/web/check-view.js";
 import { FilePlayerStore } from "./adapters/store/file-player-store.js";
+import { FileRoomStore } from "./adapters/store/file-room-store.js";
 import { createIdentity } from "./runtime/identity.js";
 import type { CardVault } from "./ports/card-vault.js";
 import {
@@ -130,7 +131,9 @@ const VERIFIER = systemVoice("审卡官");
 const DICE = systemVoice("骰子");
 
 // ── Web substrate ──────────────────────────────────────────────────────────
-const hub = new SceneHub();
+// Each room's record (posts, errors) is kept under data/rooms, so a page's
+// history survives a restart.
+const hub = new SceneHub(new FileRoomStore(dataDir));
 const say: Say = (room, who, text) => {
   hub.publish(room, { kind: "post", speaker: who, prose: text });
 };

@@ -29,6 +29,8 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
   const [guests, setGuests] = useState<readonly Speaker[]>([]);
   const [table, setTable] = useState<CampaignState>();
   const [online, setOnline] = useState(false);
+  // #116 — a room this player may not follow: the server refuses it (403).
+  const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string>();
   // Something was sent that an agent will answer, and it hasn't yet: the
   // page shows it is being worked on instead of looking dead.
@@ -52,9 +54,23 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
     // server replays exactly the gap — no client bookkeeping needed.
     setPosts([]);
     setGuests([]);
+    setForbidden(false);
     const es = new EventSource(`${base}/events`);
     es.onopen = () => setOnline(true);
-    es.onerror = () => setOnline(false);
+    es.onerror = () => {
+      setOnline(false);
+      // A refused stream is closed for good, and EventSource hides why: ask
+      // once more with fetch, which sees the status (and drop the stream).
+      if (es.readyState !== EventSource.CLOSED) return;
+      const ask = new AbortController();
+      void fetch(`${base}/events`, { signal: ask.signal }).then(
+        (r) => {
+          ask.abort();
+          if (r.status === 403) setForbidden(true);
+        },
+        () => {},
+      );
+    };
     es.onmessage = (m: MessageEvent<string>) => {
       const ev = JSON.parse(m.data) as SceneEvent;
       if (ev.kind === "post") {
@@ -113,6 +129,7 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
     guests,
     table,
     online,
+    forbidden,
     error,
     thinking,
     refreshTable,

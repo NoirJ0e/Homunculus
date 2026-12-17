@@ -7,6 +7,8 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
 }) => {
   await page.goto("/c/demo/s/main");
   const log = page.getByRole("list", { name: "消息" });
+  // The header names the campaign by its title, not its id.
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("雾中矿坑 / main");
 
   await expect(log).toContainText("雾从矿坑口漫出来");
   await expect(page.getByRole("status")).toHaveText("轮到你了");
@@ -82,6 +84,14 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   // Refresh replays the history.
   await page.reload();
   await expect(log).toContainText("你说「我举起火把往里走」");
+});
+
+test("#116 a room the player is not in says so instead of connecting forever", async ({ page }) => {
+  await page.goto("/c/demo/s/locked");
+  await expect(page.getByText("你不在这个房间里。")).toBeVisible();
+  await expect(page.getByText("连接中…")).toBeHidden();
+  await page.getByRole("link", { name: "回首页" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("自己聊一本: the writing assistant writes a book → 写好了 → 立刻用它开团", async ({

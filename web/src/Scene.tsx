@@ -63,10 +63,30 @@ export function Scene({
     />
   );
 
+  // #116 — not this player's room: say so, instead of 「连接中…」 forever.
+  if (room.forbidden)
+    return (
+      <div className="mx-auto max-w-3xl px-4">
+        <Header
+          campaignTitle={room.table?.title}
+          campaign={campaign}
+          scene={scene}
+          actions={<ThemeToggle />}
+        />
+        <p className="py-4 text-muted">
+          你不在这个房间里。
+          <a href="/" className="ml-2 text-accent-text underline">
+            回首页
+          </a>
+        </p>
+      </div>
+    );
+
   return (
     <div className="mx-auto flex h-dvh max-w-3xl flex-col px-4">
       <Header
         lobby={lobby}
+        campaignTitle={room.table?.title}
         campaign={campaign}
         scene={scene}
         online={room.online}
