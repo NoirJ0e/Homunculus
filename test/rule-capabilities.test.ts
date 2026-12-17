@@ -32,7 +32,9 @@ describe("the start gate after prep", () => {
   test("waiting is said; a retryable failure says how out; nothing to retry opens on the spine", () => {
     expect(prepBlocksStart(undefined)).toBeUndefined();
     expect(prepBlocksStart({ state: "prepping", mode: "quick", since: "t" })).toContain("还在备");
-    expect(prepBlocksStart({ state: "adapting", title: "x", from: "y" })).toContain("改编");
+    expect(prepBlocksStart({ state: "adapting", title: "x", from: "y", version: 1 })).toContain(
+      "改编",
+    );
     expect(
       prepBlocksStart({
         state: "failed",
@@ -41,7 +43,7 @@ describe("the start gate after prep", () => {
       }),
     ).toBe("团本没备成（没通过校验），暂不能开场。点「重新备团」再试一次。");
     expect(prepBlocksStart({ state: "failed", reason: "母本库里没有「x」。" })).toBeUndefined();
-    expect(prepBlocksStart({ state: "ready", title: "x", from: "y" })).toBeUndefined();
+    expect(prepBlocksStart({ state: "ready", title: "x", from: "y", version: 1 })).toBeUndefined();
   });
 });
 

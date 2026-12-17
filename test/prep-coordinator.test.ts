@@ -13,6 +13,7 @@ import { createPrepCoordinator } from "../src/runtime/prep-coordinator.js";
 import { genesisTools } from "../src/adapters/agent-sdk/genesis-mcp.js";
 import { buildConciergePrompt } from "../src/adapters/agent-sdk/concierge-prompt.js";
 import { SCENARIO } from "./fixtures/scenario.js";
+import { bookOf } from "./fixtures/book.js";
 
 // ADR-0017 / #93 — a campaign gets its scenario: a library 母本, or a new one.
 
@@ -25,23 +26,23 @@ describe("file stores", () => {
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   test("the library and a campaign's copy survive a restart", () => {
-    new FileScenarioLibrary(dir).save({
-      id: "s1",
-      title: "雾港账本",
-      createdAt: "2026-12-15T00:00:00.000Z",
-      mode: "quick",
-      premise: "会计失踪",
+    new FileScenarioLibrary(dir).add(bookOf("s1", "雾港账本", { premise: "会计失踪" }), {
       scenario: SCENARIO,
     });
     const store = new FileCampaignScenarioStore(dir);
     store.setScenario(camp, SCENARIO);
-    store.setStatus(camp, { state: "ready", title: "雾港账本", from: "s1" });
+    store.setStatus(camp, { state: "ready", title: "雾港账本", from: "s1", version: 1 });
 
     expect(new FileScenarioLibrary(dir).list().map((e) => e.id)).toEqual(["s1"]);
     expect(new FileScenarioLibrary(dir).get("s1")?.scenario).toEqual(SCENARIO);
     const again = new FileCampaignScenarioStore(dir);
     expect(again.scenario(camp)).toEqual(SCENARIO);
-    expect(again.status(camp)).toEqual({ state: "ready", title: "雾港账本", from: "s1" });
+    expect(again.status(camp)).toEqual({
+      state: "ready",
+      title: "雾港账本",
+      from: "s1",
+      version: 1,
+    });
     expect(new FileScenarioLibrary(join(dir, "none")).list()).toEqual([]);
   });
 });
@@ -55,6 +56,7 @@ function coordinator(quickPrep: () => Promise<typeof SCENARIO | undefined>) {
     store,
     quickPrep,
     announce: (_c, t) => void told.push(t),
+    ownerOf: () => "player",
     newId: () => "s1",
     now: () => new Date("2026-12-15T00:00:00.000Z"),
   });
@@ -76,22 +78,25 @@ describe("prep coordinator", () => {
       premise: "钢琴师失踪",
     });
     expect(h.store.scenario(camp)).toEqual(SCENARIO);
-    expect(h.store.status(camp)).toEqual({ state: "ready", title: "雾港账本", from: "s1" });
+    expect(h.store.status(camp)).toEqual({
+      state: "ready",
+      title: "雾港账本",
+      from: "s1",
+      version: 1,
+    });
     expect(h.told[1]).toBe("📜 备团完成：《雾港账本》，已存进母本库。");
   });
 
   test("a library 母本 is copied in at once", async () => {
     const h = coordinator(async () => undefined);
-    h.library.save({
-      id: "old",
-      title: "旧本",
-      createdAt: "x",
-      mode: "quick",
-      premise: "p",
-      scenario: SCENARIO,
-    });
+    h.library.add(bookOf("old", "旧本"), { scenario: { ...SCENARIO, title: "旧本" } });
     await h.prep.start(camp, { libraryId: "old" });
-    expect(h.store.status(camp)).toEqual({ state: "ready", title: "旧本", from: "old" });
+    expect(h.store.status(camp)).toEqual({
+      state: "ready",
+      title: "旧本",
+      from: "old",
+      version: 1,
+    });
     expect(h.told).toEqual(["📜 团本已就绪：《旧本》（来自母本库）。"]);
   });
 
@@ -162,6 +167,7 @@ describe("#99 full prep through the coordinator", () => {
         };
       },
       announce: (_c, t) => void told.push(t),
+      ownerOf: () => "player",
       newId: () => "s9",
       now: () => new Date("2026-12-15T00:00:00.000Z"),
     });

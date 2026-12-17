@@ -222,7 +222,7 @@ const server = await startWebServer(
             id: camp,
             title: "雾中矿坑",
             system: "coc7",
-            prep: { state: "ready" as const, title: "雾港账本", from: "s1" },
+            prep: { state: "ready" as const, title: "雾港账本", from: "s1", version: 1 },
             spoiler: true,
             isOwner: true,
             seated: true,

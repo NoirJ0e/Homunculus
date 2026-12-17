@@ -12,6 +12,7 @@ import {
 } from "../src/adapters/store/file-scenario-store.js";
 import { campaignId } from "../src/domain/ids.js";
 import { SCENARIO } from "./fixtures/scenario.js";
+import { bookOf } from "./fixtures/book.js";
 
 // ADR-0017 / #95 — a 母本 tailored to this table's cards.
 
@@ -212,16 +213,9 @@ describe("coordinator — adapt the campaign's copy", () => {
     const library = new MemoryScenarioLibrary();
     const store = new MemoryCampaignScenarioStore();
     const told: string[] = [];
-    library.save({
-      id: "s1",
-      title: "雾港账本",
-      createdAt: "x",
-      mode: "quick",
-      premise: "p",
-      scenario: SCENARIO,
-    });
+    library.add(bookOf("s1", "雾港账本"), { scenario: SCENARIO });
     store.setScenario(camp, SCENARIO);
-    store.setStatus(camp, { state: "ready", title: "雾港账本", from: "s1" });
+    store.setStatus(camp, { state: "ready", title: "雾港账本", from: "s1", version: 1 });
     const seen: unknown[] = [];
     const prep = createPrepCoordinator({
       library,
@@ -229,6 +223,7 @@ describe("coordinator — adapt the campaign's copy", () => {
       quickPrep: async () => undefined,
       adapt: async (master, party) => (seen.push([master.title, party.length]), result),
       announce: (_c, t) => void told.push(t),
+      ownerOf: () => "player",
       newId: () => "x",
       now: () => new Date(0),
     });
@@ -246,6 +241,7 @@ describe("coordinator — adapt the campaign's copy", () => {
       state: "ready",
       title: "雾港账本",
       from: "s1",
+      version: 1,
       adaptedFor: partyKey(members),
     });
     expect(h.told.at(-1)).toBe("🪡 改编完成：林默、周慎 都和这个故事有了牵连。可以开场了。");

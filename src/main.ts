@@ -44,6 +44,7 @@ import type { CardVault } from "./ports/card-vault.js";
 import {
   FileCampaignScenarioStore,
   FileScenarioLibrary,
+  migrateShelf,
 } from "./adapters/store/file-scenario-store.js";
 import { createReplyScope } from "./runtime/reply-scope.js";
 import { createRePrepHandler } from "./runtime/commands/re-prep-handler.js";
@@ -228,6 +229,8 @@ const cardWriter = new FileCardWriter(dataDir);
 // #114 — each player's own vault; a command acts on its invoker's.
 const vaultOf = (player: string) => new FileCardVault(dataDir, player);
 // ADR-0017 — 母本 library + each campaign's own scenario copy and prep status.
+// ADR-0020 #135 — books written before versioning become the local player's.
+migrateShelf(dataDir, cfg.humanId);
 const library = new FileScenarioLibrary(dataDir);
 const scenarios = new FileCampaignScenarioStore(dataDir);
 const exceptionStore = new FileExceptionStore(dataDir);
@@ -302,6 +305,7 @@ const prep = createPrepCoordinator({
   fullPrep: createFullPrep({ model: cfg.prepModel, rehearsalModel: cfg.agentModel }),
   adapt: createAdapt({ model: cfg.prepModel }),
   announce: (campaign, text) => say(roomOf(campaign, "main"), SYSTEM, text),
+  ownerOf: (campaign) => metaStore.get(campaign)?.ownerId ?? cfg.humanId,
   newId: () => randomUUID().slice(0, 8),
   now: () => new Date(),
   onError: (campaign, error) => reportError("prep-error", campaign, error),
@@ -346,7 +350,7 @@ const runners = makeRunners({
     ruleSystem(system).capabilities.prep
       ? library
           .list()
-          .filter((e) => e.scenario.system === system)
+          .filter((e) => e.system === system)
           .map((e) => ({ id: e.id, title: e.title, premise: e.premise }))
       : [],
   soulStoreFor,
@@ -741,7 +745,7 @@ const server = await startWebServer(
       const meta = metaStore.get(campaign);
       if (meta?.ownerId !== player || !meta.spoiler) return "blind";
       const st = scenarios.status(campaign);
-      const report = st?.state === "ready" ? library.get(st.from)?.report : undefined;
+      const report = st?.state === "ready" ? library.get(st.from, st.version)?.report : undefined;
       return {
         scenario,
         ledger: scenarios.ledger(campaign) ?? EMPTY_LEDGER,

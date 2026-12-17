@@ -13,6 +13,7 @@ import { createRePrepHandler } from "../src/runtime/commands/re-prep-handler.js"
 import { createStartGameHandler } from "../src/runtime/commands/start-game-handler.js";
 import type { CommandEvent } from "../src/runtime/commands/command-router.js";
 import { SCENARIO } from "./fixtures/scenario.js";
+import { bookOf } from "./fixtures/book.js";
 
 // #119 — a failed or interrupted prep is not the end of the campaign.
 
@@ -34,6 +35,7 @@ function coordinator(results: Array<typeof SCENARIO | undefined>) {
       return { ...(scenario && { scenario }), report: { stages: [], notes: ["真相评审超时"] } };
     },
     announce: () => {},
+    ownerOf: () => "player",
     newId: () => `s${n}`,
     now: () => new Date("2026-12-16T00:00:00.000Z"),
   });
@@ -60,14 +62,7 @@ describe("retry", () => {
     const h = coordinator([undefined]);
     expect(h.prep.retry(camp)).toContain("没有失败");
     await h.prep.start(camp, { seed });
-    h.library.save({
-      id: "lib1",
-      title: "雾港账本",
-      createdAt: "",
-      mode: "quick",
-      premise: "",
-      scenario: SCENARIO,
-    });
+    h.library.add(bookOf("lib1", "雾港账本"), { scenario: SCENARIO });
     h.prep.retry(camp, { libraryId: "lib1" });
     await new Promise((r) => setTimeout(r, 0));
     expect(h.store.status(camp)).toMatchObject({ state: "ready", from: "lib1" });
@@ -79,14 +74,19 @@ describe("recover after a restart", () => {
     const h = coordinator([]);
     const other = campaignId("c2");
     h.store.setStatus(camp, { state: "prepping", mode: "full", since: "x", seed });
-    h.store.setStatus(other, { state: "adapting", title: "雾港账本", from: "s1" });
+    h.store.setStatus(other, { state: "adapting", title: "雾港账本", from: "s1", version: 1 });
     h.prep.recover([camp, other, campaignId("c3")]);
     expect(h.store.status(camp)).toMatchObject({
       state: "failed",
       reason: "备团进行到一半时程序重启了。",
       retry: { seed, mode: "full" },
     });
-    expect(h.store.status(other)).toEqual({ state: "ready", title: "雾港账本", from: "s1" });
+    expect(h.store.status(other)).toEqual({
+      state: "ready",
+      title: "雾港账本",
+      from: "s1",
+      version: 1,
+    });
   });
 });
 
@@ -137,8 +137,8 @@ test("file writes are atomic: no temp file is left behind", () => {
   try {
     const store = new FileCampaignScenarioStore(dir);
     store.setStatus(camp, { state: "failed", reason: "x" });
-    store.setStatus(camp, { state: "ready", title: "t", from: "s" });
-    expect(store.status(camp)).toEqual({ state: "ready", title: "t", from: "s" });
+    store.setStatus(camp, { state: "ready", title: "t", from: "s", version: 1 });
+    expect(store.status(camp)).toEqual({ state: "ready", title: "t", from: "s", version: 1 });
     const files = readdirSync(join(dir, "campaigns", "c1"));
     expect(files.filter((f) => f.endsWith(".tmp"))).toEqual([]);
   } finally {

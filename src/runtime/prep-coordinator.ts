@@ -65,17 +65,26 @@ export interface PrepCoordinatorDeps {
   ) => Promise<Scenario | undefined>;
   /** Tell the campaign's table (a system post). */
   readonly announce: (campaign: CampaignId, text: string) => void;
+  /** ADR-0020 — whose private shelf a book written for this campaign goes on. */
+  readonly ownerOf: (campaign: CampaignId) => string;
   readonly newId: () => string;
   readonly now: () => Date;
   readonly onError?: (campaign: CampaignId, error: unknown) => void;
 }
 
 export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
-  const copyIn = (campaign: CampaignId, id: string, fresh = false): boolean => {
-    const entry = deps.library.get(id);
+  /** Copy one version of a book in (the latest when none is named); the
+   *  campaign keeps that version from now on (ADR-0020). */
+  const copyIn = (campaign: CampaignId, id: string, version?: number, fresh = false): boolean => {
+    const entry = deps.library.get(id, version);
     if (!entry) return false;
     deps.store.setScenario(campaign, entry.scenario);
-    deps.store.setStatus(campaign, { state: "ready", title: entry.title, from: entry.id });
+    deps.store.setStatus(campaign, {
+      state: "ready",
+      title: entry.title,
+      from: entry.id,
+      version: entry.version,
+    });
     deps.announce(
       campaign,
       fresh
@@ -89,11 +98,11 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
   const start = async (
     campaign: CampaignId,
     choice:
-      | { readonly libraryId: string }
+      | { readonly libraryId: string; readonly version?: number }
       | { readonly seed: PrepSeed; readonly mode?: "quick" | "full" },
   ): Promise<void> => {
     if ("libraryId" in choice) {
-      if (!copyIn(campaign, choice.libraryId))
+      if (!copyIn(campaign, choice.libraryId, choice.version))
         deps.store.setStatus(campaign, {
           state: "failed",
           reason: `母本库里没有「${choice.libraryId}」。`,
@@ -139,16 +148,21 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
       return;
     }
     const id = deps.newId();
-    deps.library.save({
-      id,
-      title: scenario.title,
-      createdAt: deps.now().toISOString(),
-      mode,
-      premise: choice.seed.premise,
-      scenario,
-      ...(report && { report }),
-    });
-    copyIn(campaign, id, true);
+    deps.library.add(
+      {
+        id,
+        title: scenario.title,
+        premise: choice.seed.premise,
+        system: scenario.system,
+        setting: {},
+        ownerId: deps.ownerOf(campaign),
+        visibility: "private",
+        mode,
+        createdAt: deps.now().toISOString(),
+      },
+      { scenario, ...(report && { report }) },
+    );
+    copyIn(campaign, id, 1, true);
   };
 
   /**
@@ -159,9 +173,10 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
   const adapt = async (campaign: CampaignId, party: readonly AdaptMember[]): Promise<void> => {
     const st = deps.store.status(campaign);
     if (st?.state !== "ready" || !deps.adapt) return;
-    const master = deps.library.get(st.from)?.scenario ?? deps.store.scenario(campaign);
+    // The version this campaign was opened with, not the book's latest.
+    const master = deps.library.get(st.from, st.version)?.scenario ?? deps.store.scenario(campaign);
     if (!master) return;
-    const base = { title: st.title, from: st.from };
+    const base = { title: st.title, from: st.from, version: st.version };
     deps.store.setStatus(campaign, { state: "adapting", ...base });
     deps.announce(
       campaign,
@@ -206,7 +221,12 @@ export function createPrepCoordinator(deps: PrepCoordinatorDeps) {
           }),
         });
       if (st?.state === "adapting")
-        deps.store.setStatus(campaign, { state: "ready", title: st.title, from: st.from });
+        deps.store.setStatus(campaign, {
+          state: "ready",
+          title: st.title,
+          from: st.from,
+          version: st.version,
+        });
     }
   };
 
