@@ -13,12 +13,15 @@ import { buildConciergePrompt } from "../src/adapters/agent-sdk/concierge-prompt
 describe("concierge prompt", () => {
   const prompt = buildConciergePrompt();
 
-  test("guides the player toward all four CampaignSeed fields", () => {
-    // premise / tone / desiredClimax / levelBand — the four fields of CampaignSeed.
+  test("guides the player toward the seed, and only the fields the system asks", () => {
     expect(prompt).toContain("premise");
     expect(prompt).toContain("tone");
     expect(prompt).toContain("desiredClimax");
-    expect(prompt).toContain("levelBand");
+    // #129 — a level band is D&D's; CoC asks an era, optionally.
+    expect(prompt).toContain("D&D5e：等级区间");
+    expect(prompt).toContain("（必填）");
+    expect(prompt).toContain("CoC7：年代/背景");
+    expect(prompt).toContain("别的系统的字段一概不问");
   });
 
   test("registers through genesis_campaign only — no Discord provisioning left (ADR-0014)", () => {

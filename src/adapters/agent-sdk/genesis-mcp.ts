@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import type { RuleSystem } from "../../domain/campaign.js";
+import { RULE_SYSTEMS, ruleSystem } from "../../rules/index.js";
 import {
   createSdkMcpServer,
   tool,
@@ -40,6 +42,14 @@ export interface LibraryListing {
   readonly premise: string;
 }
 
+/** Which systems ask for a field, and how (#129). */
+const fieldAsk = (key: "levelBand" | "era") =>
+  RULE_SYSTEMS.flatMap((r) =>
+    r.genesisFields
+      .filter((f) => f.key === key)
+      .map((f) => `${r.shortLabel}${f.required ? "必填" : "可选"}：${f.ask}`),
+  ).join("；") || "（目前没有系统需要）";
+
 export function genesisTools(
   store: CampaignStore,
   onCreated: (
@@ -72,14 +82,16 @@ export function genesisTools(
     ),
     tool(
       "genesis_campaign",
-      "把聊好的 CampaignSeed 展开成战役并登记，玩家的页面会随即跳到这场团。玩家确认五个字段后调用一次。scenarioId 填母本库里选中的团本 id；不填就按这五个字段新做一本（在后台备团，要几分钟）。",
+      "把聊好的 CampaignSeed 展开成战役并登记，玩家的页面会随即跳到这场团。玩家确认之后调用一次。scenarioId 填母本库里选中的团本 id；不填就按这些字段新做一本（在后台备团，要几分钟）。规则系统要求的字段（见各参数说明）必须带上。",
       {
         premise: z.string(),
         tone: z.string(),
         desiredClimax: z.string(),
-        minLevel: z.number(),
-        maxLevel: z.number(),
-        system: z.enum(["coc7", "dnd5e"]),
+        system: z.enum(RULE_SYSTEMS.map((r) => r.id) as [RuleSystem, ...RuleSystem[]]),
+        // #129 — fields a system asks for (the system says which are required).
+        minLevel: z.number().optional().describe(fieldAsk("levelBand")),
+        maxLevel: z.number().optional(),
+        era: z.string().optional().describe(fieldAsk("era")),
         scenarioId: z.string().optional(),
         prepMode: z
           .enum(["quick", "full"])
@@ -93,12 +105,31 @@ export function genesisTools(
           .describe("团主要看全本（剧透）；默认 false，团主和队友一起当玩家"),
       },
       async (args) => {
+        const missing = ruleSystem(args.system)
+          .genesisFields.filter((f) => f.required)
+          .filter((f) =>
+            f.key === "levelBand"
+              ? args.minLevel === undefined || args.maxLevel === undefined
+              : !args.era?.trim(),
+          );
+        if (missing.length > 0)
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: `还不能建团：${ruleSystem(args.system).shortLabel} 还需要 ${missing.map((f) => f.ask).join("；")}`,
+              },
+            ],
+            isError: true,
+          };
         const bible = genesisCampaign({
           premise: args.premise,
           tone: args.tone,
           desiredClimax: args.desiredClimax,
-          levelBand: [args.minLevel, args.maxLevel],
           system: args.system,
+          ...(args.minLevel !== undefined &&
+            args.maxLevel !== undefined && { levelBand: [args.minLevel, args.maxLevel] as const }),
+          ...(args.era?.trim() && { era: args.era.trim() }),
         });
         const id = campaignId(randomUUID().slice(0, 8));
         store.set(id, bible);

@@ -55,8 +55,11 @@ export interface CampaignBible {
   readonly system: RuleSystem;
   /** Tonal genre, NON-secret (e.g. "克系恐怖"). Flavour, not a legality axis. */
   readonly tone: string;
-  /** [minLevel, maxLevel] power band, NON-secret. */
-  readonly levelBand: readonly [number, number];
+  /** [minLevel, maxLevel] power band, NON-secret — systems with levels only
+   *  (#129: a CoC campaign has none). */
+  readonly levelBand?: readonly [number, number];
+  /** The era / setting (CoC: 「1920 年代波士顿」), NON-secret (#129). */
+  readonly era?: string;
   readonly milestones: readonly Milestone[];
   readonly npcs: readonly PersonaTemplate[];
   readonly worldClocks: readonly WorldClockSpec[];

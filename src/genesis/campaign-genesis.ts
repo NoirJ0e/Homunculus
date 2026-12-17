@@ -27,8 +27,10 @@ export interface CampaignSeed {
   readonly tone: string;
   /** Desired climax beat (what "must happen" at the end). */
   readonly desiredClimax: string;
-  /** [minLevel, maxLevel] — integer level band for the campaign. */
-  readonly levelBand: readonly [number, number];
+  /** [minLevel, maxLevel] — for systems with levels (#129). */
+  readonly levelBand?: readonly [number, number];
+  /** The era / setting — for systems that ask it (#129). */
+  readonly era?: string;
   /** The rule system the campaign runs under (forced choice at creation). */
   readonly system: RuleSystem;
 }
@@ -112,7 +114,7 @@ function deriveMilestones(seed: CampaignSeed): readonly Milestone[] {
       scenes: [],
       triggers: [],
       branchPoints: [],
-      levelTarget: seed.levelBand[1],
+      ...(seed.levelBand && { levelTarget: seed.levelBand[1] }),
     },
   ];
 }
@@ -144,7 +146,9 @@ function deriveSecretTruth(seed: CampaignSeed): string {
     `\n幕后真相：${seed.premise}的核心在于一个被精心掩盖的阴谋。` +
     `\n最终高潮目标：${seed.desiredClimax}。` +
     `\n基调参考：${seed.tone}。` +
-    `\n等级区间 ${seed.levelBand[0]}–${seed.levelBand[1]}，细节 JIT 充实。`
+    (seed.levelBand ? `\n等级区间 ${seed.levelBand[0]}–${seed.levelBand[1]}。` : "") +
+    (seed.era ? `\n年代：${seed.era}。` : "") +
+    `\n细节 JIT 充实。`
   );
 }
 
@@ -157,7 +161,8 @@ class DeterministicDistiller implements CampaignDistiller {
       // openly known; only secretTruth is hidden (blindbox, ADR-0007).
       system: seed.system,
       tone: seed.tone,
-      levelBand: seed.levelBand,
+      ...(seed.levelBand && { levelBand: seed.levelBand }),
+      ...(seed.era && { era: seed.era }),
       milestones: deriveMilestones(seed),
       npcs: [],
       worldClocks: deriveWorldClocks(seed),

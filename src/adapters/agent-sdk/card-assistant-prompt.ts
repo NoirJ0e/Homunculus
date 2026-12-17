@@ -24,14 +24,19 @@ export function buildCardAssistantPrompt(bible?: CampaignBible): string {
     "「【审卡官反馈】」开头的消息是审卡结论：没通过就照着违规项和玩家确认怎么改，再调一次 `hold_card`，然后提示他重新提交审卡。";
   if (!bible) return base;
 
-  const [lo, hi] = bible.levelBand;
   return [
     base,
     "",
     "## 本团语境（人设必须贴合，别捏出不属于这张桌子的角色）",
     `- 规则系统：${ruleSystem(bible.system).shortLabel}（${ruleSystem(bible.system).pitch}）`,
     `- 基调：${bible.tone}`,
-    `- 力量层级：${lo} 到 ${hi} 级之间的新人冒险者量级，别聊成传奇大能。`,
+    // #129 — only a system with levels has a power band; CoC has an era.
+    ...(bible.levelBand
+      ? [
+          `- 力量层级：${bible.levelBand[0]} 到 ${bible.levelBand[1]} 级之间的新人冒险者量级，别聊成传奇大能。`,
+        ]
+      : []),
+    ...(bible.era ? [`- 年代：${bible.era}`] : []),
     "玩家说「随便」时，就按上面的语境随手捏一个贴题的，不要自创无关背景。",
   ].join("\n");
 }

@@ -90,7 +90,8 @@ export function buildLegality(
   return {
     system: bible.system,
     tone: bible.tone,
-    levelBand: bible.levelBand,
+    ...(bible.levelBand && { levelBand: bible.levelBand }),
+    ...(bible.era && { era: bible.era }),
     bespokeRules: bible.bespokeRules,
     exceptions,
     // NOTE: bible.secretTruth is intentionally NOT read — blindbox (ADR-0007).

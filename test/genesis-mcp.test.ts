@@ -93,3 +93,44 @@ describe("genesis_campaign MCP tool", () => {
     expect(names).toEqual(["list_scenarios", "genesis_campaign"]);
   });
 });
+
+describe("#129 genesis fields come from the system", () => {
+  const store = () => {
+    const m = new Map<string, unknown>();
+    return {
+      get: (id: string) => m.get(id),
+      set: (id: string, b: unknown) => void m.set(id, b),
+      list: () => [...m.keys()],
+    };
+  };
+  const call = async (args: Record<string, unknown>) => {
+    const s = store();
+    const t = genesisTools(s as never, () => {}).find((x) => x.name === "genesis_campaign")!;
+    const r = await t.handler(
+      { premise: "p", tone: "t", desiredClimax: "c", ...args } as never,
+      undefined as never,
+    );
+    return {
+      r,
+      bible: [...(s.list() as string[])].map((id) => s.get(id))[0] as
+        | Record<string, unknown>
+        | undefined,
+    };
+  };
+
+  test("a CoC campaign needs no level band, and keeps its era", async () => {
+    const { r, bible } = await call({ system: "coc7", era: "1920 年代波士顿" });
+    expect(r).not.toMatchObject({ isError: true });
+    expect(bible).toMatchObject({ system: "coc7", era: "1920 年代波士顿" });
+    expect(bible!["levelBand"]).toBeUndefined();
+  });
+
+  test("a D&D campaign still needs its level band", async () => {
+    const missing = await call({ system: "dnd5e" });
+    expect(missing.r).toMatchObject({ isError: true });
+    expect(JSON.stringify(missing.r)).toContain("等级区间");
+    expect(missing.bible).toBeUndefined();
+    const ok = await call({ system: "dnd5e", minLevel: 1, maxLevel: 5 });
+    expect(ok.bible).toMatchObject({ system: "dnd5e", levelBand: [1, 5] });
+  });
+});

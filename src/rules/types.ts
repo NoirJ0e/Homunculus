@@ -16,9 +16,24 @@ export interface RuleSystemModule {
   readonly bcdiceId: string;
   /** One line for the concierge: what playing it is like, what a character is. */
   readonly pitch: string;
+  /**
+   * #129 — what creating a campaign of this system asks beyond premise/tone/
+   * climax: D&D a level band, CoC an era. The concierge asks these, the
+   * genesis tool takes them, the bible and the card legality carry them.
+   */
+  readonly genesisFields: readonly GenesisField[];
   /** What this system supports (the page shows only what works). */
   readonly capabilities: {
     /** Cards can be made in the vault, outside any campaign (ADR-0016). */
     readonly vault: boolean;
   };
+}
+
+/** One thing a campaign of this system is created with (#129). */
+export interface GenesisField {
+  readonly key: "levelBand" | "era";
+  /** How the concierge asks for it. */
+  readonly ask: string;
+  /** Must be given (else the campaign isn't created). */
+  readonly required: boolean;
 }
