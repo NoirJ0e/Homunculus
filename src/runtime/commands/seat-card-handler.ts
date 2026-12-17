@@ -3,6 +3,7 @@ import type { DiceSystem } from "../../ports/card-store.js";
 import type { CardVault, VaultCard } from "../../ports/card-vault.js";
 import { CardCreationSession, type CardCreationSessionTable } from "../card-creation-session.js";
 import { Coc7Chargen } from "../coc7-chargen.js";
+import { ruleSystem } from "../../rules/index.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
 
 /**
@@ -60,8 +61,8 @@ export function createSeatCardHandler(deps: SeatCardDeps): CommandHandler {
       );
       return;
     }
-    if (system !== "coc7") {
-      await deps.reply("暂时只能带 CoC7 的卡入座。");
+    if (!ruleSystem(system).capabilities.seat) {
+      await deps.reply(`暂时不能带卡入座 ${ruleSystem(system).shortLabel} 的团。`);
       return;
     }
     const p = card.soul.personaCore;

@@ -4,6 +4,7 @@ import type {
   CampaignScenarioStore,
   PrepReport,
   PrepSeedRecord,
+  PrepStatus,
   ScenarioLibrary,
 } from "../ports/scenario-store.js";
 
@@ -30,6 +31,23 @@ export interface AdaptMember {
 /** The table's identity for "adapted for this table?" — sorted actor ids. */
 export const partyKey = (party: readonly { readonly actorId: string }[]): string[] =>
   party.map((m) => m.actorId).sort();
+
+/**
+ * ADR-0019 #130 — whether a campaign's prep keeps it from opening. The rule:
+ * a campaign whose system preps waits for its scenario while it is written or
+ * tailored; after a failure that can be retried it waits for 「重新备团」 (the
+ * reason and the way out are said — never a silent table). A failure with
+ * nothing to retry, or no prep at all (a system without it), opens on the
+ * template spine (ADR-0007): every campaign has a bible to steer by.
+ * `ready` is not decided here: it may still need adapting to the table.
+ */
+export function prepBlocksStart(st: PrepStatus | undefined): string | undefined {
+  if (st?.state === "prepping") return "团本还在备，好了会在牌桌上说一声，到时再开场。";
+  if (st?.state === "adapting") return "团本正在按这桌的卡改编，好了会在牌桌上说一声，到时再开场。";
+  if (st?.state === "failed" && st.retry)
+    return `团本没备成（${st.reason}），暂不能开场。点「重新备团」再试一次。`;
+  return undefined;
+}
 
 export interface PrepCoordinatorDeps {
   readonly library: ScenarioLibrary;

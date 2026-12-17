@@ -5,6 +5,7 @@ import { SCENARIO_TOOLS } from "./scenario-mcp.js";
 import { buildDmKickoff } from "./dm-prompt.js";
 import type { NpcRequest } from "./npc-prompt.js";
 import { ISOLATED, runOnce } from "./run-query.js";
+import { steeringFor } from "../../rules/index.js";
 
 /**
  * sdk-runner.ts — the live Agent-SDK glue (ADR-0010). NOT unit-tested: it is the
@@ -43,8 +44,8 @@ export interface DmQueryOptions {
   readonly referee: Referee;
   readonly systemPrompt: string;
   readonly skills?: DmSkillOptions;
-  /** The table's rule system: the template spine (ADR-0007, deprecated) is
-   *  only for D&D tables without a scenario. */
+  /** The table's rule system: with no scenario the DM steers by the template
+   *  spine (ADR-0007, ADR-0019 `steeringFor`). */
   readonly system?: string;
   /** ADR-0017 #94 — the campaign has a scenario: the DM reads it through the
    *  scenario tools and records clues by id; the spine tools are off. */
@@ -59,7 +60,7 @@ export interface DmQueryOptions {
 
 export function dmQueryStream(o: DmQueryOptions): AsyncIterable<unknown> {
   const { referee, systemPrompt, skills, scenario, resume } = o;
-  const spine = !scenario && o.system === "dnd5e";
+  const spine = steeringFor(o.system, scenario !== undefined) === "spine";
   return query({
     prompt: buildDmKickoff({
       scenario: scenario !== undefined,

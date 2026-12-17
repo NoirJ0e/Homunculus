@@ -24,8 +24,17 @@ export interface RuleSystemModule {
   readonly genesisFields: readonly GenesisField[];
   /** What this system supports (the page shows only what works). */
   readonly capabilities: {
+    /** Campaigns get a scenario (ADR-0017): the 母本 library, a new one
+     *  written in the background, imports. Without it the DM steers by the
+     *  template spine (ADR-0007). */
+    readonly prep: boolean;
     /** Cards can be made in the vault, outside any campaign (ADR-0016). */
     readonly vault: boolean;
+    /** A vault card can be brought to a campaign's seat. */
+    readonly seat: boolean;
+    /** A card is built in stages, the player rolling their own dice (#84);
+     *  otherwise the assistant drafts whole cards. */
+    readonly stagedChargen: boolean;
   };
 }
 

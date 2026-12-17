@@ -123,7 +123,7 @@ describe("the concierge's side", () => {
     );
     const call = (name: string, args: unknown = {}) =>
       tools.find((t) => t.name === name)!.handler(args as never, undefined as never);
-    const listed = await call("list_scenarios");
+    const listed = await call("list_scenarios", { system: "coc7" });
     expect(JSON.stringify(listed)).toContain("old：《旧本》—— 会计失踪");
     const base = { ...seed, minLevel: 1, maxLevel: 1, system: "coc7" };
     await call("genesis_campaign", base);

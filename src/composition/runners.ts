@@ -47,7 +47,8 @@ import type {
 import type { DicePort } from "../ports/dice.js";
 import type { SkillResolverPort } from "../ports/skill-resolver.js";
 import type { TraceSink } from "../ports/trace-sink.js";
-import { DEFAULT_SYSTEM } from "../rules/index.js";
+import { DEFAULT_SYSTEM, ruleSystem } from "../rules/index.js";
+import type { RuleSystem } from "../domain/campaign.js";
 
 /**
  * runners.ts — the three per-role QueryRunners the dispatcher spins up (ADR-0011
@@ -103,7 +104,7 @@ export interface RunnerDeps {
   /** Each campaign's prepared scenario + ledger (ADR-0017 #94). */
   readonly scenarios?: CampaignScenarioStore;
   /** The 母本 library, as the concierge may list it (ADR-0017). */
-  readonly listLibrary?: () => readonly LibraryListing[];
+  readonly listLibrary?: (system: RuleSystem) => readonly LibraryListing[];
   /** A campaign's table came up — its referee (scene membership for the page). */
   readonly onTable?: (campaign: CampaignId, referee: Referee) => void;
   /**
@@ -370,7 +371,7 @@ export function makeCardCreationAssistant(deps: {
     const bible = campaign !== undefined ? deps.bibleFor?.(campaign) : undefined;
     // #84 — a CoC7 card is built in stages (the player's dice buttons + these
     // tools on the session's builder); D&D5e still holds whole drafts.
-    const staged = (bible?.system ?? DEFAULT_SYSTEM) === "coc7";
+    const staged = ruleSystem(bible?.system).capabilities.stagedChargen;
     const channel = openConversation(
       staged
         ? {

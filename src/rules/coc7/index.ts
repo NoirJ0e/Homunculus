@@ -15,5 +15,5 @@ export const coc7: RuleSystemModule = {
       required: false,
     },
   ],
-  capabilities: { vault: true },
+  capabilities: { prep: true, vault: true, seat: true, stagedChargen: true },
 };

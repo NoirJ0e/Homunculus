@@ -47,7 +47,12 @@ import {
 } from "./adapters/store/file-scenario-store.js";
 import { createReplyScope } from "./runtime/reply-scope.js";
 import { createRePrepHandler } from "./runtime/commands/re-prep-handler.js";
-import { createPrepCoordinator, partyKey, type AdaptMember } from "./runtime/prep-coordinator.js";
+import {
+  createPrepCoordinator,
+  partyKey,
+  prepBlocksStart,
+  type AdaptMember,
+} from "./runtime/prep-coordinator.js";
 import { EMPTY_LEDGER } from "./domain/scenario-ledger.js";
 import { createQuickPrep } from "./adapters/agent-sdk/prep-agent.js";
 import { createAdapt } from "./adapters/agent-sdk/adapt-agent.js";
@@ -100,7 +105,7 @@ import { createCardVerifierLlm, createAiReviser } from "./adapters/agent-sdk/car
 import { createAiChargen } from "./adapters/agent-sdk/chargen-agent.js";
 import { useAgentModel } from "./adapters/agent-sdk/sdk-runner.js";
 import { randomUUID } from "node:crypto";
-import { DEFAULT_SYSTEM, RULE_SYSTEMS } from "./rules/index.js";
+import { DEFAULT_SYSTEM, RULE_SYSTEMS, ruleSystem } from "./rules/index.js";
 
 const auth = resolveAuth(process.env);
 console.log(`[auth] ${auth.kind}`);
@@ -331,12 +336,19 @@ const runners = makeRunners({
     rosterStore.set(campaign, [{ actorId: actorId(opener), kind: "human", approved: false }]);
     hub.publish(lobbyOf(opener), { kind: "goto", campaign, scene: "main" });
     // ADR-0017 — the campaign's scenario: a library 母本, or written now in the
-    // background. CoC7 only for now; other systems keep the template bible.
-    if (campaignStore.get(campaign)?.system === "coc7")
+    // background — if its system preps; otherwise the template spine (#130).
+    if (ruleSystem(campaignStore.get(campaign)?.system).capabilities.prep)
       void prep.start(campaign, "libraryId" in choice ? choice : { seed, mode: choice.mode });
   },
   scenarios,
-  listLibrary: () => library.list().map((e) => ({ id: e.id, title: e.title, premise: e.premise })),
+  // #130 — only a system that preps has a library, and only its own 母本.
+  listLibrary: (system) =>
+    ruleSystem(system).capabilities.prep
+      ? library
+          .list()
+          .filter((e) => e.scenario.system === system)
+          .map((e) => ({ id: e.id, title: e.title, premise: e.premise }))
+      : [],
   soulStoreFor,
   rosterStore,
   isSessionActive: () => active,
@@ -444,7 +456,9 @@ const commandSet = createCommandSet({
     postOnboarding: sayAsync(CARD_ASSISTANT),
     // #84 — a CoC7 card is built in stages; the player rolls their own dice.
     chargenFor: (event) =>
-      systemFor(event) === "coc7" ? new Coc7Chargen(Math.random, "player") : undefined,
+      ruleSystem(systemFor(event)).capabilities.stagedChargen
+        ? new Coc7Chargen(Math.random, "player")
+        : undefined,
   }),
   chargenDice: createChargenDiceHandler({
     sessionTable: cardSessions,
@@ -556,7 +570,7 @@ const commandSet = createCommandSet({
     // #82 — CoC7 seats are created by the staged LLM chargen; other systems
     // keep the preset + standard sheet.
     chargen: (event, actor, request) =>
-      systemFor(event) === "coc7"
+      ruleSystem(systemFor(event)).capabilities.stagedChargen
         ? aiChargen({
             actorId: actor,
             legality: readLegality(event),
@@ -609,11 +623,8 @@ const commandSet = createCommandSet({
     scenarioNotReady: (event) => {
       const campaign = resolveCampaign(event);
       const st = scenarios.status(campaign);
-      if (st?.state === "prepping") return "团本还在备，好了会在牌桌上说一声，到时再开场。";
-      if (st?.state === "failed") return `团本没备成（${st.reason}），暂不能开场。`;
-      if (st?.state === "adapting")
-        return "团本正在按这桌的卡改编，好了会在牌桌上说一声，到时再开场。";
-      if (st?.state !== "ready") return undefined;
+      const blocked = prepBlocksStart(st);
+      if (blocked !== undefined || st?.state !== "ready") return blocked;
       // #95 — tailor it to THIS table first (again if the table changed).
       const party = partyOf(campaign);
       if (st.adaptedFor?.join() === partyKey(party).join()) return undefined;

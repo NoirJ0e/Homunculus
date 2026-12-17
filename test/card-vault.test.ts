@@ -136,7 +136,7 @@ describe("new-card / save-card", () => {
     const h = harness();
     await h.newCard(cmd("new-card", "lobby/main", { system: "dnd5e" }));
     expect(h.table.get("vault/card-1")).toBeUndefined();
-    expect(h.log.replies[0]).toContain("coc7");
+    expect(h.log.replies[0]).toContain("CoC7");
   });
 
   test("an incomplete card is not stored; a complete one is, and the room closes home", async () => {

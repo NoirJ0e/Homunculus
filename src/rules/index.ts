@@ -23,3 +23,15 @@ export function ruleSystem(id?: string): RuleSystemModule {
 
 /** Whether an id names a registered system. */
 export const isRuleSystem = (id: string): id is RuleSystem => RULE_SYSTEMS.some((s) => s.id === id);
+
+/** How the DM steers a table (ADR-0019 #130). */
+export type Steering = "scenario" | "spine";
+
+/**
+ * A table steers by its prepared scenario when it has one; otherwise by the
+ * template spine (ADR-0007) — every campaign has a bible, so no table is left
+ * with neither. A system without prep never has a scenario.
+ */
+export function steeringFor(system: string | undefined, hasScenario: boolean): Steering {
+  return ruleSystem(system).capabilities.prep && hasScenario ? "scenario" : "spine";
+}

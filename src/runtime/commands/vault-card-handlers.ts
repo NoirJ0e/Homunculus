@@ -5,7 +5,7 @@ import { CardCreationSession, type CardCreationSessionTable } from "../card-crea
 import type { Coc7Chargen } from "../coc7-chargen.js";
 import type { VerifiableCard } from "../card-verifier.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
-import { DEFAULT_SYSTEM } from "../../rules/index.js";
+import { DEFAULT_SYSTEM, RULE_SYSTEMS, ruleSystem } from "../../rules/index.js";
 
 /**
  * vault-card-handlers.ts — making a card OUTSIDE any campaign (ADR-0016, #86).
@@ -17,10 +17,6 @@ import { DEFAULT_SYSTEM } from "../../rules/index.js";
  *                         verifier — the builder already kept the numbers legal;
  *                         a campaign judges fit when the card is seated.
  */
-
-/** Rule systems a vault card can be made in today (D&D5e's human chargen is
- *  not staged yet — ADR-0016). */
-export const VAULT_SYSTEMS: readonly DiceSystem[] = ["coc7"];
 
 export const VAULT_ONBOARDING_MESSAGE =
   "这张卡不属于任何团，开好后会存进你的卡库，以后可以带去不同的团。和开卡向导聊聊你想要什么样的人物、什么年代；属性自己点上面的「掷属性」（最多 3 次，选一版），也可以让向导帮你手动分配。人设、属性、技能都齐了就点「存入卡库」。";
@@ -41,8 +37,9 @@ export interface NewCardDeps {
 export function createNewCardHandler(deps: NewCardDeps): CommandHandler {
   return async (event: CommandEvent): Promise<void> => {
     const system = (event.options["system"] ?? DEFAULT_SYSTEM) as DiceSystem;
-    if (!VAULT_SYSTEMS.includes(system)) {
-      await deps.reply(`暂时只能单独开 ${VAULT_SYSTEMS.join("、")} 的卡。`);
+    if (!ruleSystem(system).capabilities.vault) {
+      const ok = RULE_SYSTEMS.filter((r) => r.capabilities.vault).map((r) => r.shortLabel);
+      await deps.reply(`暂时只能单独开 ${ok.join("、")} 的卡。`);
       return;
     }
     const room = deps.newRoom();

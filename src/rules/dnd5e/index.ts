@@ -14,5 +14,5 @@ export const dnd5e: RuleSystemModule = {
       required: true,
     },
   ],
-  capabilities: { vault: false },
+  capabilities: { prep: false, vault: false, seat: false, stagedChargen: false },
 };

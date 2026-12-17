@@ -50,6 +50,8 @@ const fieldAsk = (key: "levelBand" | "era") =>
       .map((f) => `${r.shortLabel}${f.required ? "必填" : "可选"}：${f.ask}`),
   ).join("；") || "（目前没有系统需要）";
 
+const systemEnum = z.enum(RULE_SYSTEMS.map((r) => r.id) as [RuleSystem, ...RuleSystem[]]);
+
 export function genesisTools(
   store: CampaignStore,
   onCreated: (
@@ -58,21 +60,24 @@ export function genesisTools(
     choice: ScenarioChoice,
     spoiler: boolean,
   ) => void = () => {},
-  listLibrary: () => readonly LibraryListing[] = () => [],
+  listLibrary: (system: RuleSystem) => readonly LibraryListing[] = () => [],
 ): SdkMcpToolDefinition<any>[] {
   return [
     tool(
       "list_scenarios",
-      "列出母本库里已有的团本（标题 + 一句话前提），用来问玩家要不要用现成的。",
-      {},
-      async () => {
-        const list = listLibrary();
+      "列出母本库里这个规则系统已有的团本（标题 + 一句话前提），用来问玩家要不要用现成的。",
+      { system: systemEnum },
+      async (args) => {
+        // #130 — a system without prep has no library; say so plainly.
+        const r = ruleSystem(args.system);
+        const list = listLibrary(r.id);
         return {
           content: [
             {
               type: "text",
-              text:
-                list.length === 0
+              text: !r.capabilities.prep
+                ? `${r.shortLabel} 的团暂时不用团本，按战役大纲推进；不用问玩家团本的事。`
+                : list.length === 0
                   ? "母本库是空的。"
                   : list.map((e) => `- ${e.id}：《${e.title}》—— ${e.premise}`).join("\n"),
             },
@@ -87,7 +92,7 @@ export function genesisTools(
         premise: z.string(),
         tone: z.string(),
         desiredClimax: z.string(),
-        system: z.enum(RULE_SYSTEMS.map((r) => r.id) as [RuleSystem, ...RuleSystem[]]),
+        system: systemEnum,
         // #129 — fields a system asks for (the system says which are required).
         minLevel: z.number().optional().describe(fieldAsk("levelBand")),
         maxLevel: z.number().optional(),
@@ -112,6 +117,16 @@ export function genesisTools(
               ? args.minLevel === undefined || args.maxLevel === undefined
               : !args.era?.trim(),
           );
+        if (args.scenarioId && !ruleSystem(args.system).capabilities.prep)
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: `${ruleSystem(args.system).shortLabel} 的团不用团本，去掉 scenarioId 再建。`,
+              },
+            ],
+            isError: true,
+          };
         if (missing.length > 0)
           return {
             content: [
@@ -158,7 +173,7 @@ export function genesisTools(
 export function createGenesisMcpServer(
   store: CampaignStore,
   onCreated?: Parameters<typeof genesisTools>[1],
-  listLibrary?: () => readonly LibraryListing[],
+  listLibrary?: (system: RuleSystem) => readonly LibraryListing[],
 ): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({
     name: "genesis",
