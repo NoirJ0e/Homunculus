@@ -12,19 +12,22 @@ const fake = (port: number) => ({
   reuseExistingServer: false,
 });
 
+// E2E_PORT moves both backends (parallel worktrees each pick their own).
+const base = Number(process.env.E2E_PORT ?? 8799);
+
 export default defineConfig({
   testDir: "e2e",
   // Tests in one project share its backend: run them one at a time.
   workers: 1,
-  webServer: [fake(8799), fake(8798)],
+  webServer: [fake(base), fake(base - 1)],
   projects: [
     {
       name: "desktop",
-      use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:8799" },
+      use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${base}` },
     },
     {
       name: "mobile",
-      use: { ...devices["Pixel 5"], baseURL: "http://127.0.0.1:8798" },
+      use: { ...devices["Pixel 5"], baseURL: `http://127.0.0.1:${base - 1}` },
     },
   ],
 });
