@@ -12,12 +12,17 @@
  *   # stage 2's rendered section):
  *   node --import vite-plus/register scripts/eval/check-eval.ts \
  *     --from docs/evals/check-eval-<date>.runs.json [--outcome stage2.md] [--out …]
+ *   --stage2 also runs stage 2 (#142) on the scenarios with an outcome.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { CHECK_SCENARIOS } from "./check-scenarios.js";
+import { carryOn } from "./harness.js";
 import { renderReport } from "./score.js";
+import { judgeOutcome } from "./judge.js";
+import { runOutcomeStage } from "./outcome-eval.js";
+import { BOOK } from "./table-state.js";
 import type { EvalScenario, InitiationRun } from "./types.js";
 
 const { values: arg } = parseArgs({
@@ -31,6 +36,9 @@ const { values: arg } = parseArgs({
     from: { type: "string" },
     verbose: { type: "boolean", default: false },
     outcome: { type: "string" },
+    /** #142 — also run stage 2 (the DM carries on from a forced roll; an LLM
+     *  judge holding the book grades it) and append it to the report. */
+    stage2: { type: "boolean", default: false },
   },
 });
 
@@ -50,9 +58,11 @@ if (scenarios.length === 0) throw new Error("没有选中任何场景");
 function write(
   initiation: readonly InitiationRun[],
   meta: Parameters<typeof renderReport>[0]["meta"],
+  stage2?: string,
 ) {
   mkdirSync(dirname(out), { recursive: true });
-  const outcome = arg.outcome !== undefined ? readFileSync(arg.outcome, "utf8") : undefined;
+  const outcome =
+    stage2 ?? (arg.outcome !== undefined ? readFileSync(arg.outcome, "utf8") : undefined);
   writeFileSync(
     out,
     renderReport({ scenarios, initiation, ...(outcome !== undefined && { outcome }), meta }),
@@ -139,7 +149,26 @@ async function main(): Promise<void> {
   mkdirSync(dirname(runsPath), { recursive: true });
   writeFileSync(runsPath, JSON.stringify({ meta, runs: results }, null, 2), "utf8");
   console.log(`记录：${runsPath}`);
-  write(results, meta);
+
+  // #142 — stage 2 on the scenarios that carry an outcome.
+  let stage2: string | undefined;
+  if (arg.stage2) {
+    const stage = await runOutcomeStage({
+      scenarios,
+      runs,
+      carryOn: (s, roll) => carryOn(s, roll, { timeoutMs }),
+      judge: (s, carried, run) => judgeOutcome(BOOK, s, carried, { run }),
+      onRun: (r) =>
+        console.log(
+          `第二段 ${r.scenario} #${r.run} → ${r.verdict.error ?? (r.verdict.checks.every((c) => c.ok) ? "通过" : "违规")}`,
+        ),
+    });
+    stage2 = stage.markdown;
+    const stage2Path = out.replace(/\.md$/, "") + ".stage2.json";
+    writeFileSync(stage2Path, JSON.stringify(stage.runs, null, 2), "utf8");
+    console.log(`第二段记录：${stage2Path}`);
+  }
+  write(results, meta, stage2);
 }
 
 main().then(

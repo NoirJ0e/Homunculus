@@ -12,6 +12,10 @@
 import { pathToFileURL } from "node:url";
 import type { Carried } from "./judge.js";
 import { renderOutcomeSection, type JudgedRun } from "./score-outcome.js";
+import { CHECK_SCENARIOS } from "./check-scenarios.js";
+import { carryOn } from "./harness.js";
+import { judgeOutcome } from "./judge.js";
+import { BOOK } from "./table-state.js";
 import type { EvalScenario } from "./types.js";
 
 /** The DM carrying on from a forced roll result (#141's harness). */
@@ -76,30 +80,15 @@ export async function runOutcomeStage(o: {
   return { runs, verdicts, markdown: renderOutcomeSection(verdicts, o.scenarios) };
 }
 
-/**
- * The manual run. TODO(#141 merge): `carryOn` lives in #141's
- * scripts/eval/harness.ts and the scenario set beside it; until both land the
- * imports are dynamic (this file must typecheck without them) — once merged,
- * import them statically and drop the guards. The names assumed here
- * (`carryOn`, `SCENARIOS` in ./scenarios.js) are to be checked then.
- */
+/** The manual run of stage 2 alone (stdout: the report section). The usual
+ *  way is `check-eval.ts --stage2`, which appends it to the full report. */
 async function main(): Promise<void> {
   const runs = Number(process.argv[process.argv.indexOf("--runs") + 1]) || 3;
-  const load = async (path: string) =>
-    (await import(path).catch(() => ({}))) as Record<string, unknown>;
-  const { carryOn } = await load("./harness.js");
-  const { SCENARIOS } = await load("./scenarios.js");
-  if (typeof carryOn !== "function" || !Array.isArray(SCENARIOS)) {
-    console.error("第二段需要 #141 的 scripts/eval/harness.ts（carryOn）和场景集（SCENARIOS）。");
-    process.exit(1);
-  }
-  const { judgeOutcome } = await import("./judge.js");
-  const { SCENARIO: book } = await import("../../test/fixtures/scenario.js");
   const stage = await runOutcomeStage({
-    scenarios: SCENARIOS as EvalScenario[],
+    scenarios: CHECK_SCENARIOS,
     runs,
-    carryOn: carryOn as CarryOn,
-    judge: (scenario, carried, run) => judgeOutcome(book, scenario, carried, { run }),
+    carryOn: (s, roll) => carryOn(s, roll),
+    judge: (scenario, carried, run) => judgeOutcome(BOOK, scenario, carried, { run }),
     onRun: (r) =>
       console.error(
         `${r.scenario}#${r.run} ${r.verdict.error ?? (r.verdict.checks.every((c) => c.ok) ? "ok" : "违规")}`,
