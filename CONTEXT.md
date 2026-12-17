@@ -93,7 +93,7 @@ TS 引擎（v2 主体）= 进程内 MCP 工具裁判 + 共享状态
 - **Integration 运行时（Discord 可玩化 + NPC 三层模型 + 真人 gateway 等待）**：见 [ADR-0010]（Discord 拓扑部分已被 [ADR-0014] 取代）。
 - **基底 = 本地 Web SPA（Vite+ / React / Tailwind），Discord 废弃**：见 [ADR-0014]。
 - **零摩擦开团（bot-as-admin + 频道路由的 skill 注入；skill=role/channel=which role；topic 存路由指针、本体在 soul-store）**：见 [ADR-0011]。
-- **开卡→审卡→开场 命令驱动生命周期 + 战役持久化（slash command 管状态、文本管内容；审卡只认权威状态+owner /批准；JSON 按 campaign 分目录）**：见 [ADR-0012]。
+- **开卡→审卡→开场 命令驱动生命周期 + 战役持久化（slash command 管状态、文本管内容；审卡只认权威状态+owner /批准；持久化布局已由 [ADR-0021] SQLite 取代）**：见 [ADR-0012]。
 - **机械域引擎 = BCDice（npm 进程内库实现 DicePort，卡仍归我们；取代 SealDice 边车，修订 ADR-0001）**：见 [ADR-0013]。
 - **检定项 = 规则系统标准词表（卡上未列 → 规则书基础值），非标准说法由 Jev 判定，归不了就拒绝并给候选**：见 [ADR-0015]。
 - **卡库：卡属于玩家、可脱离团单独开（只绑规则系统）；入库不经 LLM 审卡，带卡入座时按团审卡；入座 = 拷贝（成长回写留给 #59）**：见 [ADR-0016]。

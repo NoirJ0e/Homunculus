@@ -65,13 +65,18 @@ Control flow lives in **commands** (deterministic, never inferred by a model); f
 
 The verifier and the AI-seat reviser are real one-shot `query()` calls (`src/adapters/agent-sdk/card-llm-seams.ts`, sdk-runner style — HITL-unverified glue). Their deterministic prompt builders + verdict/draft parsers (`card-verifier-prompt.ts`) are unit-tested. The verdict parse **fails closed**: a malformed reply never silently binds an unverified card.
 
-## Persistence (ADR-0012 file stores)
+## Persistence (ADR-0021 SQLite)
+
+Everything persistent is one library file, `data/homunculus.db` (better-sqlite3, synchronous — the store ports didn't change). Document tables + the columns something looks up by; deep per-system shapes (scenario, ledger, sheet, soul, pause snapshot) are JSON columns.
 
 ```
-data/campaigns/<campaignId>/
-  bible.json        # CampaignSetup: the book's system + setting (ADR-0020)
-  exceptions.json   # owner /approve exceptions
-  roster.json       # explicit roster + per-seat approval state
-  souls/<actorId>.json    # narrative persona / memory (SoulStore)
-  sheets/<actorId>.json   # mechanical values (CardWriter / read-only CardStore)
+players / devices                 identities (ADR-0018)
+cards                             each player's card vault (ADR-0016)
+books / book_versions             the shelf (ADR-0020)
+writing_jobs                      books being written
+campaign_docs (campaign, kind)    setup, meta, roster, exceptions, prep, scenario, ledger, pause
+souls / sheets (campaign, actor)  narrative persona (SoulStore) / mechanical values (CardStore)
+room_events (room, id)            a page's record across restarts
 ```
+
+Adapters: `src/adapters/store/sqlite/`; in-memory twins for tests and the web fake: `src/adapters/store/memory.ts`. A schema change = append to `MIGRATIONS` in `sqlite/db.ts` (`PRAGMA user_version`). A data dir from the JSON-file days is imported on first start and moved to `data/.pre-sqlite/`. Traces stay as files under `data/traces/`.
