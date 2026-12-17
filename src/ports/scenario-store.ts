@@ -65,6 +65,11 @@ export interface BookVersion {
   readonly note?: string;
 }
 
+/** Public books are on everyone's shelf; private ones only on their owner's
+ *  (no viewer = everyone's, for the server itself). */
+export const onShelfOf = (book: Book, viewer?: string): boolean =>
+  viewer === undefined || book.visibility === "public" || book.ownerId === viewer;
+
 /** A book as read: its identity and one version of it. */
 export type LibraryEntry = Book & BookVersion;
 

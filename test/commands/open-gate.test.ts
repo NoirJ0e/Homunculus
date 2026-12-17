@@ -93,6 +93,7 @@ function makeRouter() {
     roll: async () => {},
     pause: async () => {},
     rePrep: async () => {},
+    openCampaign: async () => {},
   });
 
   const router = createCommandRouter(set, authority);

@@ -371,6 +371,33 @@ describe("Web substrate — lobby (#65)", () => {
     });
     expect(await (await fetch(`${server.url}/api/cards`)).json()).toEqual([card]);
   });
+
+  test("ADR-0020 #136 — the shelf and 我在跑的团 are the asking player's", async () => {
+    const asked: string[] = [];
+    const book = {
+      id: "s1",
+      title: "雾港账本",
+      premise: "会计失踪",
+      system: "coc7",
+      systemLabel: "CoC7",
+      version: 2,
+      updatedAt: "2026-12-17T00:00:00.000Z",
+      visibility: "private" as const,
+      mine: true,
+    };
+    server = await startWebServer({
+      hub: new SceneHub(),
+      humanFor: () => me,
+      onInbound: () => {},
+      newPlayer: () => "p-9",
+      listShelf: (player) => (asked.push(`shelf:${player}`), [book]),
+      listCampaigns: (player) => (asked.push(`campaigns:${player}`), []),
+    });
+    const headers = { cookie: "hp=p-9" };
+    expect(await (await fetch(`${server.url}/api/shelf`, { headers })).json()).toEqual([book]);
+    expect(await (await fetch(`${server.url}/api/campaigns`, { headers })).json()).toEqual([]);
+    expect(asked).toEqual(["shelf:p-9", "campaigns:p-9"]);
+  });
 });
 
 describe("Web substrate — the open gate over HTTP (#67)", () => {
@@ -413,6 +440,7 @@ describe("Web substrate — the open gate over HTTP (#67)", () => {
         roll: noop,
         pause: noop,
         rePrep: noop,
+        openCampaign: noop,
         startGame: createStartGameHandler({
           rosterStore,
           resolveCampaign: () => camp,

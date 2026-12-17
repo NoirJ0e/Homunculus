@@ -3,14 +3,15 @@ import { join } from "node:path";
 import type { CampaignId } from "../../domain/ids.js";
 import type { Scenario } from "../../domain/scenario.js";
 import type { Ledger } from "../../domain/scenario-ledger.js";
-import type {
-  Book,
-  BookVersion,
-  CampaignScenarioStore,
-  LibraryEntry,
-  PrepReport,
-  PrepStatus,
-  ScenarioLibrary,
+import {
+  type Book,
+  type BookVersion,
+  type CampaignScenarioStore,
+  type LibraryEntry,
+  onShelfOf,
+  type PrepReport,
+  type PrepStatus,
+  type ScenarioLibrary,
 } from "../../ports/scenario-store.js";
 import { campaignDir, readJsonFile, writeFileEnsuringDir } from "./layout.js";
 
@@ -64,7 +65,7 @@ export class FileScenarioLibrary implements ScenarioLibrary {
   list(viewer?: string): LibraryEntry[] {
     return this.ids()
       .map((id) => this.get(id))
-      .filter((e): e is LibraryEntry => e !== undefined && visibleTo(e, viewer))
+      .filter((e): e is LibraryEntry => e !== undefined && onShelfOf(e, viewer))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
   get(id: string, version?: number): LibraryEntry | undefined {
@@ -100,10 +101,6 @@ const entryOf = (book: Book, v: BookVersion): LibraryEntry => ({
   ...v,
   title: v.scenario.title,
 });
-
-/** Public books are everyone's; private ones only their owner's. */
-const visibleTo = (b: Book, viewer?: string) =>
-  viewer === undefined || b.visibility === "public" || b.ownerId === viewer;
 
 /**
  * ADR-0020 #135 — move a pre-versioning data dir onto the shelf: each
@@ -206,7 +203,7 @@ export class MemoryScenarioLibrary implements ScenarioLibrary {
   list(viewer?: string) {
     return [...this.books.keys()]
       .map((id) => this.get(id)!)
-      .filter((e) => visibleTo(e, viewer))
+      .filter((e) => onShelfOf(e, viewer))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
   get(id: string, version?: number) {

@@ -36,7 +36,9 @@ import { FileCardWriter, FileCardStore } from "./adapters/store/file-card-store.
 import { FileExceptionStore } from "./adapters/store/file-exception-store.js";
 import { FileTraceSink } from "./adapters/trace/file-trace-sink.js";
 import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
-import { LOBBY, VAULT, type VaultCardView } from "./adapters/web/protocol.js";
+import { LOBBY, VAULT, type ShelfBookView, type VaultCardView } from "./adapters/web/protocol.js";
+import { genesisCampaign } from "./genesis/campaign-genesis.js";
+import type { LibraryEntry } from "./ports/scenario-store.js";
 import { FileCardVault } from "./adapters/store/file-card-vault.js";
 import { FilePlayerStore } from "./adapters/store/file-player-store.js";
 import { createIdentity } from "./runtime/identity.js";
@@ -48,6 +50,7 @@ import {
 } from "./adapters/store/file-scenario-store.js";
 import { createReplyScope } from "./runtime/reply-scope.js";
 import { createRePrepHandler } from "./runtime/commands/re-prep-handler.js";
+import { createOpenCampaignHandler } from "./runtime/commands/open-campaign-handler.js";
 import {
   createPrepCoordinator,
   partyKey,
@@ -449,6 +452,31 @@ const openCardRoom = (room: string): Promise<string> => {
   return Promise.resolve(roomOf(campaignOf(room), card));
 };
 
+/**
+ * ADR-0020 #136 — a campaign opened from a book: the book's system and
+ * setting, the opener owns it and is seated, and the chosen version is copied
+ * in (the campaign keeps it). The bible stays until #138 retires it: the
+ * table still reads its rule system and legality from there.
+ */
+const openFromBook = (owner: string, book: LibraryEntry): CampaignId => {
+  const campaign = campaignId(randomUUID().slice(0, 8));
+  campaignStore.set(
+    campaign,
+    genesisCampaign({
+      premise: book.premise,
+      tone: book.scenario.tone,
+      desiredClimax: "按团本的结局",
+      system: book.system,
+      ...(book.setting.era !== undefined && { era: book.setting.era }),
+      ...(book.setting.levelBand !== undefined && { levelBand: book.setting.levelBand }),
+    }),
+  );
+  metaStore.set(campaign, { ownerId: owner, title: book.title });
+  rosterStore.set(campaign, [{ actorId: actorId(owner), kind: "human", approved: false }]);
+  void prep.start(campaign, { libraryId: book.id, version: book.version });
+  return campaign;
+};
+
 const commandSet = createCommandSet({
   // #34 — open the player's card room, start the assistant, bind room→session.
   createCharacterCard: createCreateCharacterCardHandler({
@@ -612,6 +640,13 @@ const commandSet = createCommandSet({
   }),
   // #33 OPEN GATE — the only way an AIDM room starts.
   // #119 — try a failed prep again.
+  // ADR-0020 #136 — 「用这本开团」 from the shelf.
+  openCampaign: createOpenCampaignHandler({
+    library,
+    open: openFromBook,
+    goto: (campaign) => hub.publish(replyScope.room(), { kind: "goto", campaign, scene: "main" }),
+    reply,
+  }),
   rePrep: createRePrepHandler({
     resolveCampaign,
     isStarted: (event) => dispatcher.isActive(event.channelId),
@@ -773,8 +808,28 @@ const server = await startWebServer(
         shortLabel: s.shortLabel,
         vault: s.capabilities.vault,
       })),
-    listCampaigns: () =>
-      campaignStore.list().map((id) => ({ id, title: metaStore.get(id)?.title ?? id })),
+    // #136 — 「我在跑的团」: the ones this player owns or sits in.
+    listCampaigns: (player) =>
+      campaignStore
+        .list()
+        .filter(
+          (id) =>
+            metaStore.get(id)?.ownerId === player ||
+            (rosterStore.get(id) ?? []).some((e) => e.actorId === actorId(player)),
+        )
+        .map((id) => ({ id, title: metaStore.get(id)?.title ?? id })),
+    listShelf: (player) =>
+      library.list(player).map((b): ShelfBookView => ({
+        id: b.id,
+        title: b.title,
+        premise: b.premise,
+        system: b.system,
+        systemLabel: ruleSystem(b.system).shortLabel,
+        version: b.version,
+        updatedAt: b.updatedAt,
+        visibility: b.visibility,
+        mine: b.ownerId === player,
+      })),
     staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),
   },
   cfg.port,

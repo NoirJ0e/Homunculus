@@ -1,4 +1,3 @@
-import { CampaignList } from "./room/CampaignList.tsx";
 import { ChargenPanel } from "./room/ChargenPanel.tsx";
 import { CheckCard } from "./room/CheckCard.tsx";
 import { Composer } from "./room/Composer.tsx";
@@ -88,7 +87,6 @@ export function Scene({
         }
       />
 
-      {lobby && <CampaignList online={room.online} />}
       {desktop && tablePanel}
       {card && room.drafts?.chargen && (
         <ChargenPanel

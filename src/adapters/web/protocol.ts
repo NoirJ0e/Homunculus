@@ -119,6 +119,23 @@ export interface CampaignState {
 }
 
 /** One row of the lobby's campaign list (GET /api/campaigns). */
+/** ADR-0020 — a book on the player's shelf (GET /api/shelf): what you pick a
+ *  campaign by, without spoilers. */
+export interface ShelfBookView {
+  readonly id: string;
+  readonly title: string;
+  readonly premise: string;
+  readonly system: string;
+  /** The system's short name (「CoC7」). */
+  readonly systemLabel: string;
+  /** Its latest version, and when that was made. */
+  readonly version: number;
+  readonly updatedAt: string;
+  readonly visibility: "public" | "private";
+  /** On the player's own (private) shelf. */
+  readonly mine: boolean;
+}
+
 export interface CampaignSummary {
   readonly id: string;
   readonly title: string;

@@ -24,7 +24,7 @@ export function NewCard({ run }: { run: RunCommand }) {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="w-full rounded bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-hover"
+        className="w-full rounded border border-line px-4 py-2 font-medium hover:bg-hover"
       >
         开一张卡
       </button>

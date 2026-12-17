@@ -8,14 +8,17 @@ import { VAULT } from "../../../src/adapters/web/protocol.ts";
 export function Header({
   home = false,
   lobby = false,
+  title,
   campaign,
   scene,
   online,
   actions,
 }: {
+  /** A page of its own under home (the shelf): its name. */
+  title?: string;
   /** The home page (no way back — it IS home). */
   home?: boolean;
-  /** 找一场团: the campaign list + the concierge. */
+  /** The concierge chat (until the writing assistant replaces it, #137). */
   lobby?: boolean;
   campaign: string;
   scene: string;
@@ -27,12 +30,12 @@ export function Header({
       <h1 className="min-w-0 flex-1 truncate font-semibold tracking-wide">
         {home ? (
           "Homunculus"
-        ) : lobby ? (
+        ) : lobby || title !== undefined ? (
           <>
             <a href="/" className="mr-2 text-subtle hover:text-fg">
               首页
             </a>
-            找一场团
+            {title ?? "自己聊一本"}
           </>
         ) : (
           <>

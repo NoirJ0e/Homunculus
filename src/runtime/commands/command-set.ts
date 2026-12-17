@@ -41,6 +41,8 @@ export interface CommandSetHandlers {
   readonly pause: CommandHandler;
   /** #119 — the owner preps a failed scenario again. */
   readonly rePrep: CommandHandler;
+  /** ADR-0020 #136 — open a campaign from a book on the invoker's shelf. */
+  readonly openCampaign: CommandHandler;
 }
 
 /**
@@ -62,6 +64,8 @@ export function createCommandSet(handlers: CommandSetHandlers): CommandRegistrat
     // #86 — the player's own vault: no campaign, so no roster to check.
     { name: "new-card", scope: "any", handler: handlers.newCard },
     { name: "save-card", scope: "any", handler: handlers.saveCard },
+    // #136 — a new campaign has no roster yet; the shelf is the invoker's own.
+    { name: "open-campaign", scope: "any", handler: handlers.openCampaign },
     // #88 — like 开卡: only a rostered player takes a seat.
     { name: "seat-card", scope: "player", handler: handlers.seatCard },
     { name: "start-game", scope: "owner", handler: handlers.startGame },

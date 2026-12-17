@@ -81,14 +81,12 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await expect(log).toContainText("你说「我举起火把往里走」");
 });
 
-test("找一场团: lists campaigns; chatting with the concierge lands on the new campaign", async ({
-  page,
-}) => {
-  // Home → 找一场团: the campaign list and the concierge.
+test("自己聊一本: chatting with the concierge lands on the new campaign", async ({ page }) => {
+  // Home → 开一场新团 → 自己聊一本 (the concierge until #137's writing assistant).
   await page.goto("/");
-  await page.getByRole("link", { name: "找一场团" }).click();
+  await page.getByRole("link", { name: "开一场新团" }).click();
+  await page.getByRole("link", { name: "自己聊一本" }).click();
   await expect(page).toHaveURL(/\/find$/);
-  await expect(page.getByRole("navigation", { name: "战役" })).toContainText("雾中矿坑");
   await page.getByLabel("你的行动").fill("想跑一个矿坑探险团");
   await page.getByRole("button", { name: "发送" }).click();
   await expect(page).toHaveURL(/\/c\/demo\/s\/main$/);

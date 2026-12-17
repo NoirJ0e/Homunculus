@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { CampaignSummary } from "../../../src/adapters/web/protocol.ts";
 import { scenePath } from "./types.ts";
 
-/** The lobby's existing campaigns; each opens its main scene. Re-fetched
+/** The campaigns this player is in; each opens its main scene. Re-fetched
  *  whenever the room (re)connects: a list asked for while the server was
  *  restarting would otherwise stay missing, leaving only the concierge. */
 export function CampaignList({ online }: { online: boolean }) {
@@ -25,7 +25,7 @@ export function CampaignList({ online }: { online: boolean }) {
   return (
     <nav aria-label="战役" className="border-b border-line-subtle py-3 text-sm">
       {list.length === 0 ? (
-        <p className="text-subtle">还没有战役。和门房聊聊，开第一场团。</p>
+        <p className="text-subtle">还没有在跑的团。</p>
       ) : (
         <ul className="grid gap-2 md:flex md:flex-wrap">
           {list.map((c) => (

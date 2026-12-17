@@ -14,17 +14,20 @@ async function fitsTheScreen(page: Page, input = true) {
   if (input) await expect(page.getByLabel("你的行动")).toBeInViewport();
 }
 
-test("phone: home, 找一场团 and table fit the screen; the drawer opens and closes", async ({
+test("phone: home, the shelf, 自己聊一本 and table fit the screen; the drawer opens and closes", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "开一张卡" })).toBeInViewport();
-  await expect(page.getByRole("link", { name: "找一场团" })).toBeInViewport();
+  await expect(page.getByRole("link", { name: "开一场新团" })).toBeInViewport();
   await page.getByRole("button", { name: "开一张卡" }).click();
   await fitsTheScreen(page, false); // home has no chat input
 
+  await page.goto("/new");
+  await expect(page.getByRole("region", { name: "书架" })).toContainText("雾港账本");
+  await fitsTheScreen(page, false);
+
   await page.goto("/find");
-  await expect(page.getByRole("navigation", { name: "战役" })).toContainText("雾中矿坑");
   await fitsTheScreen(page);
 
   await page.goto("/c/demo/s/main");

@@ -7,6 +7,7 @@ import { roomOf, type Envelope, type SceneHub } from "./scene-hub.js";
 import type {
   CampaignState,
   CampaignSummary,
+  ShelfBookView,
   Inbound,
   ScenarioView,
   Speaker,
@@ -25,7 +26,8 @@ export type { Inbound } from "./protocol.js";
  *   GET  /api/c/:campaign/s/:scene/events   SSE; replays after Last-Event-ID
  *   POST /api/c/:campaign/s/:scene/inbound  { kind: "prose"|"ooc", text } | { kind: "pass" }
  *   POST /api/c/:campaign/s/:scene/command  { name, options? } — a control action
- *   GET  /api/campaigns                      the lobby's campaign list
+ *   GET  /api/campaigns                      the player's campaigns
+ *   GET  /api/shelf                          the books on the player's shelf (ADR-0020)
  *   GET  /api/campaigns/:id                  one campaign's table state (404 if unknown)
  *   GET  /api/cards                          the player's card vault (ADR-0016)
  *   GET  /api/campaigns/:id/scenario         the whole scenario — spoiler owners only (#100)
@@ -57,8 +59,10 @@ export interface WebServerDeps {
   readonly onInbound: (route: Route, inbound: Exclude<Inbound, { kind: "ooc" }>) => void;
   /** Run a control action (the command router in production). Absent → 404. */
   readonly onCommand?: (route: Route, command: Command) => Promise<void>;
-  /** The lobby's campaign list. Absent → empty. */
-  readonly listCampaigns?: () => readonly CampaignSummary[];
+  /** The campaigns this player is in (owner or seated). Absent → empty. */
+  readonly listCampaigns?: (player: string) => readonly CampaignSummary[];
+  /** ADR-0020 — the books on this player's shelf (GET /api/shelf). Absent → empty. */
+  readonly listShelf?: (player: string) => readonly ShelfBookView[];
   /** One campaign's table state; undefined → 404. */
   readonly campaignState?: (campaign: CampaignId, player: string) => CampaignState | undefined;
   /** #100 — the whole scenario for a spoiler owner; "blind" = not theirs to
@@ -172,7 +176,11 @@ export function startWebServer(
     }
     if (rawPath === "/api/campaigns" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json" });
-      return void res.end(JSON.stringify(deps.listCampaigns?.() ?? []));
+      return void res.end(JSON.stringify(deps.listCampaigns?.(player) ?? []));
+    }
+    if (rawPath === "/api/shelf" && req.method === "GET") {
+      res.writeHead(200, { "content-type": "application/json" });
+      return void res.end(JSON.stringify(deps.listShelf?.(player) ?? []));
     }
     if (rawPath === "/api/systems" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json" });

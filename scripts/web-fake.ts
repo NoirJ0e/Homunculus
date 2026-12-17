@@ -191,6 +191,20 @@ const server = await startWebServer(
         vault: s.capabilities.vault,
       })),
     listCampaigns: () => [{ id: camp, title: "雾中矿坑" }],
+    // ADR-0020 #136 — the shelf: one book; 「用这本开团」 lands on the demo campaign.
+    listShelf: () => [
+      {
+        id: "s1",
+        title: "雾港账本",
+        premise: "会计失踪，账本上全是不该有的名字",
+        system: "coc7",
+        systemLabel: "CoC7",
+        version: 2,
+        updatedAt: "2026-12-17T00:00:00.000Z",
+        visibility: "private" as const,
+        mine: true,
+      },
+    ],
     // #100 — the demo owner chose spoilers: the fixture scenario, one clue found.
     scenarioView: (c) =>
       c === camp
@@ -243,6 +257,8 @@ const server = await startWebServer(
         threadId: cmdRoom,
       };
       if (cmd.name === "new-card") return newCard(event);
+      if (cmd.name === "open-campaign")
+        return void hub.publish(cmdRoom, { kind: "goto", campaign: camp, scene });
       if (cmd.name === "save-card") return saveCard(event);
       if (cmd.name === "seat-card") return seatCard(event);
       if (cmd.name === "create-character-card") {

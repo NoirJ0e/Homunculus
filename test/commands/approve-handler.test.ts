@@ -84,6 +84,7 @@ describe("approve handler (/批准)", () => {
         roll: async () => {},
         pause: async () => {},
         rePrep: async () => {},
+        openCampaign: async () => {},
       }),
       { isOwner: () => false, inRoster: () => true },
     );
@@ -116,6 +117,7 @@ describe("approve handler (/批准)", () => {
         roll: async () => {},
         pause: async () => {},
         rePrep: async () => {},
+        openCampaign: async () => {},
       }),
       { isOwner: () => true, inRoster: () => true },
     );
