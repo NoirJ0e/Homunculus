@@ -39,8 +39,6 @@ export interface CommandSetHandlers {
   readonly roll: CommandHandler;
   /** Any seated player pauses the table → held session (#55). */
   readonly pause: CommandHandler;
-  /** #119 — the owner preps a failed scenario again. */
-  readonly rePrep: CommandHandler;
   /** ADR-0020 #136 — open a campaign from a book on the invoker's shelf. */
   readonly openCampaign: CommandHandler;
   /** ADR-0020 #137 — write a failed book again. */
@@ -73,7 +71,6 @@ export function createCommandSet(handlers: CommandSetHandlers): CommandRegistrat
     // #88 — like 开卡: only a rostered player takes a seat.
     { name: "seat-card", scope: "player", handler: handlers.seatCard },
     { name: "start-game", scope: "owner", handler: handlers.startGame },
-    { name: "re-prep", scope: "owner", handler: handlers.rePrep },
     { name: "approve", scope: "owner", handler: handlers.approve },
     // "any" (not "owner") so it can BOOTSTRAP ownership: owner-scoped commands
     // need a stored owner, but the owner is only recorded BY set-roster — a

@@ -3,7 +3,7 @@ import { ISOLATED } from "./run-query.js";
 
 /**
  * stream-input.ts — a pushed-string → `AsyncIterable<SDKUserMessage>` adapter for
- * the SDK's STREAMING-INPUT mode (the conversational concierge + card-creation
+ * the SDK's STREAMING-INPUT mode (the conversational writing-assistant + card-creation
  * runners pass `prompt: channel.iterable` to `query()`).
  *
  * It is a single-consumer async queue: `push(text)` enqueues a user turn; the
@@ -71,7 +71,7 @@ export class StreamInputChannel {
 export type ConversationOptions = NonNullable<Parameters<typeof query>[0]["options"]>;
 
 /**
- * A long-lived conversational agent fed by pushed lines (the concierge, the
+ * A long-lived conversational agent fed by pushed lines (the writing assistant, the
  * card assistant): its messages, a way to say something to it, and to end it.
  */
 export function openConversation(options: ConversationOptions): {

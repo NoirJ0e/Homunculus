@@ -79,12 +79,8 @@ describe("a campaign keeps the version it opened with", () => {
     const prep = createPrepCoordinator({
       library,
       store,
-      quickPrep: async () => undefined,
       adapt: async (master) => (adaptedFrom.push(master.title), master),
       announce: () => {},
-      ownerOf: () => "player",
-      newId: () => "x",
-      now: later,
     });
     library.add(bookOf("s1", "雾港账本"), { scenario: SCENARIO });
     return { library, store, prep, adaptedFrom };
@@ -92,7 +88,7 @@ describe("a campaign keeps the version it opened with", () => {
 
   test("a new version of the book doesn't reach a campaign already open", async () => {
     const h = setup();
-    await h.prep.start(camp, { libraryId: "s1" });
+    h.prep.start(camp, { libraryId: "s1" });
     expect(h.store.status(camp)).toMatchObject({ state: "ready", from: "s1", version: 1 });
     h.library.revise("s1", { scenario: V2 });
     // Tailoring to the table starts from the campaign's version, not the latest.
@@ -102,37 +98,14 @@ describe("a campaign keeps the version it opened with", () => {
     expect(h.store.scenario(camp)?.title).toBe("雾港账本");
   });
 
-  test("a campaign opened now gets the latest, or the version asked for", async () => {
+  test("a campaign opened now gets the latest, or the version asked for", () => {
     const h = setup();
     h.library.revise("s1", { scenario: V2 });
-    await h.prep.start(camp, { libraryId: "s1" });
+    h.prep.start(camp, { libraryId: "s1" });
     expect(h.store.status(camp)).toMatchObject({ version: 2, title: "雾港账本（勘误版）" });
     const old = campaignId("c2");
-    await h.prep.start(old, { libraryId: "s1", version: 1 });
+    h.prep.start(old, { libraryId: "s1", version: 1 });
     expect(h.store.status(old)).toMatchObject({ version: 1, title: "雾港账本" });
-  });
-
-  test("a book written for a campaign goes on its owner's private shelf", async () => {
-    const library = new MemoryScenarioLibrary();
-    const store = new MemoryCampaignScenarioStore();
-    const prep = createPrepCoordinator({
-      library,
-      store,
-      quickPrep: async () => SCENARIO,
-      announce: () => {},
-      ownerOf: () => "p7",
-      newId: () => "new",
-      now: later,
-    });
-    await prep.start(camp, { seed: { premise: "钢琴师失踪", tone: "t", desiredClimax: "c" } });
-    expect(library.get("new")).toMatchObject({
-      version: 1,
-      system: "coc7",
-      ownerId: "p7",
-      visibility: "private",
-      premise: "钢琴师失踪",
-    });
-    expect(store.status(camp)).toMatchObject({ from: "new", version: 1 });
   });
 });
 

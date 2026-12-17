@@ -220,12 +220,8 @@ describe("coordinator — adapt the campaign's copy", () => {
     const prep = createPrepCoordinator({
       library,
       store,
-      quickPrep: async () => undefined,
       adapt: async (master, party) => (seen.push([master.title, party.length]), result),
       announce: (_c, t) => void told.push(t),
-      ownerOf: () => "player",
-      newId: () => "x",
-      now: () => new Date(0),
     });
     return { store, told, prep, seen };
   }

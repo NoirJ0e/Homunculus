@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { buildStagePrompt, FULL_PREP_STAGES } from "../src/adapters/agent-sdk/full-prep-plan.js";
 import { prepTools } from "../src/adapters/agent-sdk/prep-mcp.js";
-import { buildConciergePrompt } from "../src/adapters/agent-sdk/concierge-prompt.js";
 import { ScenarioPrep } from "../src/runtime/scenario-prep.js";
 
 // ADR-0017 / #99 — full prep: a relay of specialists on one draft.
@@ -57,12 +56,6 @@ describe("the relay", () => {
       "【刁民红队的问题清单】\n1. 管家是独木桥",
     );
   });
-});
-
-test("the concierge offers quick or full", () => {
-  const p = buildConciergePrompt();
-  expect(p).toContain("「快速」还是「完整」");
-  expect(p).toContain("prepMode");
 });
 
 describe("#103 the red team as a swarm", () => {

@@ -69,7 +69,7 @@ test("note_fact persists through the store and shows in the situation view", asy
 });
 
 test("the DM is told to write its improvisations down", () => {
-  expect(buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [], scenario: true })).toContain(
+  expect(buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [] })).toContain(
     "note_fact(on, text)",
   );
 });

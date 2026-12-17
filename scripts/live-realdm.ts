@@ -29,7 +29,8 @@ import { createSoul, type Soul } from "../src/domain/soul.js";
 import type { RosterStore } from "../src/ports/roster-store.js";
 import type { SoulStore } from "../src/ports/soul-store.js";
 import type { CharacterSheet } from "../src/ports/card-store.js";
-import type { CampaignBible } from "../src/domain/campaign.js";
+import { MemoryCampaignScenarioStore } from "../src/adapters/store/file-scenario-store.js";
+import { SCENARIO } from "../test/fixtures/scenario.js";
 import type { TraceEvent } from "../src/ports/trace-sink.js";
 import { ExactSkillResolver, JevSkillResolver } from "../src/adapters/skills/skill-resolvers.js";
 import { useAgentModel } from "../src/adapters/agent-sdk/sdk-runner.js";
@@ -108,54 +109,25 @@ async function main(): Promise<void> {
   const watch = await startWatch("realdm", channelId);
   step(`🟢 旁观页 ${watch.url}\n`);
 
-  const bible: CampaignBible = {
-    secretTruth: "黑皮书是邪典；偷书人是曹德远昔日学徒，已被书侵蚀。",
-    system: "coc7",
-    tone: "克系恐怖",
-    levelBand: [1, 1],
-    milestones: [
-      {
-        id: "m1",
-        goal: "勘验委托人的物证",
-        enterCue: "白鹤阁茶馆密谈：失窃的无名黑皮书+暴毙书童",
-        scenes: [S(channelId)],
-        triggers: [],
-        branchPoints: [],
-      },
-      {
-        id: "m2",
-        goal: "查验书童尸体",
-        enterCue: "停尸间",
-        scenes: [S(channelId)],
-        triggers: [],
-        branchPoints: [],
-      },
-      {
-        id: "m3",
-        goal: "勘查被破的书房暗格",
-        enterCue: "曹宅书房",
-        scenes: [S(channelId)],
-        triggers: [],
-        branchPoints: [],
-      },
-    ],
-    npcs: [],
-    worldClocks: [],
-    bespokeRules: {},
-  };
+  // The DM runs a scenario (ADR-0020): the test fixture's 《雾港账本》.
+  const camp = campaignId("realdm");
+  const scenarioStore = new MemoryCampaignScenarioStore();
+  scenarioStore.setScenario(camp, SCENARIO);
 
   // The PRODUCTION opening recipe — per-NPC agents, trace taps, Web substrate,
   // Referee, DM prompt — with this script only supplying the stores, the watch
   // page, and the dice.
   const table = assembleTable({
     scene: S(channelId),
-    campaign: campaignId("realdm"),
+    campaign: camp,
     rosterStore,
     soulStore,
     humanSeat: "none",
     makeSubstrate: watch.makeSubstrate,
     dice: new BcdiceDice(new FakeCardStore(sheets), new LibBcdiceEvaluator()),
-    bible,
+    system: "coc7",
+    scenario: SCENARIO,
+    scenarioStore,
     npcTimeout: { timeoutMs: 60_000, maxAttempts: 2, totalBudgetMs: 130_000 },
     traceSink: sink,
     runId,
@@ -178,6 +150,7 @@ async function main(): Promise<void> {
       systemPrompt: table.systemPrompt,
       system: "coc7",
       skills: { system: "coc7", resolver },
+      scenario: table.scenario!,
     })) {
       msgs += 1;
       tapAidm?.(msg);
@@ -193,9 +166,7 @@ async function main(): Promise<void> {
   } catch (e) {
     step(`\n💥 DM query 抛错：${(e as Error)?.stack ?? String(e)}`);
   }
-  step(
-    `\nDM stream 消息数=${msgs}；里程碑游标=${table.referee.cursorState()?.currentMilestone ?? "<done>"}`,
-  );
+  step(`\nDM stream 消息数=${msgs}`);
 
   step(`📨 场景实际消息条数=${watch.postCount()}`);
   await watch.close();

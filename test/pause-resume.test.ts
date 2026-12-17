@@ -4,7 +4,7 @@
  * Covers: "serialize → reload → state equivalent" via the pure
  * `referee.snapshot()` / `referee.restore(snapshot)` seam (no real substrate,
  * no fs). The key invariant: after a barrier hold the engine's playable state
- * (scene membership, full log, pending checks, cursor, clocks) is captured in
+ * (scene membership, full log, pending checks) is captured in
  * a plain serializable object and can be restored into a fresh Referee to
  * continue from the same beat.
  */
@@ -13,7 +13,6 @@ import { actorId, sceneId } from "../src/domain/ids.js";
 import { Referee } from "../src/engine/referee.js";
 import { FakeSubstrate } from "../src/adapters/memory/fake-substrate.js";
 import type { HumanInboxPort } from "../src/ports/human-inbox.js";
-import type { CampaignBible } from "../src/domain/campaign.js";
 
 // ---------------------------------------------------------------------------
 // Test fixtures
@@ -42,40 +41,6 @@ function scriptedInbox(
     },
   };
 }
-
-// ---------------------------------------------------------------------------
-// A minimal campaign bible used in cursor/clock tests
-// ---------------------------------------------------------------------------
-
-const bible: CampaignBible = {
-  secretTruth: "the butler did it",
-  system: "coc7",
-  tone: "horror",
-  levelBand: [1, 5],
-  milestones: [
-    {
-      id: "m1",
-      goal: "discover the body",
-      enterCue: "A scream...",
-      scenes: [],
-      triggers: [],
-      branchPoints: [],
-    },
-    {
-      id: "m2",
-      goal: "confront the butler",
-      enterCue: "The truth...",
-      scenes: [],
-      triggers: [],
-      branchPoints: [],
-    },
-  ],
-  npcs: [],
-  worldClocks: [
-    { id: "clock:doom", name: "Doom Clock", segments: ["calm", "tense", "imminent", "fired"] },
-  ],
-  bespokeRules: {},
-};
 
 // ---------------------------------------------------------------------------
 // Tests — RED first, then green once snapshot()/restore() exist
@@ -136,29 +101,6 @@ describe("#41 pause/resume — pure engine snapshot seam", () => {
     expect(snap.pendingChecks).toHaveLength(2);
     expect(snap.pendingChecks).toContainEqual({ actor: alice, skill: "侦查", difficulty: "困难" });
     expect(snap.pendingChecks).toContainEqual({ actor: bob, skill: "聆听" });
-  });
-
-  test("milestone cursor state is captured in the snapshot", () => {
-    const substrate = new FakeSubstrate();
-    const referee = new Referee({ aidmId: aidm, substrate, campaign: bible });
-
-    referee.advanceMilestone(); // m1 → m2
-
-    const snap = referee.snapshot();
-    expect(snap.cursor).toMatchObject({
-      currentMilestone: "m2",
-      completed: ["m1"],
-    });
-  });
-
-  test("world clock positions are captured in the snapshot", () => {
-    const substrate = new FakeSubstrate();
-    const referee = new Referee({ aidmId: aidm, substrate, campaign: bible });
-
-    referee.advanceClock("clock:doom"); // position 0 → 1
-
-    const snap = referee.snapshot();
-    expect(snap.clocks).toContainEqual(expect.objectContaining({ id: "clock:doom", position: 1 }));
   });
 
   test("pause barrier state is captured in the snapshot after a held await", async () => {
@@ -234,35 +176,24 @@ describe("#41 pause/resume — pure engine snapshot seam", () => {
     expect(snap2.pendingChecks).toEqual(snap.pendingChecks);
   });
 
-  test("snapshot → restore → restored referee preserves milestone cursor", () => {
-    const substrate = new FakeSubstrate();
-    const referee = new Referee({ aidmId: aidm, substrate, campaign: bible });
-    referee.advanceMilestone();
+  test("a snapshot from before ADR-0020 still restores (its spine cursor/clocks are ignored)", async () => {
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate: new FakeSubstrate(),
+      scenes: { [tavern]: [alice] },
+    });
+    await referee.narrate(tavern, "旧存档。");
+    const old = {
+      ...referee.snapshot(),
+      cursor: { currentMilestone: "m2", completed: ["m1"], discoveredLeads: [] },
+      clocks: [{ id: "doom", name: "Doom", segments: ["a", "b"], position: 1, hidden: true }],
+    };
+    const parsed = JSON.parse(JSON.stringify(old)) as ReturnType<Referee["snapshot"]>;
 
-    const snap = referee.snapshot();
-    const substrate2 = new FakeSubstrate();
-    const referee2 = Referee.restore(
-      { aidmId: aidm, substrate: substrate2, campaign: bible },
-      snap,
-    );
+    const referee2 = Referee.restore({ aidmId: aidm, substrate: new FakeSubstrate() }, parsed);
 
-    expect(referee2.cursorState()).toEqual(referee.cursorState());
-  });
-
-  test("snapshot → restore → restored referee preserves world clock positions", () => {
-    const substrate = new FakeSubstrate();
-    const referee = new Referee({ aidmId: aidm, substrate, campaign: bible });
-    referee.advanceClock("clock:doom");
-    referee.advanceClock("clock:doom");
-
-    const snap = referee.snapshot();
-    const substrate2 = new FakeSubstrate();
-    const referee2 = Referee.restore(
-      { aidmId: aidm, substrate: substrate2, campaign: bible },
-      snap,
-    );
-
-    expect(referee2.clockDmView("clock:doom")).toEqual(referee.clockDmView("clock:doom"));
+    expect(referee2.fullLog()).toEqual(referee.fullLog());
+    expect(referee2.snapshot()).toEqual(referee.snapshot());
   });
 
   test("snapshot is JSON-round-trippable (all fields survive JSON.stringify/parse)", async () => {
@@ -274,7 +205,6 @@ describe("#41 pause/resume — pure engine snapshot seam", () => {
       humanInbox: silentInbox,
       roster,
       scenes: { [tavern]: [alice] },
-      campaign: bible,
     });
 
     await referee.narrate(tavern, "测试序列化。");
@@ -287,10 +217,7 @@ describe("#41 pause/resume — pure engine snapshot seam", () => {
 
     // Restore from a JSON-round-tripped snapshot — should be equivalent.
     const substrate2 = new FakeSubstrate();
-    const referee2 = Referee.restore(
-      { aidmId: aidm, substrate: substrate2, campaign: bible },
-      parsed,
-    );
+    const referee2 = Referee.restore({ aidmId: aidm, substrate: substrate2 }, parsed);
 
     expect(referee2.fullLog()).toEqual(referee.fullLog());
     expect(referee2.membersOf(tavern)).toEqual(expect.arrayContaining([alice]));

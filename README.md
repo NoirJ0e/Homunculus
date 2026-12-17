@@ -1,6 +1,6 @@
 # Homunculus
 
-A local AI tabletop runner: a deterministic engine/referee plus generative agents (an AIDM narrator + AI teammates), played in the browser. One process, one local player — campaigns are chatted into existence by the concierge, and a **command-driven character-card lifecycle** (ADR-0012) carries play from genesis to the opening scene. The page is a Web SPA (ADR-0014; Discord was the substrate until 2026-12).
+A local AI tabletop runner: a deterministic engine/referee plus generative agents (an AIDM narrator + AI teammates), played in the browser. One process, one local player — a campaign is opened from a book on the shelf (ADR-0020; the writing assistant chats new books onto it), and a **command-driven character-card lifecycle** (ADR-0012) carries play from there to the opening scene. The page is a Web SPA (ADR-0014; Discord was the substrate until 2026-12).
 
 See `CONTEXT.md` for the domain model and `docs/adr/` for the decisions.
 
@@ -35,7 +35,7 @@ npm run e2e               # Playwright smoke against the fake DM (needs vp build
 | `DATA_DIR` | optional | File-store root (default `./data`, gitignored). |
 | `OPENROUTER_KEY` | optional | Check-name judge (ADR-0015, TypeSafe Jev): maps a non-standard check name (目击) to the standard entry (侦查). Unset → exact standard names only; others are refused with the list. |
 | `AGENT_MODEL` | optional | Model every agent runs on (DM, NPCs, assistants, verifier). Default `claude-sonnet-5-5`. Use full ids: the SDK default and the `sonnet` alias are still claude-sonnet-4-6, which writes look-alike-character typos into long Chinese text. |
-| `PREP_MODEL` | optional | Scenario-prep model (ADR-0017). Default `claude-opus-5-5`: prep runs once per campaign and is the core of the game. |
+| `PREP_MODEL` | optional | Scenario-prep model (ADR-0017). Default `claude-opus-5-5`: it writes each book and adapts it to each table — the core of the game. |
 
 The server binds loopback by default and has no auth — it is a single-player app.
 
@@ -50,12 +50,12 @@ Set `HOST` to the machine's Tailscale IP (`tailscale ip -4`, a `100.x` address) 
 
 ## The command-driven lifecycle (ADR-0012)
 
-Control flow lives in **commands** (deterministic, never inferred by a model); free text is fed only to the agent bound to that room (concierge chat, open-card chat, or IC narration). The flow a session walks through:
+Control flow lives in **commands** (deterministic, never inferred by a model); free text is fed only to the agent bound to that room (writing-assistant chat, open-card chat, or IC narration). The flow a session walks through:
 
-1. **Genesis** — the concierge chats out a campaign and registers it.
+1. **`open-campaign`** — open a campaign from a book on your shelf (ADR-0020); its version is copied in.
 2. **`set-roster`** *(owner)* — declare the party. Records the owner + one unapproved seat per player.
 3. **`create-character-card`** *(player)* — opens the player's card room and an open-card assistant; the room's free text routes to that session.
-4. **`verify-card`** *(player)* — runs the stateful 审卡反馈环: the **provenance-agnostic verifier** adjudicates the card against the campaign's authoritative legality (bible knobs + owner-approved exceptions only — never `secretTruth`, never prose-approval claims), posts feedback, and on a PASS **binds** the card (soul saved + sheet written + roster marked approved).
+4. **`verify-card`** *(player)* — runs the stateful 审卡反馈环: the **provenance-agnostic verifier** adjudicates the card against the campaign's authoritative legality (the book's system and setting + owner-approved exceptions only — never the scenario's secrets, never prose-approval claims), posts feedback, and on a PASS **binds** the card (soul saved + sheet written + roster marked approved).
 5. **`approve <项>`** *(owner)* — writes a sanctioned exception (the *sole* exception authority the verifier reads).
 6. **`add-ai-seat`** *(owner)* — adds an AI teammate seat that walks the **same** create → verify → bind path, with a capped automated revise loop.
 7. **`start-game`** *(owner)* — the open gate. Spawns the AIDM only when every roster seat is approved (otherwise reports who's missing). A scene never auto-starts on a plain message.
@@ -69,7 +69,7 @@ The verifier and the AI-seat reviser are real one-shot `query()` calls (`src/ada
 
 ```
 data/campaigns/<campaignId>/
-  bible.json        # CampaignBible (incl. AIDM-private secretTruth)
+  bible.json        # CampaignSetup: the book's system + setting (ADR-0020)
   exceptions.json   # owner /approve exceptions
   roster.json       # explicit roster + per-seat approval state
   souls/<actorId>.json    # narrative persona / memory (SoulStore)

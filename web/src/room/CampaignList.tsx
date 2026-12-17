@@ -4,7 +4,7 @@ import { scenePath } from "./types.ts";
 
 /** The campaigns this player is in; each opens its main scene. Re-fetched
  *  whenever the room (re)connects: a list asked for while the server was
- *  restarting would otherwise stay missing, leaving only the concierge. */
+ *  restarting would otherwise stay missing, leaving only the writing assistant. */
 export function CampaignList({ online }: { online: boolean }) {
   const [list, setList] = useState<readonly CampaignSummary[]>();
   useEffect(() => {

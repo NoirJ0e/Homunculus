@@ -31,7 +31,6 @@ import { createSoul, type Soul } from "../src/domain/soul.js";
 import type { RosterStore } from "../src/ports/roster-store.js";
 import type { SoulStore } from "../src/ports/soul-store.js";
 import type { CharacterSheet } from "../src/ports/card-store.js";
-import type { CampaignBible } from "../src/domain/campaign.js";
 import type { Scenario } from "../src/domain/scenario.js";
 import { EMPTY_LEDGER, liveCarriers } from "../src/domain/scenario-ledger.js";
 import { MemoryCampaignScenarioStore } from "../src/adapters/store/file-scenario-store.js";
@@ -125,16 +124,6 @@ async function main(): Promise<void> {
 
   const store = new MemoryCampaignScenarioStore();
   store.setScenario(camp, scenario);
-  const bible: CampaignBible = {
-    secretTruth: "",
-    system: "coc7",
-    tone: scenario.tone,
-    levelBand: [1, 1],
-    milestones: [],
-    npcs: [],
-    worldClocks: [],
-    bespokeRules: {},
-  };
   const table = assembleTable({
     scene,
     campaign: camp,
@@ -144,7 +133,7 @@ async function main(): Promise<void> {
     makeSubstrate: watch.makeSubstrate,
     dice: new BcdiceDice(new FakeCardStore(sheets), new LibBcdiceEvaluator()),
     cards: new FakeCardStore(sheets),
-    bible,
+    system: "coc7",
     scenario,
     scenarioStore: store,
     npcTimeout: { timeoutMs: 60_000, maxAttempts: 2, totalBudgetMs: 130_000 },
@@ -165,7 +154,7 @@ async function main(): Promise<void> {
         systemPrompt: table.systemPrompt,
         system: "coc7",
         skills: { system: "coc7", resolver: new ExactSkillResolver() },
-        ...(table.scenario && { scenario: table.scenario }),
+        scenario: table.scenario!,
         ...(session !== undefined && { resume: session }),
       })) {
         session = sessionIdOf(msg) ?? session;

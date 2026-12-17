@@ -33,8 +33,6 @@ const minimalSnapshot: RefereeSnapshot = {
   sceneMembership: {},
   sceneLog: [],
   pendingChecks: [],
-  cursor: null,
-  clocks: [],
   pauseState: null,
 };
 
@@ -43,16 +41,6 @@ const richSnapshot: RefereeSnapshot = {
   sceneMembership: { [tavern]: [alice] },
   sceneLog: [{ sceneId: tavern, actorId: aidm, prose: "夜风灌进酒馆。" }],
   pendingChecks: [{ actor: alice, skill: "侦查", difficulty: "困难" }],
-  cursor: { currentMilestone: "m2", completed: ["m1"], discoveredLeads: ["line:key"] },
-  clocks: [
-    {
-      id: "clock:doom",
-      name: "Doom Clock",
-      segments: ["calm", "tense", "fired"],
-      position: 1,
-      hidden: true,
-    },
-  ],
   pauseState: {
     sceneId: tavern,
     aidmId: aidm,
@@ -73,7 +61,7 @@ describe("#41 FilePauseStore", () => {
     expect(loaded).toEqual(minimalSnapshot);
   });
 
-  test("save→load round-trips a rich snapshot (membership, log, checks, cursor, clocks, pause)", () => {
+  test("save→load round-trips a rich snapshot (membership, log, checks, pause)", () => {
     new FilePauseStore(dataDir).save(camp, richSnapshot);
     const loaded = new FilePauseStore(dataDir).load(camp);
     expect(loaded).toEqual(richSnapshot);

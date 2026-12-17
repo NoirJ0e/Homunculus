@@ -40,7 +40,7 @@ export interface VerifyCardDeps {
   readonly startVerifierLlm: (threadId: string) => CardVerifierLlm;
   /** Read the card under review NOW (live: the open-card session's drafts). */
   readonly readCard: (event: CommandEvent) => VerifiableCard;
-  /** Read the campaign's authoritative legality NOW (bible knobs + exceptions). */
+  /** Read the campaign's authoritative legality NOW (setup knobs + exceptions). */
   readonly readLegality: (event: CommandEvent) => CampaignLegality;
   /** The campaign's soul store (souls are per campaign, ADR-0012). */
   readonly soulStoreFor: (campaign: CampaignId) => SoulStore;

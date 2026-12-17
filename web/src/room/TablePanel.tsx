@@ -78,13 +78,7 @@ export function TablePanel({
         {state.prep && (
           // ADR-0017 — the scenario's prep. Title only: the rest is the DM's.
           <p aria-label="团本" className="mt-2">
-            {state.prep.state === "prepping" ? (
-              <span className="text-warning">
-                团本：{state.prep.mode === "full" ? "完整备团" : "备团"}中
-                {state.prep.stage && `——${state.prep.stage}`}
-                <span className="animate-pulse">…</span>（可以先开卡）
-              </span>
-            ) : state.prep.state === "adapting" ? (
+            {state.prep.state === "adapting" ? (
               <span className="text-warning">
                 团本：《{state.prep.title}》按这桌的卡改编中<span className="animate-pulse">…</span>
               </span>
@@ -94,27 +88,9 @@ export function TablePanel({
                 {state.prep.adaptedFor && !state.prep.unadapted && "（已按这桌改编）"}
               </span>
             ) : (
-              <span className="text-danger">团本：备团失败——{state.prep.reason}</span>
-            )}
-            {/* #119 — a failed prep is not the end: the owner tries again. */}
-            {state.prep.state === "failed" && state.isOwner && !state.started && (
-              <span className="ml-2 inline-flex gap-2">
-                <button
-                  className={button}
-                  disabled={!!busy}
-                  onClick={() => void act("重新备团", "re-prep")}
-                >
-                  重新备团
-                </button>
-                {state.prep.retry?.mode === "full" && (
-                  <button
-                    className={button}
-                    disabled={!!busy}
-                    onClick={() => void act("重新备团", "re-prep", { mode: "quick" })}
-                  >
-                    改用快速备团
-                  </button>
-                )}
+              // ADR-0020 — nothing to retry: a new campaign from the shelf is the way out.
+              <span className="text-danger">
+                团本：备团失败——{state.prep.reason}回首页从书架选一本，开一场新团。
               </span>
             )}
             {state.spoiler && state.prep.state === "ready" && (

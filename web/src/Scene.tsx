@@ -14,7 +14,7 @@ import { ThemeToggle } from "./ThemeToggle.tsx";
 import { useIsDesktop } from "./useIsDesktop.ts";
 
 /**
- * A room's page. `lobby` = the concierge chat (+ campaign list); a `card-…` scene
+ * A room's page. `lobby` = the writing-assistant chat (+ campaign list); a `card-…` scene
  * is the player's card room (assistant chat + live draft + 审卡); else the table.
  * Data flow lives in `useRoom`; this only assembles the regions. Below `md` the
  * table's tools (party, owner controls, scenes, free roll, 开卡, theme) move into

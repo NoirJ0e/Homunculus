@@ -9,7 +9,7 @@
  * --vault: a card made outside any campaign (ADR-0016) — no tone, era asked.
  */
 import { actorId, campaignId } from "../src/domain/ids.js";
-import type { CampaignBible } from "../src/domain/campaign.js";
+import type { CampaignSetup } from "../src/domain/campaign.js";
 import { makeCardCreationAssistant } from "../src/composition/runners.js";
 import { Coc7Chargen } from "../src/runtime/coc7-chargen.js";
 import {
@@ -24,7 +24,7 @@ import { useAgentModel } from "../src/adapters/agent-sdk/sdk-runner.js";
 useAgentModel(process.env.AGENT_MODEL || "claude-sonnet-5-5");
 
 const ROOM = "sample/card-player";
-const bible = { system: "coc7", tone: "1920 年代上海租界，克系悬疑" } as CampaignBible;
+const setup: CampaignSetup = { system: "coc7", tone: "1920 年代上海租界，克系悬疑" };
 const inVault = process.argv.includes("--vault");
 const table = new CardCreationSessionTable();
 let replies = 0;
@@ -39,7 +39,7 @@ const assistant = makeCardCreationAssistant({
     const session = table.get(room);
     return session && { session, system: "coc7" };
   },
-  bibleFor: () => (inVault ? undefined : bible),
+  setupFor: () => (inVault ? undefined : setup),
   onError: (where, e) => console.error(where, e),
 });
 const deliver = assistant.start(ROOM, inVault ? undefined : campaignId("sample"));
@@ -107,7 +107,7 @@ if (d.soul && d.sheet && snap.missing.length === 0) {
   console.log(renderCard(card));
   const v = await createCardVerifierLlm().adjudicate(card, {
     system: "coc7",
-    tone: bible.tone,
+    tone: setup.tone,
     bespokeRules: {},
     exceptions: [],
   });

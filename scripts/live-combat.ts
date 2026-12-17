@@ -21,7 +21,6 @@ import { LibBcdiceEvaluator } from "../src/adapters/dice/bcdice-evaluator.js";
 import { FakeCardStore } from "../src/adapters/memory/fake-card-store.js";
 import { createSoul, type Soul } from "../src/domain/soul.js";
 import type { CharacterSheet } from "../src/ports/card-store.js";
-import type { CampaignBible } from "../src/domain/campaign.js";
 
 const AIDM = A("aidm");
 const BROM = A("npc-brom");
@@ -88,42 +87,6 @@ async function main(): Promise<void> {
   // (DungeonsAndDragons5 `AT±mod>=AC`), never before exercised live.
   const dice = new BcdiceDice(cards, new LibBcdiceEvaluator());
 
-  const bible: CampaignBible = {
-    secretTruth: "地窖下的食尸鬼是被走私商人囚养的看门畜，笼锁早已锈穿。",
-    system: "dnd5e",
-    tone: "低魔奇幻冒险",
-    levelBand: [3, 3],
-    milestones: [
-      {
-        id: "m1",
-        goal: "察觉伏击",
-        enterCue: "商队地窖取货",
-        scenes: [scene],
-        triggers: [],
-        branchPoints: [],
-      },
-      {
-        id: "m2",
-        goal: "击退第一只食尸鬼",
-        enterCue: "接战",
-        scenes: [scene],
-        triggers: [],
-        branchPoints: [],
-      },
-      {
-        id: "m3",
-        goal: "解决第二只食尸鬼",
-        enterCue: "收尾",
-        scenes: [scene],
-        triggers: [],
-        branchPoints: [],
-      },
-    ],
-    npcs: [],
-    worldClocks: [],
-    bespokeRules: {},
-  };
-
   // arch-C1: the table comes from the PRODUCTION assembleTable recipe.
   const table = assembleTable({
     scene,
@@ -138,7 +101,7 @@ async function main(): Promise<void> {
     makeSubstrate: watch.makeSubstrate,
     dice,
     cards,
-    bible,
+    system: "dnd5e",
     npcTimeout: { timeoutMs: 60_000, maxAttempts: 2, totalBudgetMs: 130_000 },
     onError: (w, e) => step(`⚠ ${w}: ${String(e)}`),
   });
@@ -177,10 +140,6 @@ async function main(): Promise<void> {
     else step(`▶ 点名 ${NAME[actor]} → 拒绝(${(r as { reason: string }).reason}) · ${left}`);
     return r;
   };
-  const advance = (): void => {
-    ref.advanceMilestone();
-    step(`✅ 推进里程碑 → 当前：${ref.cursorState()?.currentMilestone ?? "<战斗结束>"}`);
-  };
 
   // ── 一场地窖遭遇战：AR 察觉 ×1 + AT 攻击 ×2（AC 13 / 15） ────────────────────
   const results: Array<{ label: string; detail: string; success: boolean }> = [];
@@ -205,7 +164,6 @@ async function main(): Promise<void> {
       ? "凯拉的箭已经搭上弦——两只灰皮食尸鬼的轮廓在她眼里纤毫毕现：一只蹲在货箱顶，一只正贴着墙根爬向布罗姆的侧翼。伏击破产了。"
       : "阴影里的东西快过凯拉的眼睛——两只灰皮食尸鬼同时从货箱两侧扑出，爪子带着腐肉的恶臭直取二人面门！",
   );
-  advance();
 
   step(`\n══════════ 轮 2/3：接战（AT 攻击 vs AC 13） ══════════`);
   await callCheck(BROM, "攻击", "13", "attack");
@@ -218,7 +176,6 @@ async function main(): Promise<void> {
       ? "布罗姆的长剑从盾沿上方劈下，正中食尸鬼的锁骨——灰皮迸裂，它惨嚎着缩回货箱后，拖出一道黑血。"
       : "食尸鬼贴地一滚，布罗姆的剑锋擦着它的脊背劈进土里——它反手一爪抓在盾面上，火星四溅。",
   );
-  advance();
 
   step(`\n══════════ 轮 3/3：收尾（AT 攻击 vs AC 15，负伤的它更警觉了） ══════════`);
   await callCheck(BROM, "攻击", "15", "attack");
@@ -231,11 +188,9 @@ async function main(): Promise<void> {
       ? "这一剑布罗姆等了整整一圈——食尸鬼跃起的瞬间，剑尖从它下颌穿入。它抽搐着钉在货箱上，不动了。凯拉的箭同时把箱顶那只射了个对穿。地窖安静下来，只剩火把的噼啪声。"
       : "布罗姆的剑再次落空，但凯拉的箭救了场——箱顶那只被射穿咽喉摔下来砸中同伴，两只食尸鬼哀嚎着退进地窖深处的裂缝。货是保住了。",
   );
-  advance();
 
   step(`\n══════════ 结算汇总 ══════════`);
   for (const r of results) step(`- ${r.label}：${r.detail} ⇒ ${r.success ? "✅" : "❌"}`);
-  step(`\n里程碑游标：${ref.cursorState()?.currentMilestone ?? "<全部完成>"}`);
   const atCount = results.filter((r) => r.detail.startsWith("AT")).length;
   step(
     atCount === 2 && results.length === 3

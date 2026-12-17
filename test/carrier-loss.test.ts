@@ -72,7 +72,5 @@ describe("losing a carrier", () => {
 
 test("the DM calls lose_carrier when someone dies or something burns", () => {
   expect(SCENARIO_TOOLS).toContain("mcp__scenario__lose_carrier");
-  expect(buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [], scenario: true })).toContain(
-    "lose_carrier(id)",
-  );
+  expect(buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [] })).toContain("lose_carrier(id)");
 });

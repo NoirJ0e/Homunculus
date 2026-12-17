@@ -1,7 +1,7 @@
 import type { ActorId, CampaignId, SceneId } from "../domain/ids.js";
 import { actorId } from "../domain/ids.js";
 import type { Soul } from "../domain/soul.js";
-import type { CampaignBible } from "../domain/campaign.js";
+import type { RuleSystem } from "../domain/campaign.js";
 import type { DicePort } from "../ports/dice.js";
 import type { CardStore } from "../ports/card-store.js";
 import type { NpcPort } from "../ports/npc.js";
@@ -26,7 +26,6 @@ import { Referee } from "../engine/referee.js";
 import { mapRoster } from "../engine/roster.js";
 import { assembleAidmCast } from "../runtime/aidm-cast.js";
 import { PushInbox } from "../runtime/push-inbox.js";
-import { buildCampaignBrief } from "../domain/campaign.js";
 import type { Scenario } from "../domain/scenario.js";
 import { EMPTY_LEDGER, scenarioBrief } from "../domain/scenario-ledger.js";
 import type { CampaignScenarioStore } from "../ports/scenario-store.js";
@@ -87,16 +86,18 @@ export interface TableDeps {
    *  the check X has pending (if any) — the page shows it as a roll card. */
   readonly onAwaiting?: (actor: ActorId | undefined, scene: SceneId, check?: CheckCall) => void;
 
-  // ── mechanics + spine ────────────────────────────────────────────────────
+  // ── mechanics + scenario ─────────────────────────────────────────────────
   /** The campaign's mechanical judge (#44). Absent → rolls stay passes. */
   readonly dice?: DicePort;
   /** Read-only sheets for the DM's `read_card` (ADR-0001/0002). Another line
    *  only the scripts used to wire — production `read_card` always came back
    *  empty. Absent → the tool reports no card. */
   readonly cards?: CardStore;
-  /** The registered bible (plot spine #45 + brief + rule system). */
-  readonly bible?: CampaignBible;
-  /** ADR-0017 #94 — the campaign's prepared scenario; its brief replaces the bible's. */
+  /** The campaign's rule system (the DM's dice language). */
+  readonly system?: RuleSystem;
+  /** ADR-0017 #94 — the campaign's scenario: the DM's brief. Production
+   *  always has one (ADR-0020); a diagnostic engine-only table may not, and
+   *  then has no brief and no scenario tools. */
   readonly scenario?: Scenario;
   /** Where the scenario and its ledger live. With a scenario, the table builds
    *  the DM's scenario tools and the key characters' agents (ADR-0018). */
@@ -313,16 +314,13 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     presentActors: [...humanIds, ...cast.teammates.map((t) => t.id)],
     ...(deps.dice !== undefined && { dice: deps.dice }),
     ...(deps.cards !== undefined && { cards: deps.cards }),
-    ...(deps.bible !== undefined && { campaign: deps.bible }),
   });
   hold.ref = referee;
 
-  // ADR-0017 #94 — a prepared scenario replaces the template bible's brief.
+  // ADR-0017 #94 — the brief is the scenario's.
   const campaignBrief = deps.scenario
     ? scenarioBrief(deps.scenario)
-    : deps.bible
-      ? buildCampaignBrief(deps.bible)
-      : `战役 ${deps.campaign}：未登记战役语境，按通用开场处理。`;
+    : `战役 ${deps.campaign}：没有团本。`;
   const teammateNames = cast.teammates.map((t) => t.personaCore.name).join("、");
   const opening =
     cast.teammates.length > 0
@@ -341,8 +339,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
       })),
       ...humanIds.map((id) => ({ actorId: id, role: "human" as const, name: humanName(id) })),
     ],
-    ...(deps.bible?.system && { system: deps.bible.system }),
-    ...(deps.scenario && { scenario: true }),
+    ...(deps.system && { system: deps.system }),
   });
 
   return {

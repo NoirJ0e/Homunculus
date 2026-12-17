@@ -1,6 +1,6 @@
 import type { Soul } from "../domain/soul.js";
 import type { CharacterSheet } from "../ports/card-store.js";
-import type { CampaignBible, RuleSystem } from "../domain/campaign.js";
+import type { CampaignSetup, RuleSystem } from "../domain/campaign.js";
 import type { SanctionedException } from "../domain/card-lifecycle.js";
 
 /**
@@ -22,10 +22,10 @@ import type { SanctionedException } from "../domain/card-lifecycle.js";
  *      one; the ONLY exception authority is the owner-written
  *      {@link SanctionedException}[] (written via `/批准`, #31 owner-only). The
  *      verifier prompt is also told to ignore any approval claims in card prose.
- *   2. NO `secretTruth` (blindbox, ADR-0007). {@link buildLegality} derives the
- *      legality context from a {@link CampaignBible} by reading ONLY its
- *      non-secret legality fields; `secretTruth` is never copied in, and
- *      `CampaignLegality` has no field to hold it.
+ *   2. NO scenario secrets (blindbox). {@link buildLegality} derives the
+ *      legality context from the campaign's {@link CampaignSetup} — its
+ *      book's non-secret system and setting (ADR-0020); the scenario's truth
+ *      lives elsewhere, and `CampaignLegality` has no field to hold it.
  */
 
 /** The card under review: the narrative persona draft + the mechanical sheet. */
@@ -37,9 +37,9 @@ export interface VerifiableCard {
 /**
  * The AUTHORITATIVE legality state the verifier is allowed to see. This is the
  * whole input surface — there is deliberately no prose-approval field and no
- * `secretTruth` field, so neither can ever reach the verifier. Tone/era/levelBand
- * are the bible's legality knobs; `bespokeRules` is the bible's residual rule
- * bucket; `exceptions` is the owner-sanctioned allow-list (the sole exception
+ * secret field, so neither can ever reach the verifier. Tone/era/levelBand
+ * are the setup's legality knobs; `bespokeRules` is its residual rule bucket;
+ * `exceptions` is the owner-sanctioned allow-list (the sole exception
  * authority).
  */
 export interface CampaignLegality {
@@ -55,7 +55,7 @@ export interface CampaignLegality {
   readonly era?: string;
   /** [minLevel, maxLevel] the card's power must sit within. */
   readonly levelBand?: readonly [number, number];
-  /** The bible's residual bespoke mechanics bucket (authoritative). */
+  /** The setup's residual bespoke mechanics bucket (authoritative). */
   readonly bespokeRules: Readonly<Record<string, unknown>>;
   /** Owner-sanctioned exceptions — the ONLY source of exception authority. */
   readonly exceptions: readonly SanctionedException[];
@@ -70,33 +70,29 @@ export interface Verdict {
 /**
  * The injected adjudicator (an LLM in production, a stub in tests). It is handed
  * ONLY the card and the authoritative legality state — by construction it has no
- * access to prose-approval claims or `secretTruth`.
+ * access to prose-approval claims or the scenario's secrets.
  */
 export interface CardVerifierLlm {
   adjudicate(card: VerifiableCard, legality: CampaignLegality): Promise<Verdict>;
 }
 
 /**
- * Build the authoritative legality context from a campaign bible + the owner's
- * sanctioned exceptions. Reads ONLY the bible's non-secret legality fields;
- * `secretTruth` is structurally dropped (the output type has no field for it).
- * Optional legality knobs (`tone`/`era`/`levelBand`) are supplied alongside —
- * they are authoritative campaign facts, not derivable from this v1 bible shape.
+ * Build the authoritative legality context from the campaign's setup (copied
+ * from its book, ADR-0020) + the owner's sanctioned exceptions: the NON-secret
+ * legality facts the verifier must enforce (esp. system — which character
+ * options are legal).
  */
 export function buildLegality(
-  bible: CampaignBible,
+  setup: CampaignSetup,
   exceptions: readonly SanctionedException[],
 ): CampaignLegality {
   return {
-    system: bible.system,
-    tone: bible.tone,
-    ...(bible.levelBand && { levelBand: bible.levelBand }),
-    ...(bible.era && { era: bible.era }),
-    bespokeRules: bible.bespokeRules,
+    system: setup.system,
+    tone: setup.tone,
+    ...(setup.levelBand && { levelBand: setup.levelBand }),
+    ...(setup.era && { era: setup.era }),
+    bespokeRules: setup.bespokeRules ?? {},
     exceptions,
-    // NOTE: bible.secretTruth is intentionally NOT read — blindbox (ADR-0007).
-    // system/tone/levelBand ARE read: they're the NON-secret legality facts the
-    // verifier must enforce (esp. system — which character options are legal).
   };
 }
 

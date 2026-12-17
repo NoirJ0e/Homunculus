@@ -92,7 +92,6 @@ function makeRouter() {
     check: async () => {},
     roll: async () => {},
     pause: async () => {},
-    rePrep: async () => {},
     openCampaign: async () => {},
     retryWriting: async () => {},
   });

@@ -32,7 +32,7 @@ export interface AddAiSeatDeps {
   readonly resolveCampaign: (event: CommandEvent) => CampaignId;
   /** The actor id the new AI seat binds to (e.g. from a `name` option). */
   readonly resolveActor: (event: CommandEvent) => ActorId;
-  /** Read the campaign's authoritative legality NOW (bible knobs + exceptions). */
+  /** Read the campaign's authoritative legality NOW (setup knobs + exceptions). */
   readonly legality: (event: CommandEvent) => CampaignLegality;
   /**
    * The mechanical sheet to attach to the draft, chosen by the RESOLVED archetype

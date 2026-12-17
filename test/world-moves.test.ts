@@ -108,7 +108,7 @@ describe("wired into the DM's tools", () => {
   });
 
   test("the DM is told how the world moves", () => {
-    const p = buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [], scenario: true });
+    const p = buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [] });
     expect(p).toContain("trigger_proactive");
     expect(p).toContain("不报刻度");
     expect(p).toContain("【引擎提示】");
@@ -131,28 +131,20 @@ describe("endings — a win is a win (#101 bench finding)", () => {
   });
 
   test("the DM is told not to invent a rescue when the players win", () => {
-    const p = buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [], scenario: true });
+    const p = buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [] });
     expect(p).toContain("玩家赢了就是赢了");
     expect(p).toContain("绝不为了让剧情继续而临时发明补救");
     expect(p).toContain("reach_ending(id)");
     expect(p).not.toContain("**不要主动收场**");
-    expect(buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [] })).toContain(
-      "**不要主动收场**",
-    );
   });
 });
 
-test("with a scenario the engine server has no bare spine tools to call by mistake (#101)", () => {
-  const ref = {} as never;
-  const legacy = dmTools(ref).map((t) => t.name);
-  expect(legacy).toEqual(
-    expect.arrayContaining(["advance_clock", "discover_lead", "advance_milestone"]),
-  );
-  const staged = dmTools(ref, undefined, () => undefined).map((t) => t.name);
-  expect(staged).not.toContain("advance_clock");
-  expect(staged).not.toContain("discover_lead");
-  expect(staged).not.toContain("advance_milestone");
-  expect(staged).toContain("narrate");
+test("the engine server has no bare spine tools to call by mistake (#101, ADR-0020)", () => {
+  const names = dmTools({} as never).map((t) => t.name);
+  expect(names).not.toContain("advance_clock");
+  expect(names).not.toContain("discover_lead");
+  expect(names).not.toContain("advance_milestone");
+  expect(names).toContain("narrate");
 });
 
 describe("#122 an ending is checked, but a win off the written road still counts", () => {

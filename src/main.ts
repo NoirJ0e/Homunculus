@@ -9,7 +9,7 @@ import { join } from "node:path";
  *
  *   resolveAuth (Agent-SDK credential)
  *   → SceneHub (per-room event log) + WebSubstrate (engine posts → SSE)
- *   → makeRunners(...) (concierge / AIDM / card-creation query runners)
+ *   → makeRunners(...) (writing-assistant / AIDM / card-creation query runners)
  *   → Dispatcher (room → role → query) + command router (control actions)
  *   → startWebServer (SSE out, POST in, SPA)
  *
@@ -44,7 +44,6 @@ import {
   type VaultCardView,
   type WritingJobView,
 } from "./adapters/web/protocol.js";
-import { genesisCampaign } from "./genesis/campaign-genesis.js";
 import type { LibraryEntry } from "./ports/scenario-store.js";
 import { FileCardVault } from "./adapters/store/file-card-vault.js";
 import { FilePlayerStore } from "./adapters/store/file-player-store.js";
@@ -57,7 +56,6 @@ import {
   FileWritingJobStore,
 } from "./adapters/store/file-scenario-store.js";
 import { createReplyScope } from "./runtime/reply-scope.js";
-import { createRePrepHandler } from "./runtime/commands/re-prep-handler.js";
 import { createOpenCampaignHandler } from "./runtime/commands/open-campaign-handler.js";
 import { createBookWriter } from "./runtime/book-writer.js";
 import {
@@ -307,25 +305,20 @@ const partyOf = (campaign: CampaignId): AdaptMember[] => {
     });
 };
 
-// ADR-0017 / #93 — gets each new campaign its scenario (library copy, or a
-// quick prep in the background); the table hears when it lands.
-const quickPrep = createQuickPrep({ model: cfg.prepModel });
-// #105 — rehearsed characters play on the table's model: what play will meet.
-const fullPrep = createFullPrep({ model: cfg.prepModel, rehearsalModel: cfg.agentModel });
+// ADR-0017 / ADR-0020 — each campaign's copy of its book, tailored to the
+// table before it opens; the table hears when it lands.
 const prep = createPrepCoordinator({
   library,
   store: scenarios,
-  quickPrep,
-  fullPrep,
   adapt: createAdapt({ model: cfg.prepModel }),
   announce: (campaign, text) => say(roomOf(campaign, "main"), SYSTEM, text),
-  ownerOf: (campaign) => metaStore.get(campaign)?.ownerId ?? cfg.humanId,
-  newId: () => randomUUID().slice(0, 8),
-  now: () => new Date(),
   onError: (campaign, error) => reportError("prep-error", campaign, error),
 });
 
 // ADR-0020 #137 — books written for a player's shelf, in the background.
+const quickPrep = createQuickPrep({ model: cfg.prepModel });
+// #105 — rehearsed characters play on the table's model: what play will meet.
+const fullPrep = createFullPrep({ model: cfg.prepModel, rehearsalModel: cfg.agentModel });
 const writingJobs = new FileWritingJobStore(dataDir);
 const bookWriter = createBookWriter({
   library,
@@ -366,33 +359,7 @@ const runners = makeRunners({
   },
   humanSeat: { id: actorId(cfg.humanId), username: cfg.humanName },
   campaignStore,
-  // The local player opened it → they own it (the owner capture ADR-0012 left
-  // for provisioning); then send the lobby page to the new campaign.
-  onCampaignCreated: (campaign, seed, choice, spoiler, room) => {
-    // The lobby room's scene is the opener's player id.
-    const opener = room.slice(room.indexOf("/") + 1);
-    metaStore.set(campaign, {
-      ownerId: opener,
-      title: seed.premise,
-      ...(spoiler && { spoiler: true }),
-    });
-    // The opener is seated (to 开卡, a player must be on the roster).
-    rosterStore.set(campaign, [{ actorId: actorId(opener), kind: "human", approved: false }]);
-    hub.publish(lobbyOf(opener), { kind: "goto", campaign, scene: "main" });
-    // ADR-0017 — the campaign's scenario: a library 母本, or written now in the
-    // background — if its system preps; otherwise the template spine (#130).
-    if (ruleSystem(campaignStore.get(campaign)?.system).capabilities.prep)
-      void prep.start(campaign, "libraryId" in choice ? choice : { seed, mode: choice.mode });
-  },
   scenarios,
-  // #130 — only a system that preps has a library, and only its own 母本.
-  listLibrary: (system) =>
-    ruleSystem(system).capabilities.prep
-      ? library
-          .list()
-          .filter((e) => e.system === system)
-          .map((e) => ({ id: e.id, title: e.title, premise: e.premise }))
-      : [],
   soulStoreFor,
   rosterStore,
   isSessionActive: () => active,
@@ -433,12 +400,12 @@ const cardAssistant = makeCardCreationAssistant({
       DEFAULT_SYSTEM;
     return { session, system };
   },
-  bibleFor: (campaign) => campaignStore.get(campaign),
+  setupFor: (campaign) => campaignStore.get(campaign),
   onError: (where, error) => reportError("card-assistant-error", where, error),
 });
 
 const dispatcher = new Dispatcher({
-  runConciergeQuery: runners.runConciergeQuery,
+  runWriterQuery: runners.runWriterQuery,
   runAidmQuery: runners.runAidmQuery,
   deleteSession: runners.deleteSession,
   cardSessionFor: (room) => cardSessions.get(room),
@@ -450,13 +417,13 @@ const systemFor = (event: CommandEvent) =>
   campaignStore.get(resolveCampaign(event))?.system ?? DEFAULT_SYSTEM;
 const authority = createCampaignAuthority({ metaStore, rosterStore, resolveCampaign });
 
-// The authoritative legality the verifier adjudicates against (#35): the bible's
-// non-secret legality fields (NEVER secretTruth — ADR-0007) + owner exceptions.
+// The authoritative legality the verifier adjudicates against (#35): the
+// campaign's setup (its book's system and setting, ADR-0020) + owner exceptions.
 const readLegality = (event: CommandEvent): CampaignLegality => {
   const campaign = resolveCampaign(event);
   const exceptions = exceptionStore.list(campaign);
-  const bible = campaignStore.get(campaign);
-  return bible === undefined ? { bespokeRules: {}, exceptions } : buildLegality(bible, exceptions);
+  const setup = campaignStore.get(campaign);
+  return setup === undefined ? { bespokeRules: {}, exceptions } : buildLegality(setup, exceptions);
 };
 
 // #107 — each command replies in its own room, however long it runs.
@@ -491,26 +458,21 @@ const openCardRoom = (room: string): Promise<string> => {
 
 /**
  * ADR-0020 #136 — a campaign opened from a book: the book's system and
- * setting, the opener owns it and is seated, and the chosen version is copied
- * in (the campaign keeps it). The bible stays until #138 retires it: the
- * table still reads its rule system and legality from there.
+ * setting are its setup (what the table and the card verifier read), the
+ * opener owns it and is seated, and the chosen version is copied in (the
+ * campaign keeps it).
  */
 const openFromBook = (owner: string, book: LibraryEntry): CampaignId => {
   const campaign = campaignId(randomUUID().slice(0, 8));
-  campaignStore.set(
-    campaign,
-    genesisCampaign({
-      premise: book.premise,
-      tone: book.scenario.tone,
-      desiredClimax: "按团本的结局",
-      system: book.system,
-      ...(book.setting.era !== undefined && { era: book.setting.era }),
-      ...(book.setting.levelBand !== undefined && { levelBand: book.setting.levelBand }),
-    }),
-  );
+  campaignStore.set(campaign, {
+    system: book.system,
+    tone: book.scenario.tone,
+    ...(book.setting.era !== undefined && { era: book.setting.era }),
+    ...(book.setting.levelBand !== undefined && { levelBand: book.setting.levelBand }),
+  });
   metaStore.set(campaign, { ownerId: owner, title: book.title });
   rosterStore.set(campaign, [{ actorId: actorId(owner), kind: "human", approved: false }]);
-  void prep.start(campaign, { libraryId: book.id, version: book.version });
+  prep.start(campaign, { libraryId: book.id, version: book.version });
   return campaign;
 };
 
@@ -675,8 +637,6 @@ const commandSet = createCommandSet({
     resolveActor: (id) => actorId(id),
     reply,
   }),
-  // #33 OPEN GATE — the only way an AIDM room starts.
-  // #119 — try a failed prep again.
   // ADR-0020 #137 — write a failed book again (the same ask; quick if asked).
   retryWriting: async (event) => {
     const mode = event.options["mode"];
@@ -695,12 +655,7 @@ const commandSet = createCommandSet({
     goto: (campaign) => hub.publish(replyScope.room(), { kind: "goto", campaign, scene: "main" }),
     reply,
   }),
-  rePrep: createRePrepHandler({
-    resolveCampaign,
-    isStarted: (event) => dispatcher.isActive(event.channelId),
-    retry: (campaign, change) => prep.retry(campaign, change),
-    reply,
-  }),
+  // #33 OPEN GATE — the only way an AIDM room starts.
   startGame: createStartGameHandler({
     rosterStore,
     resolveCampaign,
@@ -710,8 +665,7 @@ const commandSet = createCommandSet({
     scenarioNotReady: (event) => {
       const campaign = resolveCampaign(event);
       const st = scenarios.status(campaign);
-      const blocked = prepBlocksStart(st);
-      if (blocked !== undefined || st?.state !== "ready") return blocked;
+      if (st?.state !== "ready") return prepBlocksStart(st);
       // #95 — tailor it to THIS table first (again if the table changed).
       const party = partyOf(campaign);
       if (st.adaptedFor?.join() === partyKey(party).join()) return undefined;
@@ -721,7 +675,7 @@ const commandSet = createCommandSet({
   }),
 });
 const commandRouter = createCommandRouter(commandSet, authority);
-// #119 — nothing survives a restart mid-prep: settle what was in flight.
+// #119 — nothing survives a restart mid-adaptation: settle what was in flight.
 prep.recover(campaignStore.list());
 
 // ── serve ──────────────────────────────────────────────────────────────────
@@ -753,7 +707,7 @@ const server = await startWebServer(
       }
       const routing: Routing =
         route.campaign === LOBBY.campaign
-          ? { campaign: route.campaign, role: "concierge", scene: route.scene }
+          ? { campaign: route.campaign, role: "writer", scene: route.scene }
           : aidmRouting(room);
       dispatcher.deliver(routing, {
         room,
@@ -794,14 +748,14 @@ const server = await startWebServer(
         route.player,
       ),
     campaignState: (campaign, player) => {
-      const bible = campaignStore.get(campaign);
-      if (bible === undefined) return undefined;
+      const setup = campaignStore.get(campaign);
+      if (setup === undefined) return undefined;
       const meta = metaStore.get(campaign);
       const souls = soulStoreFor(campaign);
       return {
         id: campaign,
         title: meta?.title ?? campaign,
-        system: bible.system,
+        system: setup.system,
         ...(scenarios.status(campaign) && { prep: scenarios.status(campaign)! }),
         spoiler: meta?.spoiler === true,
         me: player,

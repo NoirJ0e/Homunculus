@@ -193,6 +193,5 @@ describe("the writing assistant", () => {
     const p = buildWriterPrompt();
     expect(p).toContain("write_book");
     expect(p).toContain("开一张卡");
-    expect(p).not.toContain("genesis_campaign");
   });
 });

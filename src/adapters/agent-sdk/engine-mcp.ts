@@ -36,16 +36,11 @@ export interface DmSkillOptions {
 export function dmTools(
   referee: Referee,
   skills?: DmSkillOptions,
-  /** #96 — told of every narration; may return an engine nudge to append.
-   *  Present = the campaign runs a scenario (ADR-0017): the template spine
-   *  tools are left out entirely — allowedTools doesn't restrict under
-   *  bypassPermissions, and a live DM did call the bare advance_clock. */
+  /** #96 — told of every narration; may return an engine nudge to append
+   *  (the scenario's beat counter, ADR-0017). */
   onNarrate?: () => string | undefined,
-  /** The template plot spine's tools (ADR-0007, deprecated): only a D&D table
-   *  without a scenario still steers by it. Default: no scenario → on. */
-  spine: boolean = onNarrate === undefined,
 ): SdkMcpToolDefinition<any>[] {
-  const all = [
+  return [
     tool(
       "narrate",
       "AIDM 发叙事：把一段散文落到指定场景的记录并广播给在场者。仅 DM 可用。",
@@ -113,34 +108,6 @@ export function dmTools(
       },
     ),
     tool(
-      "advance_milestone",
-      "AIDM 判定当前里程碑达成：推进剧情脊柱游标到下一节点（ADR-0007）。仅 DM 可用。",
-      {},
-      async () => {
-        referee.advanceMilestone();
-        const cur = referee.cursorState()?.currentMilestone ?? "<spine-done>";
-        return { content: [{ type: "text", text: `milestone → ${cur}` }] };
-      },
-    ),
-    tool(
-      "discover_lead",
-      "AIDM 记录一条线索面包屑（软引力的燃料，ADR-0007）。仅 DM 可用。",
-      { lead: z.string() },
-      async (args) => {
-        referee.discoverLead(args.lead);
-        return { content: [{ type: "text", text: `lead recorded: ${args.lead}` }] };
-      },
-    ),
-    tool(
-      "advance_clock",
-      "AIDM 推进一个隐藏世界时钟（反派计划/沦陷度，ADR-0007）。玩家永远只感知定性程度，看不到数字。仅 DM 可用。",
-      { clockId: z.string() },
-      async (args) => {
-        referee.advanceClock(args.clockId);
-        return { content: [{ type: "text", text: `clock ticked: ${args.clockId}` }] };
-      },
-    ),
-    tool(
       "add_member",
       "AIDM 把一个角色加入场景（ADR-0005）：其可见地平线随即包含该场景的记录。仅 DM 可用。",
       { sceneId: z.string(), actor: z.string() },
@@ -159,8 +126,6 @@ export function dmTools(
       },
     ),
   ];
-  const spineTools = new Set(["advance_milestone", "discover_lead", "advance_clock"]);
-  return spine ? all : all.filter((t) => !spineTools.has(t.name));
 }
 
 /** Build the DM's in-process MCP tool server (the engine's referee surface). */
@@ -168,11 +133,10 @@ export function createDmMcpServer(
   referee: Referee,
   skills?: DmSkillOptions,
   onNarrate?: () => string | undefined,
-  spine?: boolean,
 ): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({
     name: "engine",
     version: "0.1.0",
-    tools: dmTools(referee, skills, onNarrate, spine),
+    tools: dmTools(referee, skills, onNarrate),
   });
 }

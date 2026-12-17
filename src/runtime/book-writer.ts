@@ -1,7 +1,11 @@
 import type { Scenario } from "../domain/scenario.js";
-import type { LibraryEntry, PrepReport, ScenarioLibrary } from "../ports/scenario-store.js";
+import type {
+  LibraryEntry,
+  PrepReport,
+  PrepSeed,
+  ScenarioLibrary,
+} from "../ports/scenario-store.js";
 import type { BookSeed, WritingJob, WritingJobStore } from "../ports/writing-job-store.js";
-import type { PrepSeed } from "./prep-coordinator.js";
 
 /**
  * book-writer.ts — writes a book for a player's shelf (ADR-0020 #137). The

@@ -1,7 +1,7 @@
 /**
  * live-game.ts — REAL end-to-end integration run (not a unit test).
  *
- * Drives the REAL engine (Referee.nominate/call_check/resolveRoll/milestones/#57)
+ * Drives the REAL engine (Referee.nominate/call_check/resolveRoll/#57)
  * + REAL dice (NativeDice, deterministic seed) + REAL NPC LLM agents (AgentNpc →
  * Agent SDK query) + the Web substrate (watch the scene live at the printed URL). The DM is a scripted
  * playbook ("假设你是DM") so the module structure is guaranteed: a 5-investigation
@@ -22,7 +22,6 @@ import { LibBcdiceEvaluator } from "../src/adapters/dice/bcdice-evaluator.js";
 import { FakeCardStore } from "../src/adapters/memory/fake-card-store.js";
 import { createSoul, type Soul } from "../src/domain/soul.js";
 import type { CharacterSheet } from "../src/ports/card-store.js";
-import type { CampaignBible } from "../src/domain/campaign.js";
 
 // ── deterministic dice ──────────────────────────────────────────────────────
 function mulberry32(seed: number): () => number {
@@ -111,57 +110,14 @@ async function main(): Promise<void> {
       ? new BcdiceDice(cards, new LibBcdiceEvaluator())
       : new NativeDice(cards, mulberry32(SEED));
 
-  const bible: CampaignBible = {
-    secretTruth: "那本无名黑皮书是一本邪典；偷书人是曹德远昔日的学徒，已被书中之物侵蚀。",
-    system: "coc7",
-    tone: "克系恐怖",
-    levelBand: [1, 1],
-    milestones: [
-      {
-        id: "m1-茶馆",
-        goal: "在白鹤阁勘验委托人带来的物证",
-        enterCue: "茶馆密谈",
-        scenes: [scene],
-        triggers: [],
-        branchPoints: [],
-      },
-      {
-        id: "m2-验尸",
-        goal: "查验暴毙书童的尸体",
-        enterCue: "停尸房",
-        scenes: [scene],
-        triggers: [],
-        branchPoints: [],
-      },
-      {
-        id: "m3-书房",
-        goal: "勘查曹宅被破的书房暗格",
-        enterCue: "案发书房",
-        scenes: [scene],
-        triggers: [],
-        branchPoints: [],
-      },
-      {
-        id: "m4-档案",
-        goal: "在亚洲文会图书馆追查古籍来历",
-        enterCue: "图书馆",
-        scenes: [scene],
-        triggers: [],
-        branchPoints: [],
-      },
-      {
-        id: "m5-码头",
-        goal: "在十六铺码头截住偷书的学徒",
-        enterCue: "雾夜码头",
-        scenes: [scene],
-        triggers: [],
-        branchPoints: [],
-      },
-    ],
-    npcs: [],
-    worldClocks: [],
-    bespokeRules: {},
-  };
+  // The five investigations, in order (the playbook's beat labels).
+  const GOALS = [
+    "在白鹤阁勘验委托人带来的物证",
+    "查验暴毙书童的尸体",
+    "勘查曹宅被破的书房暗格",
+    "在亚洲文会图书馆追查古籍来历",
+    "在十六铺码头截住偷书的学徒",
+  ];
 
   // arch-C1: the table comes from the PRODUCTION assembleTable recipe — per-NPC
   // roll-aware agents, Web substrate, Referee, #57 mentions.
@@ -179,7 +135,7 @@ async function main(): Promise<void> {
     makeSubstrate: watch.makeSubstrate,
     dice,
     cards,
-    bible,
+    system: "coc7",
     npcTimeout: { timeoutMs: 60_000, maxAttempts: 2, totalBudgetMs: 130_000 },
     onError: (w, e) => step(`   ⚠ ${w}: ${String(e)}`),
   });
@@ -213,10 +169,6 @@ async function main(): Promise<void> {
     else if (r.kind === "held") step(`▶ 点名 ${NAME[actor]} → 挂起(沉默) · ${left}`);
     else step(`▶ 点名 ${NAME[actor]} → 拒绝(${r.reason}) · ${left}`);
     return r;
-  };
-  const advance = async (): Promise<void> => {
-    ref.advanceMilestone();
-    step(`✅ 推进里程碑 → 当前：${ref.cursorState()?.currentMilestone ?? "<全剧终>"}`);
   };
 
   // ── the 5-investigation playbook ───────────────────────────────────────────
@@ -303,7 +255,7 @@ async function main(): Promise<void> {
   let beatNo = 0;
   for (const b of beats) {
     beatNo += 1;
-    step(`\n\n══════════ 调查 ${beatNo}/5：${bible.milestones[beatNo - 1]!.goal} ══════════`);
+    step(`\n\n══════════ 调查 ${beatNo}/5：${GOALS[beatNo - 1]!} ══════════`);
     await narrate(b.cue);
     const [lead, tail] = others(b.roller);
     await nominate(lead!, b.leadCue);
@@ -313,14 +265,12 @@ async function main(): Promise<void> {
     await nominate(tail!, b.tailCue);
     const ok = rr.kind === "checked" ? rr.success : false;
     await narrate(ok ? b.onSuccess : b.onFail);
-    await advance();
   }
 
   step(`\n\n══════════ 尾声 ══════════`);
   await narrate(
     "黑皮书重新落回曹德远手中那一刻，他眼底闪过的，究竟是失而复得的庆幸，还是别的什么？雾散了，但这桩案子留下的寒意，久久不去。——本场调查到此结束。",
   );
-  step(`\n剧本里程碑游标：${ref.cursorState()?.currentMilestone ?? "<全部完成>"}`);
   step(`\n✅ 全场完成：5 次调查全部跑完，引擎/点名/检定/骰子/#57协商 全部经过真实链路。`);
   step(`场景：${channelId}`);
 

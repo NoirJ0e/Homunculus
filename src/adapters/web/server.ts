@@ -41,7 +41,7 @@ export type { Inbound } from "./protocol.js";
  * unknown device gets 401 everywhere else. Without one (tests, the web fake)
  * the cookie simply is the player id. Serve it on a private network only. The
  * lobby is per player (its scene IS the player id), so each has their own
- * concierge.
+ * writing assistant.
  * Everything behind the routes is injected, so the whole surface is testable
  * with a real socket and fake collaborators.
  */

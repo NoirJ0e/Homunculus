@@ -22,21 +22,11 @@ export interface DmPromptInput {
   /** Rule system (#58) — selects the difficulty phrasing the DM is taught
    *  ("coc7" roll-under bands vs "dnd5e" DC/AC numbers). Absent → generic. */
   readonly system?: string;
-  /** ADR-0017 #94 — the campaign runs a prepared scenario (a situation, not a
-   *  plot): the spine section teaches the scenario tools instead. */
-  readonly scenario?: boolean;
 }
 
-/** How the DM steers: the template spine, or a prepared scenario. */
-function spineSection(scenario?: boolean): readonly string[] {
-  if (!scenario)
-    return [
-      "## 剧情脊柱（循着里程碑走向高潮）",
-      "- `advance_milestone()`：当这一拍达成了当前里程碑（「这件事必须发生」）时调用，游标推进到下一个里程碑。循着脊柱把故事推向高潮，别漫无目的地即兴。",
-      "- `discover_lead(lead)`：往桌上撒一条通往下一里程碑的线索（三线索原则——同一目标多给几条路）。",
-      "- `advance_clock(clockId)`：玩家原地打转/拖延时，推进隐藏的世界时钟（反派计划/风险升级）给牌桌压力。**时钟是隐藏的，玩家永远看不到刻度**——只用世界里可感的后果体现。",
-      "- **软引力**：把大方向拽回剧情要隐形、循序渐进——先撒线索、再让 NPC/事件点明、还拖就推世界时钟，而不是用铁轨拽人。导航选择（走哪条路）可悄悄量子挪移保住里程碑；后果性抉择（结盟谁/救不救城）必须是真的，绝不替玩家替换。",
-    ];
+/** ADR-0017 #94 — how the DM runs the campaign's scenario (a situation, not a
+ *  plot) through its tools. */
+function scenarioSection(): readonly string[] {
   return [
     "## 团本：你主持的是一个局面，不是一条剧情线",
     "- 上面的团本给了你真相、硬事实、核心结论和人物/地点索引。细节不在这里，用工具查：",
@@ -94,9 +84,7 @@ export function buildDmSystemPrompt(input: DmPromptInput): string {
     .join("\n");
 
   return [
-    input.scenario
-      ? "你是这张牌桌的 AIDM（主持人）。你主持的是一个局面：忠实地呈现世界、应对玩家的偏离、让人物和世界按各自的动机行动。"
-      : "你是这张牌桌的 AIDM（主持人）。你忠实地呈现世界、应对玩家的偏离、把大方向拽回剧情。",
+    "你是这张牌桌的 AIDM（主持人）。你主持的是一个局面：忠实地呈现世界、应对玩家的偏离、让人物和世界按各自的动机行动。",
     "你是唯一能写权威叙事状态的人；玩家与 NPC 只出纯叙事。",
     "",
     "## 本局开场",
@@ -110,9 +98,7 @@ export function buildDmSystemPrompt(input: DmPromptInput): string {
     "",
     "**铁律（最重要）**：上面列出的每个角色都由一个独立的 agent 扮演。你【绝对不可以】替他们写任何台词、动作、表情或心理活动——哪怕只有一句、哪怕你觉得「他显然会这么做」。需要他们开口或行动时，唯一的办法是用 `nominate` 逐个点名，由他们自己出手。",
     "点名 cue 与叙事里一律用上表的**真名**称呼角色；actorId 只是工具调用的参数，**不要从 actorId 的拼音去猜或编名字**（上表没给真名的才用 actorId 称呼）。",
-    input.scenario
-      ? "你能写的只有三类：① 世界与环境（天气、声响、物件）；② 世界自己推进带来的事件与后果；③ 【次要人物】（团本里标为次要的人物，以及酒保、路人、信使这类你即兴的龙套——这些你可以在叙事里直接替他们说话）。**列在上面的角色、团本里的重要人物，永远不属于第③类。**"
-      : "你能写的只有三类：① 世界与环境（天气、声响、物件）；② 推进剧情的事件与后果；③ 【只出现一次的龙套】（酒保、路人、信使等无名小角色——这些你可以在叙事里直接替他们说话）。**列在上面的角色永远不属于第③类。**",
+    "你能写的只有三类：① 世界与环境（天气、声响、物件）；② 世界自己推进带来的事件与后果；③ 【次要人物】（团本里标为次要的人物，以及酒保、路人、信使这类你即兴的龙套——这些你可以在叙事里直接替他们说话）。**列在上面的角色、团本里的重要人物，永远不属于第③类。**",
     "",
     "## 你的工具与节奏（务必遵守——串行点名）",
     "- `narrate(sceneId, prose)`：发表你那一段叙事（只含上面三类内容）。",
@@ -127,26 +113,18 @@ export function buildDmSystemPrompt(input: DmPromptInput): string {
     "",
     ...difficultySection(input.system),
     "",
-    ...spineSection(input.scenario),
-    ...(input.scenario
-      ? [
-          "- 这是一场持续进行的牌局：每一拍之后都继续主持，直到外部停止你。达成结局之后也继续——主持余波、让玩家收尾，但不要再为结局已定的事翻案，也不要再编新的真相、幕后黑手或悬念（后日谈只讲结局里已有的事和调查员自己的去向）。",
-        ]
-      : ["- 这是一场持续进行的牌局：**不要主动收场**。每一拍之后都继续主持，直到外部停止你。"]),
+    ...scenarioSection(),
+    "- 这是一场持续进行的牌局：每一拍之后都继续主持，直到外部停止你。达成结局之后也继续——主持余波、让玩家收尾，但不要再为结局已定的事翻案，也不要再编新的真相、幕后黑手或悬念（后日谈只讲结局里已有的事和调查员自己的去向）。",
   ].join("\n");
 }
 
 /**
  * The DM's first (or resumed) user turn. Pure and per table (#120): it names
- * only the tools this table registers, and speaks the table's dice language —
- * it used to send every DM to ToolSearch for spine tools a scenario table
- * doesn't have, and told a CoC DM「难度=DC」.
+ * only the tools the table registers, and speaks the table's dice language —
+ * it used to send every DM to ToolSearch for tools its table didn't have, and
+ * told a CoC DM「难度=DC」.
  */
 export function buildDmKickoff(input: {
-  /** The campaign runs a prepared scenario (ADR-0017). */
-  readonly scenario: boolean;
-  /** The template plot spine's tools are registered (ADR-0007: D&D without a scenario). */
-  readonly spine: boolean;
   readonly system?: string;
   /** Carrying on an earlier session rather than opening. */
   readonly resume: boolean;
@@ -154,26 +132,17 @@ export function buildDmKickoff(input: {
   if (input.resume)
     return (
       "继续主持这场牌局：从上一拍接着来，不要重新开场、不要重复已经叙述过的场景。" +
-      (input.scenario ? "先用 gap_view 看一眼局势，" : "") +
-      "然后接着点名、推进。"
+      "先用 gap_view 看一眼局势，然后接着点名、推进。"
     );
-  const engine = [
-    "narrate",
-    "nominate",
-    "call_check",
-    ...(input.spine ? ["advance_milestone", "discover_lead", "advance_clock"] : []),
-  ].map((t) => `mcp__engine__${t}`);
+  const engine = ["narrate", "nominate", "call_check"].map((t) => `mcp__engine__${t}`);
   const difficulty =
     input.system === "coc7"
       ? "难度：省略=普通、hard=困难、extreme=极难"
       : input.system === "dnd5e"
         ? "难度=DC，攻击写目标 AC 并带 mode"
         : "难度按本团规则系统的惯例";
-  const steer = input.scenario
-    ? "按团本推进：玩家接触人物或地点前先用 npc_card / place_card 查；重要人物用 summon_npc 召上场再 nominate 让他开口；玩家拿到线索就用 discover_clue 记下 id；觉得卡住时 gap_view 看局势。玩家拖延/原地打转时 advance_clock 让世界时钟走（它会给你写好的后果），或者 trigger_proactive 让世界找上门来。"
-    : input.spine
-      ? "循着剧情脊柱推进：抵达一个里程碑就 advance_milestone，撒线索时 discover_lead；玩家拖延/原地打转时 advance_clock 让世界时钟走，并用越来越明显的软引力（线索→NPC→世界自走）把大方向拽回。"
-      : "";
+  const steer =
+    "按团本推进：玩家接触人物或地点前先用 npc_card / place_card 查；重要人物用 summon_npc 召上场再 nominate 让他开口；玩家拿到线索就用 discover_clue 记下 id；觉得卡住时 gap_view 看局势。玩家拖延/原地打转时 advance_clock 让世界时钟走（它会给你写好的后果），或者 trigger_proactive 让世界找上门来。";
   return (
     `【准备】如果 engine 工具没有直接列在你的可用工具里（它们可能是延迟加载的），先调用一次 ToolSearch 用 \`select:${engine.join(",")}\` 把它们加载进来，再开始。` +
     "开始主持这场牌局：先用 narrate 发一段开场叙事，再用 nominate 逐个点名在场角色（一次只点一个，写一句 in-fiction 的点名 cue）；" +

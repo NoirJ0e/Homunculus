@@ -25,9 +25,8 @@ import {
   createPlayerChargenMcpServer,
   PLAYER_CHARGEN_TOOLS,
 } from "../adapters/agent-sdk/player-chargen-mcp.js";
-import type { CampaignBible } from "../domain/campaign.js";
+import type { CampaignSetup } from "../domain/campaign.js";
 import { assembleTable } from "./table-assembly.js";
-import type { genesisTools, LibraryListing } from "../adapters/agent-sdk/genesis-mcp.js";
 import type { CampaignStore } from "../ports/campaign-store.js";
 import type { CardStore } from "../ports/card-store.js";
 import type { SoulStore } from "../ports/soul-store.js";
@@ -46,10 +45,9 @@ import type { DicePort } from "../ports/dice.js";
 import type { SkillResolverPort } from "../ports/skill-resolver.js";
 import type { TraceSink } from "../ports/trace-sink.js";
 import { DEFAULT_SYSTEM, ruleSystem } from "../rules/index.js";
-import type { RuleSystem } from "../domain/campaign.js";
 
 /**
- * runners.ts — the three per-role QueryRunners the dispatcher spins up (ADR-0011
+ * runners.ts — the per-role QueryRunners the dispatcher spins up (ADR-0011
  * Phase 5). FACTORY: `makeRunners(deps)` closes over the substrate seams and the
  * stores, and returns the runners + `deleteSession`.
  *
@@ -68,15 +66,11 @@ export const CARD_ASSISTANT: Speaker = {
   kind: "system",
 };
 
-// buildCampaignBrief moved to domain/campaign.ts (arch-C1: the table-assembly
-// module needs it and importing runners from there would be circular).
-export { buildCampaignBrief } from "../domain/campaign.js";
-
 /** Post one line into a room as a speaker (the substrate's out-of-engine voice). */
 export type Say = (room: string, speaker: Speaker, text: string) => void;
 
 export interface RunnerDeps {
-  /** Conversational agents (concierge, card assistant) reply through this. */
+  /** Conversational agents (writing assistant, card assistant) reply through this. */
   readonly say: Say;
   /** A table's substrate for its campaign, given who can speak (ADR-0014). */
   readonly makeSubstrate: (campaign: CampaignId, speakers: readonly Speaker[]) => SubstratePort;
@@ -85,25 +79,16 @@ export interface RunnerDeps {
   /** The local human's seat (single-user v1): id + display name. */
   readonly humanSeat?: { readonly id?: ActorId; readonly username?: string };
   /**
-   * Persistent campaign registry (#32, ADR-0012): the concierge's genesis_campaign
-   * tool writes the CampaignBible here keyed by campaign id, and the AIDM runner
-   * reads it back to build its brief. File-backed in production, so campaign
-   * context survives a restart (the in-memory Map of ADR-0011 forgot on restart).
+   * Persistent campaign registry (#32, ADR-0012): each campaign's setup (its
+   * book's rule system and setting, ADR-0020), keyed by campaign id. The AIDM
+   * runner reads the rule system from it.
    */
   readonly campaignStore: CampaignStore;
-  /** The concierge just registered a campaign (owner/title + navigate the page). */
-  /** A campaign was opened from a lobby; `room` is whose lobby (#114: the
-   *  opener owns it). */
-  readonly onCampaignCreated?: (
-    ...args: [...Parameters<NonNullable<Parameters<typeof genesisTools>[1]>>, room: string]
-  ) => void;
-  /** Each campaign's prepared scenario + ledger (ADR-0017 #94). */
-  readonly scenarios?: CampaignScenarioStore;
+  /** Each campaign's scenario + ledger (ADR-0017 #94): the DM runs it. */
+  readonly scenarios: CampaignScenarioStore;
   /** ADR-0020 #137 — start writing a book for `owner`'s shelf; returns what
    *  to tell the writing assistant. */
   readonly writeBook?: (owner: string, seed: BookSeed, mode: "quick" | "full") => string;
-  /** The 母本 library, as the concierge may list it (ADR-0017). */
-  readonly listLibrary?: (system: RuleSystem) => readonly LibraryListing[];
   /** A campaign's table came up — its referee (scene membership for the page). */
   readonly onTable?: (campaign: CampaignId, referee: Referee) => void;
   /**
@@ -169,14 +154,14 @@ export interface RunnerDeps {
 }
 
 export interface Runners {
-  readonly runConciergeQuery: QueryRunner;
+  readonly runWriterQuery: QueryRunner;
   readonly runAidmQuery: QueryRunner;
   readonly deleteSession: (room: string) => void;
 }
 
 /**
  * Drain a streaming conversational query, handing each assistant TEXT block to
- * `post`. Without this the concierge / card-creation agents run INVISIBLY — they
+ * `post`. Without this the writing / card-creation assistants run INVISIBLY — they
  * drive their tools fine, but the human sees no reply (the "[ready] 但完全没反应"
  * bug). Tool-use blocks execute silently; only text is posted.
  */
@@ -210,9 +195,11 @@ export function makeRunners(deps: RunnerDeps): Runners {
 
   /**
    * AIDM runner. Assembles the room's table (the campaign's VERIFIED, BOUND AI
-   * teammates + the human seat + dice/cards/spine; see `assembleTable`), binds
-   * the room for the check handler, then drives a long-lived dm-driver. If no
-   * bound teammate exists the cast DEGRADES (flagged): the AIDM opens solo.
+   * teammates + the human seat + dice/cards + the scenario; see
+   * `assembleTable`), binds the room for the check handler, then drives a
+   * long-lived dm-driver. If no bound teammate exists the cast DEGRADES
+   * (flagged): the AIDM opens solo. Without a scenario there is nothing to run
+   * (ADR-0020) — the start gate keeps such a table shut, so this only reports.
    */
   const runAidmQuery = (ctx: QueryRunnerContext): QueryHandle => {
     const scene = brandScene(ctx.routing.scene ?? ctx.routing.campaign);
@@ -224,9 +211,13 @@ export function makeRunners(deps: RunnerDeps): Runners {
 
     const dice = deps.makeDice?.(campaign);
     const cards = deps.makeCards?.(campaign);
-    const bible = campaignStore.get(campaign);
-    // ADR-0017 #94 — a prepared scenario: the DM reads it through its tools.
-    const scenario = deps.scenarios?.scenario(campaign);
+    const system = campaignStore.get(campaign)?.system ?? DEFAULT_SYSTEM;
+    // ADR-0017 #94 — the campaign's scenario: the DM reads it through its tools.
+    const scenario = deps.scenarios.scenario(campaign);
+    if (scenario === undefined) {
+      onError(`aidm:${ctx.room}`, new Error("这一团没有团本，DM 没有可主持的局面。"));
+      return { deliver: () => {} };
+    }
 
     const table = assembleTable({
       scene,
@@ -242,14 +233,16 @@ export function makeRunners(deps: RunnerDeps): Runners {
       ...(deps.humanSeat !== undefined && { humanSeat: deps.humanSeat }),
       ...(dice !== undefined && { dice }),
       ...(cards !== undefined && { cards }),
-      ...(bible !== undefined && { bible }),
-      ...(scenario !== undefined && { scenario }),
-      ...(deps.scenarios !== undefined && { scenarioStore: deps.scenarios }),
+      system,
+      scenario,
+      scenarioStore: deps.scenarios,
       ...(deps.npcTimeout !== undefined && { npcTimeout: deps.npcTimeout }),
       ...(sink !== undefined && { traceSink: sink, runId }),
       onError,
     });
     const { referee, inbox, systemPrompt, observe } = table;
+    // With a scenario and its store, the table always builds the scenario tools.
+    const tools = table.scenario!;
     deps.onTable?.(campaign, referee);
 
     // #44 — register this room's live AIDM session so the check handler can
@@ -270,11 +263,9 @@ export function makeRunners(deps: RunnerDeps): Runners {
         dmQueryStream({
           referee,
           systemPrompt,
-          system: bible?.system ?? DEFAULT_SYSTEM,
-          ...(deps.skillResolver && {
-            skills: { system: bible?.system ?? DEFAULT_SYSTEM, resolver: deps.skillResolver },
-          }),
-          ...(table.scenario && { scenario: table.scenario }),
+          system,
+          ...(deps.skillResolver && { skills: { system, resolver: deps.skillResolver } }),
+          scenario: tools,
           ...(resume !== undefined && { resume }),
         }),
       // #55 — the session stops when globally inactive OR this room is paused.
@@ -309,12 +300,11 @@ export function makeRunners(deps: RunnerDeps): Runners {
   };
 
   /**
-   * Concierge runner (ADR-0011, re-cut by ADR-0014): chat out a CampaignSeed and
-   * register it through genesis. No provisioning — the page navigates.
+   * Writing-assistant runner (ADR-0020 #137): chat out a book with the player.
+   * The lobby room is the player's own (its scene is their id): what it
+   * writes goes on their shelf.
    */
-  // ADR-0020 #137 — the lobby room is the player's own (its scene is their
-  // id): what the writing assistant writes goes on their shelf.
-  const runConciergeQuery = (ctx: QueryRunnerContext): QueryHandle =>
+  const runWriterQuery = (ctx: QueryRunnerContext): QueryHandle =>
     runConversation(ctx, WRITER, {
       systemPrompt: buildWriterPrompt(),
       mcpServers: {
@@ -336,7 +326,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
     }
   };
 
-  return { runConciergeQuery, runAidmQuery, deleteSession };
+  return { runWriterQuery, runAidmQuery, deleteSession };
 }
 
 /**
@@ -352,9 +342,9 @@ export function makeCardCreationAssistant(deps: {
   readonly say: Say;
   /** The room's draft landing target (session + campaign rule system). */
   readonly resolveDraftTarget: (room: string) => CardDraftTarget | undefined;
-  /** The campaign's bible — its NON-SECRET framing feeds the assistant's prompt
-   *  (#46 live fix). Undefined → generic prompt. */
-  readonly bibleFor?: (campaign: CampaignId) => CampaignBible | undefined;
+  /** The campaign's setup — its framing feeds the assistant's prompt (#46
+   *  live fix). Undefined → generic prompt. */
+  readonly setupFor?: (campaign: CampaignId) => CampaignSetup | undefined;
   readonly onError?: (where: string, error: unknown) => void;
 }): {
   start: (room: string, campaign?: CampaignId) => (text: string) => void;
@@ -369,14 +359,14 @@ export function makeCardCreationAssistant(deps: {
   };
   const start = (room: string, campaign?: CampaignId) => {
     close(room); // re-opening a card room replaces its assistant
-    const bible = campaign !== undefined ? deps.bibleFor?.(campaign) : undefined;
+    const setup = campaign !== undefined ? deps.setupFor?.(campaign) : undefined;
     // #84 — a CoC7 card is built in stages (the player's dice buttons + these
     // tools on the session's builder); D&D5e still holds whole drafts.
-    const staged = ruleSystem(bible?.system).capabilities.stagedChargen;
+    const staged = ruleSystem(setup?.system).capabilities.stagedChargen;
     const channel = openConversation(
       staged
         ? {
-            systemPrompt: buildPlayerChargenPrompt(bible),
+            systemPrompt: buildPlayerChargenPrompt(setup),
             mcpServers: {
               chargen: createPlayerChargenMcpServer(() => deps.resolveDraftTarget(room)?.session),
             },
@@ -384,7 +374,7 @@ export function makeCardCreationAssistant(deps: {
             permissionMode: "bypassPermissions",
           }
         : {
-            systemPrompt: buildCardAssistantPrompt(bible),
+            systemPrompt: buildCardAssistantPrompt(setup),
             mcpServers: { card: createCardMcpServer(() => deps.resolveDraftTarget(room)) },
             allowedTools: ["mcp__card__hold_card"],
             permissionMode: "bypassPermissions",

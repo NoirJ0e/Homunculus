@@ -7,7 +7,7 @@ import type { CampaignId } from "../../domain/ids.js";
  *
  * ```
  * <dataDir>/campaigns/<campaignId>/
- *   bible.json
+ *   bible.json          (the campaign setup, ADR-0020)
  *   exceptions.json
  *   roster.json
  *   souls/<actorId>.json

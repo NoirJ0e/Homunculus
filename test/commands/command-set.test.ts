@@ -24,7 +24,6 @@ function noopHandlers(): CommandSetHandlers {
     check: vi.fn(async () => {}),
     roll: vi.fn(async () => {}),
     pause: vi.fn(async () => {}),
-    rePrep: vi.fn(async () => {}),
     openCampaign: vi.fn(async () => {}),
     retryWriting: vi.fn(async () => {}),
   };
@@ -50,10 +49,9 @@ describe("#31 createCommandSet — ADR-0012 initial command set + scopes", () =>
     expect(scopeByName.get("new-card")).toBe("any"); // #86 the vault has no roster
     expect(scopeByName.get("save-card")).toBe("any");
     expect(scopeByName.get("seat-card")).toBe("player"); // #88 带卡入座
-    expect(scopeByName.get("re-prep")).toBe("owner"); // #119
     expect(scopeByName.get("open-campaign")).toBe("any"); // ADR-0020 #136 a new campaign has no roster yet
     expect(scopeByName.get("retry-writing")).toBe("any"); // #137 the writer checks the job is theirs
-    expect(set).toHaveLength(18);
+    expect(set).toHaveLength(17);
   });
 
   test("wired through the router, an owner invoking set-roster reaches setRoster", async () => {

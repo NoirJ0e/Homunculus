@@ -14,7 +14,6 @@ import {
   type RunningServer,
 } from "../../src/adapters/web/server.js";
 import { PushInbox } from "../../src/runtime/push-inbox.js";
-import { genesisTools } from "../../src/adapters/agent-sdk/genesis-mcp.js";
 import { FileCampaignStore } from "../../src/adapters/store/file-campaign-store.js";
 import { LOBBY } from "../../src/adapters/web/protocol.js";
 
@@ -286,7 +285,7 @@ describe("Web substrate — SPA hosting", () => {
 });
 
 describe("Web substrate — lobby (#65)", () => {
-  test("a concierge's genesis registers the campaign and sends the live page there; a reconnect is not sent again", async () => {
+  test("a campaign opened from the lobby sends the live page there; a reconnect is not sent again", async () => {
     const hub = new SceneHub();
     const store = new FileCampaignStore(mkdtempSync(join(tmpdir(), "homunculus-lobby-")));
     // #114 — the lobby is per player: its room's scene is who is asking.
@@ -299,24 +298,12 @@ describe("Web substrate — lobby (#65)", () => {
       listCampaigns: () => store.list().map((id) => ({ id, title: `t-${id}` })),
     });
     const lobbyEvents = `${server.url}/api/c/${LOBBY.campaign}/s/${LOBBY.scene}/events`;
-    // The fake concierge: calls the real genesis tool; onCreated is main's glue.
-    const genesis = genesisTools(store, (campaign) =>
-      hub.publish(lobby, { kind: "goto", campaign, scene: "main" }),
-    ).find((t) => t.name === "genesis_campaign")!;
 
     const reading = readEvents(lobbyEvents, 1);
     await new Promise((r) => setTimeout(r, 50)); // let the SSE subscribe first
-    await genesis.handler(
-      {
-        premise: "雾港的钟声",
-        tone: "黑色侦探",
-        desiredClimax: "揭穿市长",
-        minLevel: 1,
-        maxLevel: 3,
-        system: "coc7",
-      } as never,
-      undefined as never,
-    );
+    // main's glue on opening a campaign: its setup on record, the page sent there.
+    store.set(campaignId("c-new"), { system: "coc7", tone: "黑色侦探" });
+    hub.publish(lobby, { kind: "goto", campaign: "c-new", scene: "main" });
     const [goto] = await reading;
     const id = goto!.data["campaign"] as string;
     expect(goto!.data).toEqual({ kind: "goto", campaign: id, scene: "main" });
@@ -327,7 +314,7 @@ describe("Web substrate — lobby (#65)", () => {
     expect(list).toEqual([{ id, title: `t-${id}` }]);
 
     // Refreshing the lobby replays its history but never the navigation.
-    hub.publish(lobby, { kind: "post", speaker: dm, prose: "团建好了" });
+    hub.publish(lobby, { kind: "post", speaker: dm, prose: "团开好了" });
     const replay = await readEvents(lobbyEvents, 1);
     expect(replay.map((e) => e.data["kind"])).toEqual(["post"]);
   });
@@ -439,7 +426,6 @@ describe("Web substrate — the open gate over HTTP (#67)", () => {
         check: noop,
         roll: noop,
         pause: noop,
-        rePrep: noop,
         openCampaign: noop,
         retryWriting: noop,
         startGame: createStartGameHandler({

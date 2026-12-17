@@ -4,7 +4,7 @@ import type { Inbound } from "../../../src/adapters/web/protocol.ts";
 import { Mentions } from "./Mentions.tsx";
 
 const PLACEHOLDER = {
-  lobby: "想跑一个什么样的团？和门房聊聊…",
+  lobby: "想写一本什么样的本？和写本助手聊聊…",
   card: "聊聊你的角色：概念、性格、背景…",
   table: "描述你的行动…",
   ooc: "场外发言…",

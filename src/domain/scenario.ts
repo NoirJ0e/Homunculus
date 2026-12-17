@@ -26,7 +26,7 @@ export interface Truth {
 }
 
 /** A conclusion the players must (core) or may reach. Core ones carry the
- *  story forward; they are what the milestones are. */
+ *  story forward. */
 export interface Revelation {
   readonly id: string;
   readonly text: string;

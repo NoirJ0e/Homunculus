@@ -93,9 +93,8 @@ export interface ScenarioLibrary {
   ): LibraryEntry;
 }
 
-/** Where a campaign's prep stands (the start gate and the page read it). */
-/** What a new scenario was asked for — kept so a failed prep can be retried (#119). */
-export interface PrepSeedRecord {
+/** What a new book is written from (the prep agents' input). */
+export interface PrepSeed {
   readonly premise: string;
   readonly tone: string;
   readonly desiredClimax: string;
@@ -103,15 +102,8 @@ export interface PrepSeedRecord {
   readonly era?: string;
 }
 
+/** Where a campaign's scenario stands (the start gate and the page read it). */
 export type PrepStatus =
-  | {
-      readonly state: "prepping";
-      readonly mode: string;
-      readonly since: string;
-      /** #99 — full prep's current stage ("线索设计 4/8"). */
-      readonly stage?: string;
-      readonly seed?: PrepSeedRecord;
-    }
   /** #95 — being tailored to the table's cards. */
   | {
       readonly state: "adapting";
@@ -133,11 +125,11 @@ export type PrepStatus =
       /** #95 — set when adaptation failed and the 母本 runs as is. */
       readonly unadapted?: true;
     }
+  /** The book couldn't be copied in — or, from before ADR-0020, the campaign
+   *  was writing its own and that failed. Either way it has no scenario. */
   | {
       readonly state: "failed";
       readonly reason: string;
-      /** #119 — how to try again (the same ask), when known. */
-      readonly retry?: { readonly seed: PrepSeedRecord; readonly mode: "quick" | "full" };
     };
 
 export interface CampaignScenarioStore {

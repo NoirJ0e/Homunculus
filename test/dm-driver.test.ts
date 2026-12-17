@@ -95,17 +95,6 @@ describe("#20 buildDmSystemPrompt — pure prompt assembly", () => {
     expect(prompt).toContain("call_check");
   });
 
-  test("instructs the AIDM to steer the plot spine toward milestones (#45)", () => {
-    const prompt = buildDmSystemPrompt({ brief: "x", sceneId: "s", cast: [] });
-    // The three spine tools must be named so the AIDM advances toward a climax…
-    expect(prompt).toContain("advance_milestone");
-    expect(prompt).toContain("discover_lead");
-    expect(prompt).toContain("advance_clock");
-    // …and the world clock must be hidden from players (soft gravity, ADR-0007).
-    expect(prompt).toContain("软引力");
-    expect(prompt).toContain("玩家永远看不到刻度");
-  });
-
   test("#58: cast 显示名进 roster，并明令点名用真名、不从 actorId 猜名字", () => {
     const prompt = buildDmSystemPrompt({
       brief: "x",

@@ -49,14 +49,14 @@ export type SceneEvent =
   | { readonly kind: "draft"; readonly drafts: CardDrafts }
   /** Something behind the table failed (a runner threw) — shown, never silent. */
   | { readonly kind: "error"; readonly message: string }
-  /** Navigate the page to a scene (the concierge just opened a campaign). Live
+  /** Navigate the page to a scene (a campaign was just opened). Live
    *  only — never replayed, so refreshing the lobby does not jump again. */
   | { readonly kind: "goto"; readonly campaign: string; readonly scene: string }
   /** ADR-0020 #137 — open a page that is not a room (a book was written →
    *  its success page). Live only, like goto. */
   | { readonly kind: "open"; readonly path: string };
 
-/** The lobby is this reserved room: the concierge's conversation (ADR-0014). */
+/** The lobby is this reserved room: the writing assistant's conversation (ADR-0014, ADR-0020). */
 export const LOBBY = { campaign: "lobby", scene: "main" } as const;
 
 /** Vault card rooms live under this reserved campaign id (ADR-0016): a card

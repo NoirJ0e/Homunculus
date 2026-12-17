@@ -18,7 +18,7 @@ export function Header({
   title?: string;
   /** The home page (no way back — it IS home). */
   home?: boolean;
-  /** The concierge chat (until the writing assistant replaces it, #137). */
+  /** The writing-assistant chat (ADR-0020 #137). */
   lobby?: boolean;
   campaign: string;
   scene: string;

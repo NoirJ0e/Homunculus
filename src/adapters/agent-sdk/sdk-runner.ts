@@ -5,7 +5,6 @@ import { SCENARIO_TOOLS } from "./scenario-mcp.js";
 import { buildDmKickoff } from "./dm-prompt.js";
 import type { NpcRequest } from "./npc-prompt.js";
 import { ISOLATED, runOnce } from "./run-query.js";
-import { steeringFor } from "../../rules/index.js";
 
 /**
  * sdk-runner.ts — the live Agent-SDK glue (ADR-0010). NOT unit-tested: it is the
@@ -37,19 +36,18 @@ export async function npcGenerate(
 
 /**
  * The DM's `runQuery` seam: a long-lived self-driving query() wired to the
- * engine's MCP tools. allowedTools is a strict allowlist of the two engine
- * tools, so the DM cannot reach the SDK's built-in Bash/file tools.
+ * engine's and the scenario's MCP tools. allowedTools is a strict allowlist of
+ * them, so the DM cannot reach the SDK's built-in Bash/file tools.
  */
 export interface DmQueryOptions {
   readonly referee: Referee;
   readonly systemPrompt: string;
   readonly skills?: DmSkillOptions;
-  /** The table's rule system: with no scenario the DM steers by the template
-   *  spine (ADR-0007, ADR-0019 `steeringFor`). */
+  /** The table's rule system (the kickoff's dice language). */
   readonly system?: string;
-  /** ADR-0017 #94 — the campaign has a scenario: the DM reads it through the
-   *  scenario tools and records clues by id; the spine tools are off. */
-  readonly scenario?: {
+  /** ADR-0017 #94 — the campaign's scenario: the DM reads it through the
+   *  scenario tools and records clues by id. Every table has one (ADR-0020). */
+  readonly scenario: {
     readonly server: McpSdkServerConfigWithInstance;
     /** #96 — counts beats; returns the engine's stall nudge. */
     readonly onNarrate: () => string | undefined;
@@ -60,11 +58,8 @@ export interface DmQueryOptions {
 
 export function dmQueryStream(o: DmQueryOptions): AsyncIterable<unknown> {
   const { referee, systemPrompt, skills, scenario, resume } = o;
-  const spine = steeringFor(o.system, scenario !== undefined) === "spine";
   return query({
     prompt: buildDmKickoff({
-      scenario: scenario !== undefined,
-      spine,
       ...(o.system !== undefined && { system: o.system }),
       resume: resume !== undefined,
     }),
@@ -72,8 +67,8 @@ export function dmQueryStream(o: DmQueryOptions): AsyncIterable<unknown> {
       ...ISOLATED,
       systemPrompt,
       mcpServers: {
-        engine: createDmMcpServer(referee, skills, scenario?.onNarrate, spine),
-        ...(scenario && { scenario: scenario.server }),
+        engine: createDmMcpServer(referee, skills, scenario.onNarrate),
+        scenario: scenario.server,
       },
       allowedTools: [
         "mcp__engine__narrate",
@@ -82,19 +77,8 @@ export function dmQueryStream(o: DmQueryOptions): AsyncIterable<unknown> {
         // trigger via `/check`, the NPC via its own `roll`. The AIDM never
         // auto-rolls (ADR-0013); a silent human holds the barrier (ADR-0003).
         "mcp__engine__call_check",
-        // #45 — the plot spine (ADR-0007). The AIDM steers toward the next
-        // milestone, drops leads, and on player delay advances the hidden world
-        // clock (soft gravity) — all in-fiction; players never see clock digits.
-        // A scenario's clocks have written consequences: its own advance_clock
-        // replaces the engine's bare tick.
-        ...(scenario ? SCENARIO_TOOLS : []),
-        ...(spine
-          ? [
-              "mcp__engine__advance_milestone",
-              "mcp__engine__discover_lead",
-              "mcp__engine__advance_clock",
-            ]
-          : []),
+        // ADR-0017 — the scenario: cards, clues, its clocks and proactive nodes.
+        ...SCENARIO_TOOLS,
       ],
       ...(resume !== undefined && { resume }),
       permissionMode: "bypassPermissions",

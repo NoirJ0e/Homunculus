@@ -2,7 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { actorId, campaignId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
 import type { CharacterSheet } from "../../src/ports/card-store.js";
-import type { CampaignBible } from "../../src/domain/campaign.js";
+import type { CampaignSetup } from "../../src/domain/campaign.js";
 import type { SanctionedException } from "../../src/domain/card-lifecycle.js";
 import type { ExceptionStore } from "../../src/ports/exception-store.js";
 import {
@@ -15,7 +15,7 @@ import { CardVerifySession } from "../../src/runtime/card-verify-session.js";
 /**
  * #35 end-to-end (headless): the full reject → owner /批准 → re-verify → pass →
  * bind cycle, exercising the REAL provenance-agnostic core's wiring (legality is
- * rebuilt from the bible + the live ExceptionStore each round). The stub LLM is
+ * rebuilt from the setup + the live ExceptionStore each round). The stub LLM is
  * the only stand-in for the real审卡 verdict; it decides STRICTLY from the
  * authoritative legality it is handed — proving an item passes ONLY after the
  * owner sanctioned it (not because the card prose claims approval).
@@ -23,14 +23,10 @@ import { CardVerifySession } from "../../src/runtime/card-verify-session.js";
 
 const sheet: CharacterSheet = { system: "coc7", skills: { 侦查: 60 } };
 
-const bible: CampaignBible = {
-  secretTruth: "【AIDM 底牌】真凶是市长，严禁泄露",
+const setup: CampaignSetup = {
   system: "coc7",
   tone: "克系恐怖",
   levelBand: [1, 5],
-  milestones: [],
-  npcs: [],
-  worldClocks: [],
   bespokeRules: { 禁用现代武器: true },
 };
 
@@ -90,7 +86,7 @@ describe("verify ↔ approve loop (provenance-agnostic, prose-proof, blindbox)",
       llm,
       readCard: card,
       // Legality is rebuilt each round from the LIVE exception store.
-      readLegality: () => buildLegality(bible, exceptions.list(camp)),
+      readLegality: () => buildLegality(setup, exceptions.list(camp)),
       soulStore: { load: () => undefined, save: (s) => soulsSaved.push(s.id) },
       cardWriter: {
         write: () => {

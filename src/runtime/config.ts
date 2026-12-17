@@ -22,7 +22,7 @@ export interface RuntimeConfig {
    *  typos into long Chinese text (泊位 → 泸位). Full ids only: the `sonnet`
    *  alias still means 4.6. */
   readonly agentModel: string;
-  /** ADR-0017 the scenario-prep agent's model. Prep runs once per campaign and
+  /** ADR-0017 the scenario-prep agent's model. Prep writes each book (and adapts it) and
    *  is the heart of the game, so it gets the best model: Opus 5.5 matched
    *  Sonnet 5.5's speed (~6–10 min) and wrote clocks that react to what the
    *  players did ("if X was protected, take Y instead"). */

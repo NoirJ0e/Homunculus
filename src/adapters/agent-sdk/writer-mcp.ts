@@ -17,7 +17,7 @@ import type { BookSeed } from "../../ports/writing-job-store.js";
 export const WRITER_TOOLS = ["mcp__writer__write_book"] as const;
 
 /** Systems the prep agents can write a book for today. */
-export const WRITABLE = RULE_SYSTEMS.filter((r) => r.capabilities.prep);
+export const WRITABLE = RULE_SYSTEMS.filter((r) => r.capabilities.writeBooks);
 
 export function writerTools(
   write: (seed: BookSeed, mode: "quick" | "full") => string,

@@ -26,12 +26,12 @@ class RecordingRunner {
 }
 
 function makeHarness(cardSessions: Map<string, string[]> = new Map()) {
-  const concierge = new RecordingRunner();
+  const writer = new RecordingRunner();
   const aidm = new RecordingRunner();
   const card = new RecordingRunner();
   const deleted: string[] = [];
   const dispatcher = new Dispatcher({
-    runConciergeQuery: concierge.run,
+    runWriterQuery: writer.run,
     runAidmQuery: aidm.run,
     deleteSession: (room) => void deleted.push(room),
     cardSessionFor: (room) => {
@@ -39,20 +39,20 @@ function makeHarness(cardSessions: Map<string, string[]> = new Map()) {
       return sink ? { deliver: (text) => void sink.push(text) } : undefined;
     },
   });
-  return { concierge, aidm, card, deleted, dispatcher };
+  return { writer, aidm, card, deleted, dispatcher };
 }
 
-const lobby: Routing = { campaign: "root", role: "concierge" };
+const lobby: Routing = { campaign: "root", role: "writer" };
 const tavern: Routing = { campaign: "mine-01", role: "aidm", scene: "tavern" };
 
 describe("Dispatcher — room → role → query with on-demand lifecycle", () => {
-  test("a concierge room spins up exactly once; later messages go to its slot", () => {
+  test("a writing-assistant room spins up exactly once; later messages go to its slot", () => {
     const h = makeHarness();
     h.dispatcher.deliver(lobby, msg("lobby", "一"));
     h.dispatcher.deliver(lobby, msg("lobby", "二"));
-    expect(h.concierge.spinUps).toHaveLength(1);
-    expect(proseOf(h.concierge.spinUps[0]!.firstMessage!)).toBe("一");
-    expect(h.concierge.delivered.map(proseOf)).toEqual(["二"]);
+    expect(h.writer.spinUps).toHaveLength(1);
+    expect(proseOf(h.writer.spinUps[0]!.firstMessage!)).toBe("一");
+    expect(h.writer.delivered.map(proseOf)).toEqual(["二"]);
   });
 
   test("#33 OPEN GATE: a plain message in an aidm room does NOT spawn the AIDM", () => {
@@ -76,14 +76,14 @@ describe("Dispatcher — room → role → query with on-demand lifecycle", () =
 
   test("close tears the query down; a later message spins up afresh", () => {
     const h = makeHarness();
-    const lobby: Routing = { campaign: "lobby", role: "concierge" };
+    const lobby: Routing = { campaign: "lobby", role: "writer" };
     h.dispatcher.deliver(lobby, msg("lobby/main"));
     h.dispatcher.close("lobby/main");
     expect(h.deleted).toEqual(["lobby/main"]);
 
     h.dispatcher.deliver(lobby, msg("lobby/main"));
-    expect(h.concierge.spinUps).toHaveLength(2);
-    expect(h.concierge.delivered).toHaveLength(0);
+    expect(h.writer.spinUps).toHaveLength(2);
+    expect(h.writer.delivered).toHaveLength(0);
   });
 
   test("closing a room with no live query is a no-op", () => {
@@ -121,6 +121,6 @@ describe("#34 Dispatcher — a room bound to an open-card session short-circuits
   test("an unbound room falls through to normal routing", () => {
     const h = makeHarness(new Map());
     h.dispatcher.deliver(lobby, msg("lobby"));
-    expect(h.concierge.spinUps).toHaveLength(1);
+    expect(h.writer.spinUps).toHaveLength(1);
   });
 });

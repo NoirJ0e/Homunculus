@@ -10,14 +10,6 @@ import { SceneBook } from "./scenes.js";
 import type { Roster, ActorKind } from "./roster.js";
 import type { ControllerRegistry } from "./controller.js";
 import { pauseFrom, type PauseState } from "./pacing.js";
-import type { CampaignBible } from "../domain/campaign.js";
-import {
-  initCursor,
-  completeCurrent,
-  discoverLead,
-  type MilestoneCursorState,
-} from "./milestone-cursor.js";
-import { initClock, tick, dmView, playerSignal, type WorldClockState } from "./world-clock.js";
 
 /** True when prose is empty or only whitespace — nothing worth posting (#51). */
 function isBlank(prose: string): boolean {
@@ -82,9 +74,6 @@ export interface RefereeDeps {
   readonly mentionsOf?: (prose: string, speaker: ActorId) => readonly ActorId[];
   /** Read-only mechanical sheets — the DM reads via `read_card` (ADR-0001/0002). */
   readonly cards?: CardStore;
-  /** The plot spine (ADR-0007). When present, the referee tracks a per-branch
-   *  milestone cursor and the campaign's world clocks. */
-  readonly campaign?: CampaignBible;
 }
 
 /** One actor's slot in a beat: they acted, passed, or (a human) went silent. */
@@ -189,17 +178,16 @@ type NominateOutcome = NominateResult extends infer T
  * - `sceneMembership`— every scene → member list (visibility state).
  * - `sceneLog`       — the full ordered post log (the omniscient record).
  * - `pendingChecks`  — checks the DM called but no one has rolled yet.
- * - `cursor`         — milestone cursor (null when no campaign loaded).
- * - `clocks`         — world clock states (position + spec).
  * - `pauseState`     — the last barrier hold state (null when not paused).
+ *
+ * A snapshot from before ADR-0020 also carries the plot spine's `cursor` and
+ * `clocks`; `restore` simply doesn't read them.
  */
 export interface RefereeSnapshot {
   readonly aidmId: ActorId;
   readonly sceneMembership: Record<string, readonly ActorId[]>;
   readonly sceneLog: readonly import("../domain/post.js").Post[];
   readonly pendingChecks: readonly CheckCall[];
-  readonly cursor: MilestoneCursorState | null;
-  readonly clocks: readonly WorldClockState[];
   readonly pauseState: PauseState | null;
 }
 
@@ -220,10 +208,6 @@ export class Referee {
    * 「我明确要检定却被无视」.
    */
   private readonly checkIntents = new Map<string, { actor: ActorId; skill: string }>();
-  /** Per-branch milestone cursor (ADR-0007), or null when no campaign is loaded. */
-  private cursor: MilestoneCursorState | null = null;
-  /** The campaign's world clocks, keyed by id; advanced via `advanceClock`. */
-  private readonly clocks = new Map<string, WorldClockState>();
   /** The last barrier hold state, updated on every held `nominate`. */
   private lastPause: PauseState | null = null;
   /**
@@ -255,12 +239,6 @@ export class Referee {
         this.scenes.addMember(scene as SceneId, brandActor(member));
       }
     }
-    if (deps.campaign) {
-      this.cursor = initCursor(deps.campaign);
-      for (const spec of deps.campaign.worldClocks) {
-        this.clocks.set(spec.id, initClock(spec));
-      }
-    }
   }
 
   /**
@@ -274,8 +252,6 @@ export class Referee {
       sceneMembership: this.scenes.membershipSnapshot(),
       sceneLog: [...this.scenes.fullLog()],
       pendingChecks: [...this.pendingChecks.values()].map((c) => ({ ...c })),
-      cursor: this.cursor ? { ...this.cursor } : null,
-      clocks: [...this.clocks.values()].map((c) => ({ ...c })),
       pauseState: this.lastPause ? { ...this.lastPause } : null,
     };
   }
@@ -283,9 +259,7 @@ export class Referee {
   /**
    * Rebuild a Referee from a previously captured snapshot (e.g. after process
    * restart). The caller supplies fresh I/O deps (substrate, humanInbox, npc,
-   * etc.); only pure playable state is rehydrated from the snapshot. The
-   * campaign dep is needed if cursor/clocks are to be meaningful; if omitted
-   * the cursor and clocks are still restored from the snapshot's raw values.
+   * etc.); only pure playable state is rehydrated from the snapshot.
    *
    * The returned Referee is ready to continue from the same beat — same scene
    * membership, same full log (horizon is correct), same pending checks.
@@ -321,40 +295,10 @@ export class Referee {
       ref.pendingChecks.set(c.actor, { ...c });
     }
 
-    // Restore cursor and clocks (override what the constructor initialised from
-    // the campaign dep — the snapshot's values are the authoritative runtime
-    // state and may differ from initCursor/initClock defaults).
-    ref.cursor = snap.cursor ? { ...snap.cursor } : null;
-    ref.clocks.clear();
-    for (const clock of snap.clocks) {
-      ref.clocks.set(clock.id, { ...clock });
-    }
-
     // Restore the last pause state.
     ref.lastPause = snap.pauseState ? { ...snap.pauseState } : null;
 
     return ref;
-  }
-
-  /**
-   * `advance_milestone` — DM-only tool (ADR-0007/0009). The AIDM judges the
-   * current load-bearing beat complete and the engine advances the cursor.
-   */
-  advanceMilestone(): void {
-    if (this.cursor && this.deps.campaign) {
-      this.cursor = completeCurrent(this.cursor, this.deps.campaign);
-    }
-  }
-
-  /** `discover_lead` — DM-only tool. Records a breadcrumb on the cursor. */
-  discoverLead(lead: string): void {
-    if (this.cursor) this.cursor = discoverLead(this.cursor, lead);
-  }
-
-  /** `advance_clock` — DM-only tool. Ticks one named world clock (ADR-0007). */
-  advanceClock(clockId: string): void {
-    const clock = this.clocks.get(clockId);
-    if (clock) this.clocks.set(clockId, tick(clock));
   }
 
   /** `add_member` — DM-only tool. Adds an actor to a scene (ADR-0005); its
@@ -367,24 +311,6 @@ export class Referee {
    *  the scene's posts drop out of its horizon. */
   removeMember(scene: SceneId, actor: ActorId): void {
     this.scenes.removeMember(scene, actor);
-  }
-
-  /** The per-branch milestone cursor, or null if no campaign is loaded. */
-  cursorState(): MilestoneCursorState | null {
-    return this.cursor;
-  }
-
-  /** The omniscient (AIDM) view of a world clock — raw numbers — or null. */
-  clockDmView(clockId: string): ReturnType<typeof dmView> | null {
-    const clock = this.clocks.get(clockId);
-    return clock ? dmView(clock) : null;
-  }
-
-  /** The player-facing signal of a world clock — a qualitative band only, never
-   *  the raw number (ADR-0007) — or null if the clock is unknown. */
-  clockPlayerSignal(clockId: string): ReturnType<typeof playerSignal> | null {
-    const clock = this.clocks.get(clockId);
-    return clock ? playerSignal(clock) : null;
   }
 
   /** An actor's visibility horizon — the posts in scenes it belongs to. */

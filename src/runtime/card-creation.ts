@@ -6,7 +6,7 @@ import type { CardCreationSession } from "./card-creation-session.js";
 /**
  * card-creation.ts — the headless seams of the open-card assistant (ADR-0012
  * Phase 5, #34). The live `query()`/LLM that actually chats with the player is
- * the HITL glue (it lives in runners.ts, like the concierge); this piece
+ * the HITL glue (it lives in runners.ts, like the writing assistant); this piece
  * is the unit-tested seam it composes:
  *
  *   - {@link holdInitialDrafts}: turn a settled persona concept into a PENDING

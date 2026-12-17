@@ -1,5 +1,5 @@
 import { ruleSystem } from "../../rules/index.js";
-import type { CampaignBible } from "../../domain/campaign.js";
+import type { CampaignSetup } from "../../domain/campaign.js";
 import { MAX_ROLLS, POINT_BUY_TOTAL, SKILL_CAP, skillNames } from "../../runtime/coc7-chargen.js";
 
 /**
@@ -8,13 +8,13 @@ import { MAX_ROLLS, POINT_BUY_TOTAL, SKILL_CAP, skillNames } from "../../runtime
  *
  * The assistant used to run on a generic one-liner with ZERO campaign context —
  * a dungeon-crawl D&D table got offered a modern-day office worker. It now
- * receives the campaign's NON-SECRET framing (system / tone / level band) so
- * the persona it shapes actually fits the table. `secretTruth` is the AIDM's
- * hole card (ADR-0007 blindbox) and must NEVER enter this prompt — hiding = not
- * sending.
+ * receives the campaign's NON-SECRET setup (system / tone / level band / era,
+ * from its book) so the persona it shapes actually fits the table. The
+ * scenario's truth is the AIDM's hole card (blindbox) and must NEVER enter
+ * this prompt — hiding = not sending.
  */
 
-export function buildCardAssistantPrompt(bible?: CampaignBible): string {
+export function buildCardAssistantPrompt(setup?: CampaignSetup): string {
   const base =
     "你是开卡向导：用轻松对话帮玩家把一个角色概念落成一张卡——名字、性格、目标、背景。" +
     "不要主持游戏、不要叙事。聊清楚后复述确认；玩家认可这一版人设时，调用 `hold_card` 工具" +
@@ -22,21 +22,21 @@ export function buildCardAssistantPrompt(bible?: CampaignBible): string {
     "机械卡要按规则填完整：D&D5e 按职业 1 级可选技能数、加上种族额外给的技能，把选定的技能熟练用 `proficiencies` 传进去；CoC7 按职业技能点用 `skills` 传技能值。" +
     "玩家改主意就继续聊，聊定再调一次 `hold_card` 覆盖旧草稿。" +
     "「【审卡官反馈】」开头的消息是审卡结论：没通过就照着违规项和玩家确认怎么改，再调一次 `hold_card`，然后提示他重新提交审卡。";
-  if (!bible) return base;
+  if (!setup) return base;
 
   return [
     base,
     "",
     "## 本团语境（人设必须贴合，别捏出不属于这张桌子的角色）",
-    `- 规则系统：${ruleSystem(bible.system).shortLabel}（${ruleSystem(bible.system).pitch}）`,
-    `- 基调：${bible.tone}`,
+    `- 规则系统：${ruleSystem(setup.system).shortLabel}（${ruleSystem(setup.system).pitch}）`,
+    `- 基调：${setup.tone}`,
     // #129 — only a system with levels has a power band; CoC has an era.
-    ...(bible.levelBand
+    ...(setup.levelBand
       ? [
-          `- 力量层级：${bible.levelBand[0]} 到 ${bible.levelBand[1]} 级之间的新人冒险者量级，别聊成传奇大能。`,
+          `- 力量层级：${setup.levelBand[0]} 到 ${setup.levelBand[1]} 级之间的新人冒险者量级，别聊成传奇大能。`,
         ]
       : []),
-    ...(bible.era ? [`- 年代：${bible.era}`] : []),
+    ...(setup.era ? [`- 年代：${setup.era}`] : []),
     "玩家说「随便」时，就按上面的语境随手捏一个贴题的，不要自创无关背景。",
   ].join("\n");
 }
@@ -46,10 +46,10 @@ export function buildCardAssistantPrompt(bible?: CampaignBible): string {
  * (`chargen-prompt.ts`) the assistant decides nothing: it talks, proposes and
  * explains, the player decides, and only what the player confirmed is written
  * down. The order is the player's; the dice are the player's own buttons.
- * No bible = a vault card (ADR-0016): made for no campaign, era the player's.
+ * No setup = a vault card (ADR-0016): made for no campaign, era the player's.
  */
-export function buildPlayerChargenPrompt(bible?: CampaignBible): string {
-  const vault = bible === undefined;
+export function buildPlayerChargenPrompt(setup?: CampaignSetup): string {
+  const vault = setup === undefined;
   const submit = vault ? "存入卡库" : "提交审卡";
   return [
     "你是克苏鲁的呼唤第 7 版（CoC7）的开卡向导，陪一位真人玩家开一张调查员卡。",
@@ -63,7 +63,7 @@ export function buildPlayerChargenPrompt(bible?: CampaignBible): string {
         ]
       : [
           "【题材】",
-          `- 基调：${bible.tone}；年代按基调判断，看不出来就按 1920 年代。`,
+          `- 基调：${setup.tone}；年代按基调判断，看不出来就按 1920 年代。`,
           "- 这张卡可能会被带到之后别的团里，所以不要主动给人物加上和某一场具体剧情挂钩的设定；玩家自己想要的除外。",
         ]),
     "",

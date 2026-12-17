@@ -107,15 +107,12 @@ describe("the DM's scenario tools", () => {
   });
 });
 
-test("the DM prompt teaches the scenario tools — and no plot line — when there is one", () => {
-  const withScenario = buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [], scenario: true });
-  expect(withScenario).toContain("你主持的是一个局面，不是一条剧情线");
-  expect(withScenario).toContain("npc_card");
-  expect(withScenario).toContain("核心线索不拿骰子挡");
-  expect(withScenario).not.toContain("advance_milestone");
-  const legacy = buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [] });
-  expect(legacy).toContain("advance_milestone");
-  expect(legacy).not.toContain("npc_card");
+test("the DM prompt teaches the scenario tools — and no plot line", () => {
+  const p = buildDmSystemPrompt({ brief: "b", sceneId: "s", cast: [] });
+  expect(p).toContain("你主持的是一个局面，不是一条剧情线");
+  expect(p).toContain("npc_card");
+  expect(p).toContain("核心线索不拿骰子挡");
+  expect(p).not.toContain("advance_milestone");
 });
 
 test("the start gate waits for the scenario", async () => {

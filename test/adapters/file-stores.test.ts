@@ -5,12 +5,13 @@ import { join } from "node:path";
 import { actorId, campaignId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
 import type { CharacterSheet } from "../../src/ports/card-store.js";
-import type { CampaignBible } from "../../src/domain/campaign.js";
+import type { CampaignSetup } from "../../src/domain/campaign.js";
 import { FileSoulStore } from "../../src/adapters/store/file-soul-store.js";
 import { FileCardStore, FileCardWriter } from "../../src/adapters/store/file-card-store.js";
 import { FileCampaignStore } from "../../src/adapters/store/file-campaign-store.js";
 import { FileExceptionStore } from "../../src/adapters/store/file-exception-store.js";
 import { FileRosterStore } from "../../src/adapters/store/file-roster-store.js";
+import { writeFileEnsuringDir } from "../../src/adapters/store/layout.js";
 
 let dataDir: string;
 
@@ -85,26 +86,45 @@ describe("#30 FileCardStore (read-only port + separate non-AIDM write seam)", ()
   });
 });
 
-describe("#30 FileCampaignStore (bible)", () => {
-  const bible: CampaignBible = {
-    secretTruth: "市长是凶手",
+describe("#30 FileCampaignStore (setup)", () => {
+  const setup: CampaignSetup = {
     system: "dnd5e",
     tone: "黑色侦探",
     levelBand: [1, 5],
-    milestones: [],
-    npcs: [],
-    worldClocks: [],
-    bespokeRules: {},
   };
 
-  test("set→get round-trips a CampaignBible across reload", () => {
+  test("set→get round-trips a CampaignSetup across reload", () => {
     const camp = campaignId("camp:alpha");
-    new FileCampaignStore(dataDir).set(camp, bible);
-    expect(new FileCampaignStore(dataDir).get(camp)).toEqual(bible);
+    new FileCampaignStore(dataDir).set(camp, setup);
+    expect(new FileCampaignStore(dataDir).get(camp)).toEqual(setup);
   });
 
-  test("get returns undefined for a campaign with no bible on record", () => {
+  test("get returns undefined for a campaign with no setup on record", () => {
     expect(new FileCampaignStore(dataDir).get(campaignId("camp:void"))).toBeUndefined();
+  });
+
+  test("a campaign from before ADR-0020 reads back only its setup (no spine, no secret)", () => {
+    const camp = campaignId("camp:old");
+    writeFileEnsuringDir(
+      join(dataDir, "campaigns", camp, "bible.json"),
+      JSON.stringify({
+        secretTruth: "市长是凶手",
+        system: "coc7",
+        tone: "克系恐怖",
+        era: "1920 年代波士顿",
+        milestones: [{ id: "m1" }],
+        npcs: [],
+        worldClocks: [],
+        bespokeRules: {},
+      }),
+    );
+    expect(new FileCampaignStore(dataDir).get(camp)).toEqual({
+      system: "coc7",
+      tone: "克系恐怖",
+      era: "1920 年代波士顿",
+      bespokeRules: {},
+    });
+    expect(new FileCampaignStore(dataDir).list()).toEqual([camp]);
   });
 });
 
