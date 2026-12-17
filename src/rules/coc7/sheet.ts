@@ -150,12 +150,22 @@ const PERSONAS: Readonly<Record<string, PersonaSeed>> = {
   },
 };
 
+/** A skill this high is a strength worth tailoring the story to (#95). */
+const STRONG = 50;
+
 export const coc7Sheet: SheetModule<Coc7Sheet> = {
   defaultSheet: () => STANDARD,
   presets: PRESETS,
   defaultArchetype: "调查员",
   personaPresets: PERSONAS,
   headline: (s) => s.occupation,
+  strengths: (s) => {
+    const strong = Object.entries(s.skills).filter(([, v]) => v >= STRONG);
+    return [
+      ...(s.occupation ? [`职业：${s.occupation}`] : []),
+      `擅长：${strong.map(([k, v]) => `${k} ${v}`).join("、") || "无"}`,
+    ];
+  },
   summary: (s) => [
     `职业：${s.occupation ?? "未写"}`,
     `属性：${pairs(s.attributes) || "未写"}`,

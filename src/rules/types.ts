@@ -60,6 +60,10 @@ export interface SheetModule<S extends CharacterSheet = CharacterSheet> {
   /** The sheet as display lines (「属性：力量 50、…」) — the one rendering the
    *  verifier, the seat assistant, the vault page and the adaptation roster use. */
   summary(sheet: S): readonly string[];
+  /** What this character is strong at, as display lines (CoC: occupation and
+   *  skills of 50+) — the adaptation reads only these, so the table's real
+   *  strengths aren't drowned in base values. */
+  strengths(sheet: S): readonly string[];
   /** The card verifier's rules for this system (bullet lines): which
    *  character options are legal, and what a complete card carries. */
   readonly legalityRules: { readonly options: string; readonly structure: string };

@@ -14,8 +14,8 @@ export interface AdaptInvestigator {
   readonly background?: string;
   readonly temperament: string;
   readonly goals: readonly string[];
-  /** Their sheet, as its system shows it (#131 — the same summary the verifier
-   *  and the vault use), to see what this table can do. */
+  /** What they are strong at (their system's `sheet.strengths`), to see what
+   *  this table can do. */
   readonly sheet: readonly string[];
 }
 
