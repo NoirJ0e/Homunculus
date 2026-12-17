@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { createIdentity, hashToken } from "../../src/runtime/identity.js";
-import { MemoryPlayerStore } from "../../src/adapters/store/file-player-store.js";
+import { MemoryPlayerStore } from "../../src/adapters/store/memory.js";
 
 // Device pairing: a device is a token; a new device joins by a short code.
 

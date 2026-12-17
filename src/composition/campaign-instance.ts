@@ -9,20 +9,23 @@ import type { SanctionedException } from "../domain/card-lifecycle.js";
 import { buildLegality, type CampaignLegality } from "../runtime/card-verifier.js";
 import type { AdaptMember } from "../runtime/prep-coordinator.js";
 import { ruleSystem } from "../rules/index.js";
-import { FileCampaignStore } from "../adapters/store/file-campaign-store.js";
-import { FileCampaignMetaStore } from "../adapters/store/file-campaign-meta-store.js";
-import { FileRosterStore } from "../adapters/store/file-roster-store.js";
-import { FileSoulStore } from "../adapters/store/file-soul-store.js";
-import { FileCardStore } from "../adapters/store/file-card-store.js";
-import { FileExceptionStore } from "../adapters/store/file-exception-store.js";
-import { FileCampaignScenarioStore } from "../adapters/store/file-scenario-store.js";
+import type { Db } from "../adapters/store/sqlite/db.js";
+import {
+  SqliteCampaignMetaStore,
+  SqliteCampaignScenarioStore,
+  SqliteCampaignStore,
+  SqliteCardStore,
+  SqliteExceptionStore,
+  SqliteRosterStore,
+  SqliteSoulStore,
+} from "../adapters/store/sqlite/campaign-stores.js";
 import { roomOf, type Speaker } from "../adapters/web/scene-hub.js";
 import type { CampaignState, ScenarioView } from "../adapters/web/protocol.js";
 
 /**
  * campaign-instance.ts — one campaign, one instance (ADR-0020, ADR-0018 #113).
  *
- * A campaign is everything under `data/campaigns/<id>/` — its setup (copied
+ * A campaign is everything the library keeps under its id — its setup (copied
  * from its book), owner and title, roster, souls and cards, exceptions, its
  * copy of the book's version, the ledger, the adaptation — plus, while its
  * table runs, the referee. The rules that read them live here as the
@@ -35,7 +38,7 @@ import type { CampaignState, ScenarioView } from "../adapters/web/protocol.js";
  * check sessions); an instance asks it whether its table is started/paused.
  */
 export interface CampaignInstanceDeps {
-  readonly dataDir: string;
+  readonly db: Db;
   readonly library: ScenarioLibrary;
   /** Copy the chosen version of the book in (the prep coordinator). */
   readonly copyBook: (campaign: CampaignId, book: LibraryEntry) => void;
@@ -77,16 +80,16 @@ export interface CampaignInstance {
 }
 
 export function createCampaignInstances(deps: CampaignInstanceDeps) {
-  const { dataDir } = deps;
+  const { db } = deps;
   // The per-campaign stores, shared by every instance (each call is keyed).
   const stores = {
-    setups: new FileCampaignStore(dataDir),
-    metas: new FileCampaignMetaStore(dataDir),
-    rosters: new FileRosterStore(dataDir),
-    exceptions: new FileExceptionStore(dataDir),
-    scenarios: new FileCampaignScenarioStore(dataDir),
-    souls: (c: CampaignId) => new FileSoulStore(dataDir, c),
-    cards: (c: CampaignId) => new FileCardStore(dataDir, c),
+    setups: new SqliteCampaignStore(db),
+    metas: new SqliteCampaignMetaStore(db),
+    rosters: new SqliteRosterStore(db),
+    exceptions: new SqliteExceptionStore(db),
+    scenarios: new SqliteCampaignScenarioStore(db),
+    souls: (c: CampaignId) => new SqliteSoulStore(db, c),
+    cards: (c: CampaignId) => new SqliteCardStore(db, c),
   };
   const cache = new Map<CampaignId, CampaignInstance>();
 

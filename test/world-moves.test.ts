@@ -16,7 +16,7 @@ import {
   scenarioTools,
   SCENARIO_TOOLS,
 } from "../src/adapters/agent-sdk/scenario-mcp.js";
-import { MemoryCampaignScenarioStore } from "../src/adapters/store/file-scenario-store.js";
+import { MemoryCampaignScenarioStore } from "../src/adapters/store/memory.js";
 import { dmTools } from "../src/adapters/agent-sdk/engine-mcp.js";
 import { buildDmSystemPrompt } from "../src/adapters/agent-sdk/dm-prompt.js";
 import { SCENARIO } from "./fixtures/scenario.js";

@@ -1,4 +1,3 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 /**
  * main.ts — the application composition root (ADR-0014: local Web substrate).
@@ -29,22 +28,23 @@ import {
   CARD_ASSISTANT,
   type Say,
 } from "./composition/runners.js";
-import { FileCardWriter, FileCardStore } from "./adapters/store/file-card-store.js";
 import { FileTraceSink } from "./adapters/trace/file-trace-sink.js";
 import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
 import { LOBBY, VAULT, type ShelfBookView, type WritingJobView } from "./adapters/web/protocol.js";
-import { FileCardVault } from "./adapters/store/file-card-vault.js";
 import { vaultCardView } from "./adapters/web/card-view.js";
 import { checkView } from "./adapters/web/check-view.js";
-import { FilePlayerStore } from "./adapters/store/file-player-store.js";
-import { FileRoomStore } from "./adapters/store/file-room-store.js";
 import { createIdentity } from "./runtime/identity.js";
 import type { CardVault } from "./ports/card-vault.js";
+import { openDb } from "./adapters/store/sqlite/db.js";
+import { importLegacy } from "./adapters/store/sqlite/import-legacy.js";
+import { SqliteCardStore, SqliteCardWriter } from "./adapters/store/sqlite/campaign-stores.js";
 import {
-  FileScenarioLibrary,
-  migrateShelf,
-  FileWritingJobStore,
-} from "./adapters/store/file-scenario-store.js";
+  SqliteCardVault,
+  SqlitePlayerStore,
+  SqliteWritingJobStore,
+} from "./adapters/store/sqlite/player-stores.js";
+import { SqliteScenarioLibrary } from "./adapters/store/sqlite/shelf.js";
+import { SqliteRoomStore } from "./adapters/store/sqlite/room-store.js";
 import { createReplyScope } from "./runtime/reply-scope.js";
 import { createOpenCampaignHandler } from "./runtime/commands/open-campaign-handler.js";
 import { createBookWriter } from "./runtime/book-writer.js";
@@ -102,24 +102,27 @@ const cfg = buildRuntimeConfig(process.env);
 // Every agent's model (the SDK default is the older claude-sonnet-4-6).
 useAgentModel(cfg.agentModel);
 const dataDir = process.env.DATA_DIR ?? "data";
+// ADR-0021 — everything persistent is one library file; a data dir from
+// before it is imported on the first start (the old JSON moves to .pre-sqlite/).
+const db = openDb(join(dataDir, "homunculus.db"));
+importLegacy(dataDir, db, cfg.humanId);
 
 // ── the local player + the table's own voices ──────────────────────────────
 // ADR-0018 — players: a device holds a token (cookie), a new device joins by
 // a pairing code. The local player from before identities (HUMAN_ID) is
 // claimed with a code printed at startup while no device holds it.
-const players = new FilePlayerStore(dataDir);
+const players = new SqlitePlayerStore(db);
 const identity = createIdentity(players);
 if (!players.player(cfg.humanId)) players.savePlayer({ id: cfg.humanId, name: cfg.humanName });
-// The claim code is kept on disk until used, so a restart doesn't change it.
-const claimFile = join(dataDir, "players", cfg.humanId, "claim-code");
+// The claim code is kept until used, so a restart doesn't change it.
 if (players.deviceCount(cfg.humanId) === 0) {
-  const kept = existsSync(claimFile) ? readFileSync(claimFile, "utf8").trim() : undefined;
-  const code = identity.pairCode(cfg.humanId, 30 * 24 * 3600_000, kept || undefined);
-  writeFileSync(claimFile, code);
+  const kept = players.claimCode(cfg.humanId);
+  const code = identity.pairCode(cfg.humanId, 30 * 24 * 3600_000, kept);
+  players.setClaimCode(cfg.humanId, code);
   console.log(
     `[identity] 原有身份「${players.player(cfg.humanId)!.name}」还没有设备——在第一次打开的页面上输入配对码 ${code} 认领（重启不变，用过即失效）。`,
   );
-} else if (existsSync(claimFile)) rmSync(claimFile);
+} else players.setClaimCode(cfg.humanId, undefined);
 const playerName = (player: string) => players.player(player)?.name ?? `玩家${player.slice(-4)}`;
 const systemVoice = (name: string): Speaker => ({
   actorId: actorId(`system:${name}`),
@@ -133,7 +136,7 @@ const DICE = systemVoice("骰子");
 // ── Web substrate ──────────────────────────────────────────────────────────
 // Each room's record (posts, errors) is kept under data/rooms, so a page's
 // history survives a restart.
-const hub = new SceneHub(new FileRoomStore(dataDir));
+const hub = new SceneHub(new SqliteRoomStore(db));
 const say: Say = (room, who, text) => {
   hub.publish(room, { kind: "post", speaker: who, prose: text });
 };
@@ -188,19 +191,17 @@ const reportError = (tag: string, where: string, error: unknown): void => {
   hub.publish(room, { kind: "error", message: `${where.split(":")[0]} 出错：${why}` });
 };
 
-// ── stores (file-backed: survive restart) ──────────────────────────────────
-const cardWriter = new FileCardWriter(dataDir);
+// ── stores (the library: survive restart) ─────────────────────────────────
+const cardWriter = new SqliteCardWriter(db);
 // ADR-0016 — the player's own cards, outside any campaign.
 // #114 — each player's own vault; a command acts on its invoker's.
-const vaultOf = (player: string) => new FileCardVault(dataDir, player);
+const vaultOf = (player: string) => new SqliteCardVault(db, player);
 // ADR-0017 — 母本 library + each campaign's own scenario copy and prep status.
-// ADR-0020 #135 — books written before versioning become the local player's.
-migrateShelf(dataDir, cfg.humanId);
-const library = new FileScenarioLibrary(dataDir);
+const library = new SqliteScenarioLibrary(db);
 
 // ADR-0020 #113 — one campaign, one instance: its stores, its views, its rules.
 const campaigns = createCampaignInstances({
-  dataDir,
+  db,
   library,
   copyBook: (campaign, book) => prep.start(campaign, { libraryId: book.id, version: book.version }),
   isStarted: (room) => dispatcher.isActive(room),
@@ -225,7 +226,7 @@ const {
 const bcdiceEvaluator = new LibBcdiceEvaluator();
 const checkSessions = new CheckSessionTable();
 const makeDice = (campaign: CampaignId) =>
-  new BcdiceDice(new FileCardStore(dataDir, campaign), bcdiceEvaluator);
+  new BcdiceDice(new SqliteCardStore(db, campaign), bcdiceEvaluator);
 
 // Observability: every AIDM session records its agents' streams to
 // `data/traces/<campaign>/<runId>.{jsonl,md}`. Disable with TRACE=0.
@@ -258,7 +259,7 @@ const prep = createPrepCoordinator({
 const quickPrep = createQuickPrep({ model: cfg.prepModel });
 // #105 — rehearsed characters play on the table's model: what play will meet.
 const fullPrep = createFullPrep({ model: cfg.prepModel, rehearsalModel: cfg.agentModel });
-const writingJobs = new FileWritingJobStore(dataDir);
+const writingJobs = new SqliteWritingJobStore(db);
 const bookWriter = createBookWriter({
   library,
   jobs: writingJobs,

@@ -9,7 +9,7 @@ import {
   scenarioBrief,
 } from "../src/domain/scenario-ledger.js";
 import { scenarioTools, SCENARIO_TOOLS } from "../src/adapters/agent-sdk/scenario-mcp.js";
-import { MemoryCampaignScenarioStore } from "../src/adapters/store/file-scenario-store.js";
+import { MemoryCampaignScenarioStore } from "../src/adapters/store/memory.js";
 import { buildDmSystemPrompt } from "../src/adapters/agent-sdk/dm-prompt.js";
 import { createStartGameHandler } from "../src/runtime/commands/start-game-handler.js";
 import { actorId } from "../src/domain/ids.js";

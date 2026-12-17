@@ -4,11 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { campaignId } from "../src/domain/ids.js";
 import {
-  FileCampaignScenarioStore,
-  FileScenarioLibrary,
   MemoryCampaignScenarioStore,
   MemoryScenarioLibrary,
-} from "../src/adapters/store/file-scenario-store.js";
+} from "../src/adapters/store/memory.js";
+import { openDb } from "../src/adapters/store/sqlite/db.js";
+import { SqliteCampaignScenarioStore } from "../src/adapters/store/sqlite/campaign-stores.js";
+import { SqliteScenarioLibrary } from "../src/adapters/store/sqlite/shelf.js";
 import { createPrepCoordinator } from "../src/runtime/prep-coordinator.js";
 import { SCENARIO } from "./fixtures/scenario.js";
 import { bookOf } from "./fixtures/book.js";
@@ -17,22 +18,23 @@ import { bookOf } from "./fixtures/book.js";
 
 const camp = campaignId("c1");
 
-describe("file stores", () => {
+describe("the library", () => {
   let dir: string;
   beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), "homunculus-scn-"))));
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  const reopen = () => openDb(join(dir, "homunculus.db"));
 
   test("the library and a campaign's copy survive a restart", () => {
-    new FileScenarioLibrary(dir).add(bookOf("s1", "雾港账本", { premise: "会计失踪" }), {
+    new SqliteScenarioLibrary(reopen()).add(bookOf("s1", "雾港账本", { premise: "会计失踪" }), {
       scenario: SCENARIO,
     });
-    const store = new FileCampaignScenarioStore(dir);
+    const store = new SqliteCampaignScenarioStore(reopen());
     store.setScenario(camp, SCENARIO);
     store.setStatus(camp, { state: "ready", title: "雾港账本", from: "s1", version: 1 });
 
-    expect(new FileScenarioLibrary(dir).list().map((e) => e.id)).toEqual(["s1"]);
-    expect(new FileScenarioLibrary(dir).get("s1")?.scenario).toEqual(SCENARIO);
-    const again = new FileCampaignScenarioStore(dir);
+    expect(new SqliteScenarioLibrary(reopen()).list().map((e) => e.id)).toEqual(["s1"]);
+    expect(new SqliteScenarioLibrary(reopen()).get("s1")?.scenario).toEqual(SCENARIO);
+    const again = new SqliteCampaignScenarioStore(reopen());
     expect(again.scenario(camp)).toEqual(SCENARIO);
     expect(again.status(camp)).toEqual({
       state: "ready",
@@ -40,7 +42,6 @@ describe("file stores", () => {
       from: "s1",
       version: 1,
     });
-    expect(new FileScenarioLibrary(join(dir, "none")).list()).toEqual([]);
   });
 });
 

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { actorId, campaignId, sceneId } from "../../src/domain/ids.js";
 import { SceneHub, WebSubstrate, roomOf, type Speaker } from "../../src/adapters/web/scene-hub.js";
 import { createIdentity } from "../../src/runtime/identity.js";
-import { MemoryPlayerStore } from "../../src/adapters/store/file-player-store.js";
+import { MemoryPlayerStore } from "../../src/adapters/store/memory.js";
 import {
   startWebServer,
   type Command,
@@ -14,7 +14,8 @@ import {
   type RunningServer,
 } from "../../src/adapters/web/server.js";
 import { PushInbox } from "../../src/runtime/push-inbox.js";
-import { FileCampaignStore } from "../../src/adapters/store/file-campaign-store.js";
+import { openDb } from "../../src/adapters/store/sqlite/db.js";
+import { SqliteCampaignStore } from "../../src/adapters/store/sqlite/campaign-stores.js";
 import { LOBBY } from "../../src/adapters/web/protocol.js";
 
 const camp = campaignId("c1");
@@ -287,7 +288,7 @@ describe("Web substrate — SPA hosting", () => {
 describe("Web substrate — lobby (#65)", () => {
   test("a campaign opened from the lobby sends the live page there; a reconnect is not sent again", async () => {
     const hub = new SceneHub();
-    const store = new FileCampaignStore(mkdtempSync(join(tmpdir(), "homunculus-lobby-")));
+    const store = new SqliteCampaignStore(openDb(":memory:"));
     // #114 — the lobby is per player: its room's scene is who is asking.
     const lobby = roomOf(LOBBY.campaign, "p-test");
     server = await startWebServer({

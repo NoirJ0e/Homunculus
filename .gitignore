@@ -48,7 +48,7 @@ START.sh
 *.p12
 *.pfx
 
-# Runtime campaign data (ADR-0012 file stores: bibles / rosters / souls / sheets)
+# Runtime data (ADR-0021: the SQLite library, traces, the pre-SQLite backup)
 data/
 *.jks
 *.kdbx

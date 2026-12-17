@@ -4,7 +4,7 @@ import { actorId, campaignId, sceneId } from "../../src/domain/ids.js";
 import { createSoul } from "../../src/domain/soul.js";
 import type { Post, Speaker } from "../../src/domain/post.js";
 import type { Scenario } from "../../src/domain/scenario.js";
-import { MemoryCampaignScenarioStore } from "../../src/adapters/store/file-scenario-store.js";
+import { MemoryCampaignScenarioStore } from "../../src/adapters/store/memory.js";
 import { SCENARIO } from "../fixtures/scenario.js";
 import type { NpcRequest } from "../../src/adapters/agent-sdk/npc-prompt.js";
 

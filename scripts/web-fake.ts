@@ -37,7 +37,7 @@ import {
   createSaveCardHandler,
   createVaultOnPass,
 } from "../src/runtime/commands/vault-card-handlers.js";
-import { MemoryCardVault } from "../src/adapters/store/file-card-vault.js";
+import { MemoryCardVault } from "../src/adapters/store/memory.js";
 import { createSeatCardHandler } from "../src/runtime/commands/seat-card-handler.js";
 import { VAULT } from "../src/adapters/web/protocol.js";
 import { SCENARIO } from "../test/fixtures/scenario.js";

@@ -1,13 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { campaignId } from "../src/domain/ids.js";
 import {
-  FileCampaignScenarioStore,
   MemoryCampaignScenarioStore,
   MemoryScenarioLibrary,
-} from "../src/adapters/store/file-scenario-store.js";
+} from "../src/adapters/store/memory.js";
 import type { PrepStatus } from "../src/ports/scenario-store.js";
 import { createPrepCoordinator } from "../src/runtime/prep-coordinator.js";
 import { createStartGameHandler } from "../src/runtime/commands/start-game-handler.js";
@@ -67,18 +63,4 @@ describe("guards", () => {
     expect(spawned).toBe(0);
     expect(checked).toBe(0);
   });
-});
-
-test("file writes are atomic: no temp file is left behind", () => {
-  const dir = mkdtempSync(join(tmpdir(), "homunculus-atomic-"));
-  try {
-    const store = new FileCampaignScenarioStore(dir);
-    store.setStatus(camp, { state: "failed", reason: "x" });
-    store.setStatus(camp, { state: "ready", title: "t", from: "s", version: 1 });
-    expect(store.status(camp)).toEqual({ state: "ready", title: "t", from: "s", version: 1 });
-    const files = readdirSync(join(dir, "campaigns", "c1"));
-    expect(files.filter((f) => f.endsWith(".tmp"))).toEqual([]);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
 });

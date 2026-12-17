@@ -33,7 +33,7 @@ import type { SoulStore } from "../src/ports/soul-store.js";
 import type { CharacterSheet } from "../src/ports/card-store.js";
 import type { Scenario } from "../src/domain/scenario.js";
 import { EMPTY_LEDGER, liveCarriers } from "../src/domain/scenario-ledger.js";
-import { MemoryCampaignScenarioStore } from "../src/adapters/store/file-scenario-store.js";
+import { MemoryCampaignScenarioStore } from "../src/adapters/store/memory.js";
 import { ExactSkillResolver } from "../src/adapters/skills/skill-resolvers.js";
 
 useAgentModel(process.env.AGENT_MODEL || "claude-sonnet-5-5");

@@ -1,16 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { campaignId } from "../src/domain/ids.js";
 import {
-  FileCampaignScenarioStore,
-  FileScenarioLibrary,
   MemoryCampaignScenarioStore,
   MemoryScenarioLibrary,
-  migrateShelf,
-} from "../src/adapters/store/file-scenario-store.js";
-import { writeFileEnsuringDir } from "../src/adapters/store/layout.js";
+} from "../src/adapters/store/memory.js";
+import { openDb } from "../src/adapters/store/sqlite/db.js";
+import { SqliteScenarioLibrary } from "../src/adapters/store/sqlite/shelf.js";
 import type { ScenarioLibrary } from "../src/ports/scenario-store.js";
 import { createPrepCoordinator } from "../src/runtime/prep-coordinator.js";
 import { SCENARIO } from "./fixtures/scenario.js";
@@ -25,9 +23,11 @@ const later = () => new Date("2026-12-20T00:00:00.000Z");
 let dir: string;
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), "homunculus-shelf-"))));
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
+/** A fresh connection to the test's library file — what a restart sees. */
+const reopen = () => openDb(join(dir, "homunculus.db"));
 
 const shelves: [string, () => ScenarioLibrary][] = [
-  ["file", () => new FileScenarioLibrary(dir, later)],
+  ["sqlite", () => new SqliteScenarioLibrary(reopen(), later)],
   ["memory", () => new MemoryScenarioLibrary(later)],
 ];
 
@@ -64,11 +64,11 @@ describe.each(shelves)("the shelf (%s)", (_kind, make) => {
   });
 });
 
-test("the file shelf survives a restart", () => {
-  new FileScenarioLibrary(dir).add(bookOf("s1", "雾港账本"), { scenario: SCENARIO });
-  new FileScenarioLibrary(dir, later).revise("s1", { scenario: V2 });
-  expect(new FileScenarioLibrary(dir).get("s1")?.version).toBe(2);
-  expect(new FileScenarioLibrary(dir).get("s1", 1)?.scenario).toEqual(SCENARIO);
+test("the shelf survives a restart", () => {
+  new SqliteScenarioLibrary(reopen()).add(bookOf("s1", "雾港账本"), { scenario: SCENARIO });
+  new SqliteScenarioLibrary(reopen(), later).revise("s1", { scenario: V2 });
+  expect(new SqliteScenarioLibrary(reopen()).get("s1")?.version).toBe(2);
+  expect(new SqliteScenarioLibrary(reopen()).get("s1", 1)?.scenario).toEqual(SCENARIO);
 });
 
 describe("a campaign keeps the version it opened with", () => {
@@ -106,49 +106,5 @@ describe("a campaign keeps the version it opened with", () => {
     const old = campaignId("c2");
     h.prep.start(old, { libraryId: "s1", version: 1 });
     expect(h.store.status(old)).toMatchObject({ version: 1, title: "雾港账本" });
-  });
-});
-
-describe("migrating a data dir from before versions", () => {
-  test("old 母本 become v1 private CoC books of the local player's; campaigns pin v1", () => {
-    const old = join(dir, "scenarios", "s1");
-    writeFileEnsuringDir(
-      join(old, "meta.json"),
-      JSON.stringify({
-        id: "s1",
-        title: "雾港账本",
-        createdAt: "2026-12-15T00:00:00.000Z",
-        mode: "full",
-        premise: "会计失踪",
-        report: { stages: [], notes: [], audit: "无矛盾" },
-      }),
-    );
-    writeFileEnsuringDir(join(old, "scenario.json"), JSON.stringify(SCENARIO));
-    const prep = join(dir, "campaigns", "c1", "prep.json");
-    writeFileEnsuringDir(prep, JSON.stringify({ state: "ready", title: "雾港账本", from: "s1" }));
-
-    migrateShelf(dir, "player");
-    migrateShelf(dir, "player"); // a second start leaves it be
-
-    const shelf = new FileScenarioLibrary(dir);
-    expect(shelf.get("s1")).toMatchObject({
-      version: 1,
-      updatedAt: "2026-12-15T00:00:00.000Z",
-      system: "coc7",
-      ownerId: "player",
-      visibility: "private",
-      mode: "full",
-      premise: "会计失踪",
-      report: { audit: "无矛盾" },
-    });
-    expect(shelf.get("s1")?.scenario).toEqual(SCENARIO);
-    expect(existsSync(join(old, "scenario.json"))).toBe(false);
-    expect(JSON.parse(readFileSync(prep, "utf8"))).toEqual({
-      state: "ready",
-      title: "雾港账本",
-      from: "s1",
-      version: 1,
-    });
-    expect(new FileCampaignScenarioStore(dir).status(camp)).toMatchObject({ version: 1 });
   });
 });

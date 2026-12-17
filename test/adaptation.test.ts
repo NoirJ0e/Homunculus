@@ -10,7 +10,7 @@ import { createPrepCoordinator, partyKey } from "../src/runtime/prep-coordinator
 import {
   MemoryCampaignScenarioStore,
   MemoryScenarioLibrary,
-} from "../src/adapters/store/file-scenario-store.js";
+} from "../src/adapters/store/memory.js";
 import { campaignId } from "../src/domain/ids.js";
 import { SCENARIO } from "./fixtures/scenario.js";
 import { bookOf } from "./fixtures/book.js";

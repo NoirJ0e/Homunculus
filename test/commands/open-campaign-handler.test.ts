@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { campaignId, type CampaignId } from "../../src/domain/ids.js";
-import { MemoryScenarioLibrary } from "../../src/adapters/store/file-scenario-store.js";
+import { MemoryScenarioLibrary } from "../../src/adapters/store/memory.js";
 import type { LibraryEntry } from "../../src/ports/scenario-store.js";
 import { createOpenCampaignHandler } from "../../src/runtime/commands/open-campaign-handler.js";
 import { SCENARIO } from "../fixtures/scenario.js";

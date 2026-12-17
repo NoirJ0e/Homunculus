@@ -1,11 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { actorId, campaignId, type CampaignId } from "../src/domain/ids.js";
 import { createSoul } from "../src/domain/soul.js";
-import { MemoryScenarioLibrary } from "../src/adapters/store/file-scenario-store.js";
-import { FileCardWriter } from "../src/adapters/store/file-card-store.js";
+import { MemoryScenarioLibrary } from "../src/adapters/store/memory.js";
+import { openDb, type Db } from "../src/adapters/store/sqlite/db.js";
+import { SqliteCardWriter } from "../src/adapters/store/sqlite/campaign-stores.js";
 import { createCampaignInstances } from "../src/composition/campaign-instance.js";
 import type { LibraryEntry } from "../src/ports/scenario-store.js";
 import type { Referee } from "../src/engine/referee.js";
@@ -14,9 +12,8 @@ import { bookOf } from "./fixtures/book.js";
 
 // ADR-0020 #113 — one campaign, one instance: its stores, views and rules.
 
-let dir: string;
-beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), "homunculus-inst-"))));
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+let db: Db;
+beforeEach(() => void (db = openDb(":memory:")));
 
 function setup() {
   const library = new MemoryScenarioLibrary();
@@ -27,7 +24,7 @@ function setup() {
   const live = { started: new Set<string>(), paused: new Set<string>(), rooms: [] as string[] };
   let n = 0;
   const campaigns = createCampaignInstances({
-    dataDir: dir,
+    db,
     library,
     copyBook: (c, b) => {
       copied.push([c, b.id, b.version]);
@@ -116,7 +113,7 @@ describe("the instance's rules", () => {
     h.campaigns.stores
       .souls(c.id)
       .save(createSoul(actorId("alice"), { name: "林默", temperament: "沉默" }));
-    new FileCardWriter(dir).write(c.id, actorId("alice"), {
+    new SqliteCardWriter(db).write(c.id, actorId("alice"), {
       system: "coc7",
       occupation: "记者",
       skills: { 侦查: 60, 潜行: 20 },

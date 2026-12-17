@@ -1,19 +1,19 @@
 /**
- * #41 轻量 pause/resume — FilePauseStore adapter tests.
- *
- * Tests the file-backed persistence of RefereeSnapshot to disk under
- * `<dataDir>/campaigns/<id>/pause.json`. Follows the same pattern as the
- * other file-store tests (mkdtempSync → test → rmSync).
+ * #41 轻量 pause/resume — SqlitePauseStore adapter tests: a RefereeSnapshot
+ * survives a restart (a fresh connection to the same library file).
  */
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { actorId, sceneId, campaignId } from "../../src/domain/ids.js";
 import type { RefereeSnapshot } from "../../src/engine/referee.js";
-import { FilePauseStore } from "../../src/adapters/store/file-pause-store.js";
+import { openDb } from "../../src/adapters/store/sqlite/db.js";
+import { SqlitePauseStore } from "../../src/adapters/store/sqlite/campaign-stores.js";
 
 let dataDir: string;
+/** A fresh connection to the test's library file — what a restart sees. */
+const reopen = () => openDb(join(dataDir, "homunculus.db"));
 
 beforeEach(() => {
   dataDir = mkdtempSync(join(tmpdir(), "homunculus-pause-store-"));
@@ -50,48 +50,40 @@ const richSnapshot: RefereeSnapshot = {
   },
 };
 
-describe("#41 FilePauseStore", () => {
+describe("#41 SqlitePauseStore", () => {
   test("load returns undefined when no snapshot has been saved", () => {
-    expect(new FilePauseStore(dataDir).load(camp)).toBeUndefined();
+    expect(new SqlitePauseStore(reopen()).load(camp)).toBeUndefined();
   });
 
   test("save→load round-trips a minimal snapshot across reload (fresh instance)", () => {
-    new FilePauseStore(dataDir).save(camp, minimalSnapshot);
-    const loaded = new FilePauseStore(dataDir).load(camp);
+    new SqlitePauseStore(reopen()).save(camp, minimalSnapshot);
+    const loaded = new SqlitePauseStore(reopen()).load(camp);
     expect(loaded).toEqual(minimalSnapshot);
   });
 
   test("save→load round-trips a rich snapshot (membership, log, checks, pause)", () => {
-    new FilePauseStore(dataDir).save(camp, richSnapshot);
-    const loaded = new FilePauseStore(dataDir).load(camp);
+    new SqlitePauseStore(reopen()).save(camp, richSnapshot);
+    const loaded = new SqlitePauseStore(reopen()).load(camp);
     expect(loaded).toEqual(richSnapshot);
   });
 
   test("the snapshot is isolated per campaign", () => {
     const campBeta = campaignId("camp:beta");
-    new FilePauseStore(dataDir).save(camp, richSnapshot);
-    expect(new FilePauseStore(dataDir).load(campBeta)).toBeUndefined();
+    new SqlitePauseStore(reopen()).save(camp, richSnapshot);
+    expect(new SqlitePauseStore(reopen()).load(campBeta)).toBeUndefined();
   });
 
   test("a later save overwrites the prior snapshot (idempotent, last-write-wins)", () => {
-    const store = new FilePauseStore(dataDir);
+    const store = new SqlitePauseStore(reopen());
     store.save(camp, minimalSnapshot);
     store.save(camp, richSnapshot);
-    expect(new FilePauseStore(dataDir).load(camp)).toEqual(richSnapshot);
+    expect(new SqlitePauseStore(reopen()).load(camp)).toEqual(richSnapshot);
   });
 
   test("clear removes the snapshot (load returns undefined after clear)", () => {
-    const store = new FilePauseStore(dataDir);
+    const store = new SqlitePauseStore(reopen());
     store.save(camp, richSnapshot);
     store.clear(camp);
-    expect(new FilePauseStore(dataDir).load(camp)).toBeUndefined();
-  });
-
-  test("the saved file path follows ADR-0012 campaign directory layout", () => {
-    // Confirms the file lands inside the expected campaign directory.
-    const store = new FilePauseStore(dataDir);
-    store.save(camp, minimalSnapshot);
-    const expectedPath = join(dataDir, "campaigns", camp, "pause.json");
-    expect(existsSync(expectedPath)).toBe(true);
+    expect(new SqlitePauseStore(reopen()).load(camp)).toBeUndefined();
   });
 });

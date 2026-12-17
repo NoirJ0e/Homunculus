@@ -37,18 +37,18 @@
 
 | 表 | 主键 / 索引列 | JSON 列 |
 |---|---|---|
-| `players` | `id` | profile |
-| `devices` | `token_hash` → `player_id` | — |
-| `cards` | `id`；`owner_id`、`system`、`created_at`、`supplements` | meta、soul、sheet |
-| `books` | `id`；`owner_id`、`visibility`、`system`、`supplements`、`created_at` | book |
-| `book_versions` | `(book_id, version)`；`updated_at` | scenario、report |
-| `campaigns` | `id`；`owner_id`、`system`、`supplements` | setup、prep |
-| `campaign_seats` | `(campaign_id, actor_id)` | roster entry、soul、sheet |
-| `campaign_state` | `(campaign_id, kind)`，kind ∈ scenario / ledger / pause / exceptions | 内容 |
-| `writing_jobs` | `id`；`owner_id`、`state`、`since` | job |
+| `players` | `id`；`claim_code` | 玩家资料 |
+| `devices` | `token_hash`；`player_id` | — |
+| `cards` | `(owner_id, id)`；`created_at` | meta、soul、sheet |
+| `books` | `id` | 书 |
+| `book_versions` | `(book_id, version)` | 版本（含团本、报告） |
+| `writing_jobs` | `id`；`owner_id`、`since` | 任务 |
+| `campaign_docs` | `(campaign_id, kind)`，kind ∈ setup / meta / roster / exceptions / prep / scenario / ledger / pause | 内容 |
+| `souls` | `(campaign_id, actor_id)` | 灵魂 |
+| `sheets` | `(campaign_id, actor_id)` | 卡面 |
 | `room_events` | `(room, id)` | event（可空：只记 id 的事件） |
 
-`system` 存带版本的规则系统 id，`supplements` 存补充规则 id 的 JSON 数组（[ADR-0019] 第二次修订）。读卡仍过 `readSheet`，新旧格式的卡照样兼容。
+列只拆到眼下真有人按它查的程度；要按别的字段查时（如按书的 owner / 可见性、按规则系统），再加一条迁移拆列。补充规则落地时（[ADR-0019] 第二次修订），书、团、卡各加 `supplements` 列（补充规则 id 的 JSON 数组）；`system` 存带版本的规则系统 id。读卡仍过 `readSheet`，新旧格式的卡照样兼容。
 
 ### 连接与演进
 
@@ -58,7 +58,7 @@
 
 ### 旧数据导入
 
-启动时把旧 `data/` 的 JSON 一次性导进库，可重复执行（已导的跳过），导完把旧目录改名备份（`data/.pre-sqlite/`）。`migrateShelf` 并入导入后删除。claim-code 进 `players` 表。
+启动时把旧 `data/` 的 JSON 一次性导进库，可重复执行（已导的跳过），导完把旧目录移到 `data/.pre-sqlite/`。`migrateShelf` 只在导入前对旧 JSON 跑一次。claim-code 进 `players` 表。
 
 ### 不进库的
 
@@ -67,9 +67,11 @@
 ## 推进顺序
 
 1. 建 `src/adapters/store/sqlite/`：连接、设置、迁移数组。
-2. 按收益逐个接口加 `Sqlite*`：卡库与书架（需要事务）→ 写本任务与设备（全量扫描）→ 按团的那几样 → 房间记录（`since` 改查 `WHERE room=? AND id>?`，顺带解决无上限）。
+2. 每个接口加 `Sqlite*`（`src/adapters/store/sqlite/`），`Memory*` 收进 `src/adapters/store/memory.ts`。房间记录仍在首次访问时整份读进内存，加上限时再改成按 `id > ?` 查。
 3. 旧数据导入。
 4. `main.ts` 换掉所有 `File*`，删 `layout.ts` 与 `File*` 适配器。
+
+（2026-12-17 已按此落地。）
 
 ## 备选
 

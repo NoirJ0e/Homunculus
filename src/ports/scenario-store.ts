@@ -73,6 +73,13 @@ export const onShelfOf = (book: Book, viewer?: string): boolean =>
 /** A book as read: its identity and one version of it. */
 export type LibraryEntry = Book & BookVersion;
 
+/** A version as read: its own title (an older version keeps the title it had). */
+export const entryOf = (book: Book, v: BookVersion): LibraryEntry => ({
+  ...book,
+  ...v,
+  title: v.scenario.title,
+});
+
 export interface ScenarioLibrary {
   /** The latest version of each book `viewer` can see (public + their own;
    *  everyone's when no viewer is given), newest first. */

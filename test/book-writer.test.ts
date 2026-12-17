@@ -2,11 +2,9 @@ import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  FileWritingJobStore,
-  MemoryScenarioLibrary,
-  MemoryWritingJobStore,
-} from "../src/adapters/store/file-scenario-store.js";
+import { MemoryScenarioLibrary, MemoryWritingJobStore } from "../src/adapters/store/memory.js";
+import { openDb } from "../src/adapters/store/sqlite/db.js";
+import { SqliteWritingJobStore } from "../src/adapters/store/sqlite/player-stores.js";
 import type { BookSeed, WritingJob } from "../src/ports/writing-job-store.js";
 import { createBookWriter } from "../src/runtime/book-writer.js";
 import { writerTools, WRITABLE } from "../src/adapters/agent-sdk/writer-mcp.js";
@@ -144,10 +142,11 @@ describe("the book writer", () => {
   });
 });
 
-describe("writing jobs on disk", () => {
+describe("writing jobs in the library", () => {
   let dir: string;
   beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), "homunculus-writing-"))));
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  const reopen = () => new SqliteWritingJobStore(openDb(join(dir, "homunculus.db")));
 
   test("survive a restart, per owner", () => {
     const a: WritingJob = {
@@ -159,13 +158,13 @@ describe("writing jobs on disk", () => {
       state: "writing",
     };
     const b: WritingJob = { ...a, id: "b", owner: "p2", since: "2" };
-    new FileWritingJobStore(dir).set(a);
-    new FileWritingJobStore(dir).set(b);
-    const again = new FileWritingJobStore(dir);
+    expect(reopen().all()).toEqual([]);
+    reopen().set(a);
+    reopen().set(b);
+    const again = reopen();
     expect(again.list("p1")).toEqual([a]);
     expect(again.all().map((j) => j.id)).toEqual(["b", "a"]);
     expect(again.get("b")).toEqual(b);
-    expect(new FileWritingJobStore(join(dir, "none")).all()).toEqual([]);
   });
 });
 

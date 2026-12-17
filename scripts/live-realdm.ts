@@ -29,7 +29,7 @@ import { createSoul, type Soul } from "../src/domain/soul.js";
 import type { RosterStore } from "../src/ports/roster-store.js";
 import type { SoulStore } from "../src/ports/soul-store.js";
 import type { CharacterSheet } from "../src/ports/card-store.js";
-import { MemoryCampaignScenarioStore } from "../src/adapters/store/file-scenario-store.js";
+import { MemoryCampaignScenarioStore } from "../src/adapters/store/memory.js";
 import { SCENARIO } from "../test/fixtures/scenario.js";
 import type { TraceEvent } from "../src/ports/trace-sink.js";
 import { ExactSkillResolver, JevSkillResolver } from "../src/adapters/skills/skill-resolvers.js";

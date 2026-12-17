@@ -5,7 +5,7 @@ import type { RuleSystem } from "./campaign.js";
  * (ADR-0019, #131). The cards stay ours: the dice authority (BCDice, ADR-0013)
  * reads them to resolve checks, it never owns them. `system` tells the shapes
  * apart; whatever reads a field of one system narrows on it first. The field
- * names are the ones cards on disk already use, so they read back unchanged
+ * names are the ones stored cards already use, so they read back unchanged
  * (each system's `sheet.normalize`, src/rules/<id>/sheet.ts).
  */
 

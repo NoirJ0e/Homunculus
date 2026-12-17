@@ -170,7 +170,7 @@ type NominateOutcome = NominateResult extends infer T
  * ADR-0003: an indefinite hold IS the pause/save state. This object captures
  * everything needed to rebuild a Referee that can continue from the same beat
  * after a process restart. It is intentionally a plain record — no methods,
- * JSON-round-trippable, storable to `data/campaigns/<id>/pause.json`.
+ * JSON-round-trippable, storable as a campaign's pause document (ADR-0021).
  *
  * Fields captured:
  * - `aidmId`         — the configured AIDM actor (informational; restore callers
@@ -244,7 +244,7 @@ export class Referee {
   /**
    * Capture the full playable state as a plain, JSON-serializable snapshot.
    * No I/O — pure extraction from in-memory state. Suitable for persisting to
-   * `data/campaigns/<id>/pause.json` via the file-store adapter layer.
+   * the campaign's pause document via the store adapter layer (ADR-0021).
    */
   snapshot(): RefereeSnapshot {
     return {

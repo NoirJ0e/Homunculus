@@ -1,0 +1,134 @@
+import type { CampaignId } from "../../domain/ids.js";
+import type { Ledger } from "../../domain/scenario-ledger.js";
+import type { Scenario } from "../../domain/scenario.js";
+import type { CardVault, VaultCard } from "../../ports/card-vault.js";
+import type { Player, PlayerStore } from "../../ports/player-store.js";
+import {
+  type Book,
+  type BookVersion,
+  type CampaignScenarioStore,
+  entryOf,
+  onShelfOf,
+  type PrepReport,
+  type PrepStatus,
+  type ScenarioLibrary,
+} from "../../ports/scenario-store.js";
+import type { WritingJob, WritingJobStore } from "../../ports/writing-job-store.js";
+
+/** In-memory twins of the SQLite stores (tests, the web fake, the echo fake). */
+
+/** In-memory {@link CardVault} (tests, the echo fake). */
+export class MemoryCardVault implements CardVault {
+  private readonly cards = new Map<string, VaultCard>();
+  list(): VaultCard[] {
+    return [...this.cards.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+  get(id: string): VaultCard | undefined {
+    return this.cards.get(id);
+  }
+  save(card: VaultCard): void {
+    this.cards.set(card.id, card);
+  }
+}
+
+/** In-memory twin (tests, the web fake). */
+export class MemoryPlayerStore implements PlayerStore {
+  private readonly players = new Map<string, Player>();
+  private readonly devices = new Map<string, string>();
+  player(id: string) {
+    return this.players.get(id);
+  }
+  savePlayer(p: Player) {
+    this.players.set(p.id, p);
+  }
+  playerOfDevice(h: string) {
+    return this.devices.get(h);
+  }
+  bindDevice(h: string, id: string) {
+    this.devices.set(h, id);
+  }
+  deviceCount(id: string) {
+    return [...this.devices.values()].filter((p) => p === id).length;
+  }
+}
+
+export class MemoryScenarioLibrary implements ScenarioLibrary {
+  private readonly books = new Map<string, Book>();
+  private readonly vs = new Map<string, BookVersion[]>();
+  constructor(private readonly now: () => Date = () => new Date()) {}
+  list(viewer?: string) {
+    return [...this.books.keys()]
+      .map((id) => this.get(id)!)
+      .filter((e) => onShelfOf(e, viewer))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+  get(id: string, version?: number) {
+    const book = this.books.get(id);
+    const all = this.vs.get(id) ?? [];
+    const v = version === undefined ? all.at(-1) : all.find((x) => x.version === version);
+    return book && v ? entryOf(book, v) : undefined;
+  }
+  versions(id: string) {
+    return (this.vs.get(id) ?? []).map(({ scenario: _s, report: _r, ...head }) => head);
+  }
+  add(book: Book, first: { scenario: Scenario; report?: PrepReport }) {
+    const v: BookVersion = { version: 1, updatedAt: book.createdAt, ...first };
+    this.books.set(book.id, book);
+    this.vs.set(book.id, [v]);
+    return { ...book, ...v };
+  }
+  revise(id: string, next: { scenario: Scenario; report?: PrepReport; note?: string }) {
+    const book = this.books.get(id);
+    if (!book) throw new Error(`no book ${id}`);
+    const all = this.vs.get(id)!;
+    const v: BookVersion = {
+      version: all.at(-1)!.version + 1,
+      updatedAt: this.now().toISOString(),
+      ...next,
+    };
+    all.push(v);
+    const latest = { ...book, title: next.scenario.title };
+    this.books.set(id, latest);
+    return { ...latest, ...v };
+  }
+}
+
+export class MemoryCampaignScenarioStore implements CampaignScenarioStore {
+  private readonly st = new Map<string, PrepStatus>();
+  private readonly sc = new Map<string, Scenario>();
+  status(c: CampaignId) {
+    return this.st.get(c);
+  }
+  setStatus(c: CampaignId, s: PrepStatus) {
+    this.st.set(c, s);
+  }
+  scenario(c: CampaignId) {
+    return this.sc.get(c);
+  }
+  setScenario(c: CampaignId, s: Scenario) {
+    this.sc.set(c, s);
+  }
+  private readonly lg = new Map<string, Ledger>();
+  ledger(c: CampaignId) {
+    return this.lg.get(c);
+  }
+  setLedger(c: CampaignId, l: Ledger) {
+    this.lg.set(c, l);
+  }
+}
+
+export class MemoryWritingJobStore implements WritingJobStore {
+  private readonly jobs = new Map<string, WritingJob>();
+  list(owner: string) {
+    return this.all().filter((j) => j.owner === owner);
+  }
+  all() {
+    return [...this.jobs.values()].sort((a, b) => b.since.localeCompare(a.since));
+  }
+  get(id: string) {
+    return this.jobs.get(id);
+  }
+  set(job: WritingJob) {
+    this.jobs.set(job.id, job);
+  }
+}

@@ -26,7 +26,7 @@ import { prepTools } from "../../src/adapters/agent-sdk/prep-mcp.js";
 import { buildPrepPrompt } from "../../src/adapters/agent-sdk/prep-prompt.js";
 import { buildRefineNpcsPrompt } from "../../src/adapters/agent-sdk/refine-npcs-prompt.js";
 import { scenarioTools } from "../../src/adapters/agent-sdk/scenario-mcp.js";
-import { MemoryCampaignScenarioStore } from "../../src/adapters/store/file-scenario-store.js";
+import { MemoryCampaignScenarioStore } from "../../src/adapters/store/memory.js";
 import { assembleTable } from "../../src/composition/table-assembly.js";
 import type { RuleSystem } from "../../src/domain/campaign.js";
 import { actorId, campaignId, sceneId } from "../../src/domain/ids.js";

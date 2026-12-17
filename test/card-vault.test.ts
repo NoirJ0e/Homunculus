@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { actorId } from "../src/domain/ids.js";
 import { createSoul } from "../src/domain/soul.js";
-import { FileCardVault, MemoryCardVault } from "../src/adapters/store/file-card-vault.js";
+import { MemoryCardVault } from "../src/adapters/store/memory.js";
+import { openDb } from "../src/adapters/store/sqlite/db.js";
+import { SqliteCardVault } from "../src/adapters/store/sqlite/player-stores.js";
 import type { VaultCard } from "../src/ports/card-vault.js";
 import type { Coc7Sheet } from "../src/ports/card-store.js";
 import { Coc7Chargen } from "../src/rules/coc7/chargen.js";
@@ -44,22 +46,23 @@ const card = (id: string, createdAt: string): VaultCard & { readonly sheet: Coc7
   },
 });
 
-describe("FileCardVault", () => {
+describe("SqliteCardVault", () => {
   let dataDir: string;
   beforeEach(() => {
     dataDir = mkdtempSync(join(tmpdir(), "homunculus-vault-"));
   });
   afterEach(() => rmSync(dataDir, { recursive: true, force: true }));
+  const reopen = () => openDb(join(dataDir, "homunculus.db"));
 
   test("an empty vault lists nothing", () => {
-    expect(new FileCardVault(dataDir, "player").list()).toEqual([]);
+    expect(new SqliteCardVault(reopen(), "player").list()).toEqual([]);
   });
 
   test("cards survive a fresh instance (a restart), newest first, whole", () => {
-    const v = new FileCardVault(dataDir, "player");
+    const v = new SqliteCardVault(reopen(), "player");
     v.save(card("a", "2026-12-14T10:00:00.000Z"));
     v.save(card("b", "2026-12-14T11:00:00.000Z"));
-    const again = new FileCardVault(dataDir, "player");
+    const again = new SqliteCardVault(reopen(), "player");
     expect(again.list().map((c) => c.id)).toEqual(["b", "a"]);
     const a = again.get("a")!;
     expect(a.soul.personaCore).toMatchObject({ name: "人物a", background: "跑社会版的记者。" });
@@ -68,8 +71,8 @@ describe("FileCardVault", () => {
   });
 
   test("one player's vault is not another's", () => {
-    new FileCardVault(dataDir, "p1").save(card("a", "2026-12-14T10:00:00.000Z"));
-    expect(new FileCardVault(dataDir, "p2").list()).toEqual([]);
+    new SqliteCardVault(reopen(), "p1").save(card("a", "2026-12-14T10:00:00.000Z"));
+    expect(new SqliteCardVault(reopen(), "p2").list()).toEqual([]);
   });
 });
 
