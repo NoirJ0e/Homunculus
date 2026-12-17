@@ -27,7 +27,7 @@ test("phone: home, the shelf, 自己聊一本 and table fit the screen; the draw
   await expect(page.getByRole("region", { name: "书架" })).toContainText("雾港账本");
   await fitsTheScreen(page, false);
 
-  await page.goto("/find");
+  await page.goto("/write");
   await fitsTheScreen(page);
 
   await page.goto("/c/demo/s/main");

@@ -119,7 +119,7 @@ export function Scene({
           "轮到你了"
         ) : room.thinking ? (
           <span className="text-subtle">
-            {lobby ? "门房" : card ? "开卡向导" : "牌桌"}正在回应
+            {lobby ? "写本助手" : card ? "开卡向导" : "牌桌"}正在回应
             <span className="animate-pulse">…</span>
           </span>
         ) : (

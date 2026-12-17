@@ -99,6 +99,8 @@ export interface PrepSeedRecord {
   readonly premise: string;
   readonly tone: string;
   readonly desiredClimax: string;
+  /** ADR-0020 — the era and place, when settled. */
+  readonly era?: string;
 }
 
 export type PrepStatus =

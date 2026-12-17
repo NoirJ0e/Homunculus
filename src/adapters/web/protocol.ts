@@ -51,7 +51,10 @@ export type SceneEvent =
   | { readonly kind: "error"; readonly message: string }
   /** Navigate the page to a scene (the concierge just opened a campaign). Live
    *  only — never replayed, so refreshing the lobby does not jump again. */
-  | { readonly kind: "goto"; readonly campaign: string; readonly scene: string };
+  | { readonly kind: "goto"; readonly campaign: string; readonly scene: string }
+  /** ADR-0020 #137 — open a page that is not a room (a book was written →
+   *  its success page). Live only, like goto. */
+  | { readonly kind: "open"; readonly path: string };
 
 /** The lobby is this reserved room: the concierge's conversation (ADR-0014). */
 export const LOBBY = { campaign: "lobby", scene: "main" } as const;
@@ -134,6 +137,18 @@ export interface ShelfBookView {
   readonly visibility: "public" | "private";
   /** On the player's own (private) shelf. */
   readonly mine: boolean;
+}
+
+/** ADR-0020 #137 — a book being written for the player (GET /api/writing). */
+export interface WritingJobView {
+  readonly id: string;
+  readonly premise: string;
+  readonly systemLabel: string;
+  readonly mode: "quick" | "full";
+  readonly since: string;
+  readonly state: "writing" | "failed";
+  readonly stage?: string;
+  readonly reason?: string;
 }
 
 export interface CampaignSummary {

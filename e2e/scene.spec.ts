@@ -81,21 +81,30 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await expect(log).toContainText("你说「我举起火把往里走」");
 });
 
-test("自己聊一本: chatting with the concierge lands on the new campaign", async ({ page }) => {
-  // Home → 开一场新团 → 自己聊一本 (the concierge until #137's writing assistant).
+test("自己聊一本: the writing assistant writes a book → 写好了 → 立刻用它开团", async ({
+  page,
+}) => {
+  // Home → 开一场新团 → 自己聊一本 (ADR-0020 #137).
   await page.goto("/");
   await page.getByRole("link", { name: "开一场新团" }).click();
   await page.getByRole("link", { name: "自己聊一本" }).click();
-  await expect(page).toHaveURL(/\/find$/);
-  await page.getByLabel("你的行动").fill("想跑一个矿坑探险团");
+  await expect(page).toHaveURL(/\/write$/);
+  await page.getByLabel("你的行动").fill("想跑一个雾港里的会计失踪案");
   await page.getByRole("button", { name: "发送" }).click();
+
+  // Written: on the shelf, then two ways on.
+  await expect(page).toHaveURL(/\/written\/s1$/);
+  const done = page.getByRole("region", { name: "写好的本" });
+  await expect(done).toContainText("《雾港账本》");
+  await expect(done.getByRole("link", { name: "去书架看看" })).toHaveAttribute("href", "/new");
+  await done.getByRole("button", { name: "立刻用它开团" }).click();
   await expect(page).toHaveURL(/\/c\/demo\/s\/main$/);
 
-  // Back in the lobby, the history is there but the navigation is not replayed.
-  await page.goto("/find");
-  await expect(page.getByRole("list", { name: "消息" })).toContainText("团建好了");
+  // Back on the writing page, the history is there but the navigation is not replayed.
+  await page.goto("/write");
+  await expect(page.getByRole("list", { name: "消息" })).toContainText("写好了");
   await page.waitForTimeout(300);
-  await expect(page).toHaveURL(/\/find$/);
+  await expect(page).toHaveURL(/\/write$/);
 });
 
 test("card room: 开卡 → roll my own characteristics → chat → live draft → 提交审卡 → 关闭 back to the table", async ({

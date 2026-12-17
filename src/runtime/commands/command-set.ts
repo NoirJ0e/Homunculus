@@ -43,6 +43,8 @@ export interface CommandSetHandlers {
   readonly rePrep: CommandHandler;
   /** ADR-0020 #136 — open a campaign from a book on the invoker's shelf. */
   readonly openCampaign: CommandHandler;
+  /** ADR-0020 #137 — write a failed book again. */
+  readonly retryWriting: CommandHandler;
 }
 
 /**
@@ -66,6 +68,8 @@ export function createCommandSet(handlers: CommandSetHandlers): CommandRegistrat
     { name: "save-card", scope: "any", handler: handlers.saveCard },
     // #136 — a new campaign has no roster yet; the shelf is the invoker's own.
     { name: "open-campaign", scope: "any", handler: handlers.openCampaign },
+    // #137 — the invoker's own writing job; the writer checks it is theirs.
+    { name: "retry-writing", scope: "any", handler: handlers.retryWriting },
     // #88 — like 开卡: only a rostered player takes a seat.
     { name: "seat-card", scope: "player", handler: handlers.seatCard },
     { name: "start-game", scope: "owner", handler: handlers.startGame },

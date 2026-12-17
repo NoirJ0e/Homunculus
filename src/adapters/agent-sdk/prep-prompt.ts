@@ -9,6 +9,8 @@ export interface PrepSeed {
   readonly premise: string;
   readonly tone: string;
   readonly desiredClimax: string;
+  /** ADR-0020 — the era and place the book is set in, when the writer settled it. */
+  readonly era?: string;
 }
 
 /** The seed and the craft — shared by quick prep and every specialist of
@@ -22,6 +24,7 @@ export function prepPrinciples(seed: PrepSeed): string[] {
     `- 前提：${seed.premise}`,
     `- 基调：${seed.tone}`,
     `- 期望的高潮：${seed.desiredClimax}`,
+    ...(seed.era ? [`- 年代与地点：${seed.era}`] : []),
     "",
     "【怎么写：备局面，不备剧情】",
     "玩家会专心当「刁民」：杀掉关键人物、烧掉线索地点、分头行动、死磕无关的地方。你写的不是一条剧情线，而是一张局面图：",

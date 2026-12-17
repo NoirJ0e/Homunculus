@@ -13,7 +13,9 @@ import type { TimeoutRetryOptions } from "../adapters/agent-sdk/timeout-npc.js";
 import type { Referee } from "../engine/referee.js";
 import { dmQueryStream } from "../adapters/agent-sdk/sdk-runner.js";
 import type { CampaignScenarioStore } from "../ports/scenario-store.js";
-import { buildConciergePrompt } from "../adapters/agent-sdk/concierge-prompt.js";
+import { buildWriterPrompt } from "../adapters/agent-sdk/writer-prompt.js";
+import { createWriterMcpServer, WRITER_TOOLS } from "../adapters/agent-sdk/writer-mcp.js";
+import type { BookSeed } from "../ports/writing-job-store.js";
 import { createCardMcpServer, type CardDraftTarget } from "../adapters/agent-sdk/card-mcp.js";
 import {
   buildCardAssistantPrompt,
@@ -25,11 +27,7 @@ import {
 } from "../adapters/agent-sdk/player-chargen-mcp.js";
 import type { CampaignBible } from "../domain/campaign.js";
 import { assembleTable } from "./table-assembly.js";
-import {
-  createGenesisMcpServer,
-  type genesisTools,
-  type LibraryListing,
-} from "../adapters/agent-sdk/genesis-mcp.js";
+import type { genesisTools, LibraryListing } from "../adapters/agent-sdk/genesis-mcp.js";
 import type { CampaignStore } from "../ports/campaign-store.js";
 import type { CardStore } from "../ports/card-store.js";
 import type { SoulStore } from "../ports/soul-store.js";
@@ -62,10 +60,8 @@ import type { RuleSystem } from "../domain/campaign.js";
  * tested. The live acceptance is the user's HITL run (issue #28).
  */
 
-/** The concierge's only tool: register the chatted-out campaign (ADR-0014). */
-const CONCIERGE_TOOLS = ["mcp__genesis__genesis_campaign", "mcp__genesis__list_scenarios"] as const;
-
-const CONCIERGE: Speaker = { actorId: "concierge" as ActorId, name: "门房", kind: "system" };
+/** ADR-0020 #137 — the lobby's agent: chats out a book for the player's shelf. */
+export const WRITER: Speaker = { actorId: "writer" as ActorId, name: "写本助手", kind: "system" };
 export const CARD_ASSISTANT: Speaker = {
   actorId: "card-assistant" as ActorId,
   name: CARD_ASSISTANT_PERSONA,
@@ -103,6 +99,9 @@ export interface RunnerDeps {
   ) => void;
   /** Each campaign's prepared scenario + ledger (ADR-0017 #94). */
   readonly scenarios?: CampaignScenarioStore;
+  /** ADR-0020 #137 — start writing a book for `owner`'s shelf; returns what
+   *  to tell the writing assistant. */
+  readonly writeBook?: (owner: string, seed: BookSeed, mode: "quick" | "full") => string;
   /** The 母本 library, as the concierge may list it (ADR-0017). */
   readonly listLibrary?: (system: RuleSystem) => readonly LibraryListing[];
   /** A campaign's table came up — its referee (scene membership for the page). */
@@ -313,17 +312,19 @@ export function makeRunners(deps: RunnerDeps): Runners {
    * Concierge runner (ADR-0011, re-cut by ADR-0014): chat out a CampaignSeed and
    * register it through genesis. No provisioning — the page navigates.
    */
+  // ADR-0020 #137 — the lobby room is the player's own (its scene is their
+  // id): what the writing assistant writes goes on their shelf.
   const runConciergeQuery = (ctx: QueryRunnerContext): QueryHandle =>
-    runConversation(ctx, CONCIERGE, {
-      systemPrompt: buildConciergePrompt(),
+    runConversation(ctx, WRITER, {
+      systemPrompt: buildWriterPrompt(),
       mcpServers: {
-        genesis: createGenesisMcpServer(
-          campaignStore,
-          deps.onCampaignCreated && ((...a) => deps.onCampaignCreated!(...a, ctx.room)),
-          deps.listLibrary,
+        writer: createWriterMcpServer((seed, mode) =>
+          deps.writeBook
+            ? deps.writeBook(ctx.room.slice(ctx.room.indexOf("/") + 1), seed, mode)
+            : "现在写不了本。",
         ),
       },
-      allowedTools: [...CONCIERGE_TOOLS],
+      allowedTools: [...WRITER_TOOLS],
       permissionMode: "bypassPermissions",
     });
 

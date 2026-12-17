@@ -9,7 +9,8 @@
  * Real wiring (PushInbox → waiting events, WebSubstrate → SSE, server → inbox,
  * check/roll commands → roll turns); only the DM is fake: it opens, answers each
  * turn, and calls a 侦查 check after every action (a fixed "roll" of 42). The
- * lobby's fake concierge "opens" the demo campaign on the first thing you say;
+ * lobby's fake writing assistant "writes" book s1 on the first thing you say
+ * and sends the page to its success page (ADR-0020 #137);
  * 开卡 opens a CoC7 card room (#84): the real staged builder and dice buttons,
  * with a fake assistant that names the persona after what you say and, once
  * the characteristics are chosen, writes a fixed 记者 skill allocation. The
@@ -153,9 +154,13 @@ const server = await startWebServer(
     onInbound: (route, turn) => {
       if (route.campaign === LOBBY.campaign) {
         const lobby = roomOf(LOBBY.campaign, route.scene);
-        const concierge: Speaker = { actorId: actorId("concierge"), name: "门房", kind: "system" };
-        hub.publish(lobby, { kind: "post", speaker: concierge, prose: "（假门房）团建好了。" });
-        hub.publish(lobby, { kind: "goto", campaign: camp, scene });
+        const writer: Speaker = { actorId: actorId("writer"), name: "写本助手", kind: "system" };
+        hub.publish(lobby, {
+          kind: "post",
+          speaker: writer,
+          prose: "（假写本助手）《雾港账本》写好了。",
+        });
+        hub.publish(lobby, { kind: "open", path: "/written/s1" });
         return;
       }
       if (route.scene.startsWith("card-")) {
@@ -191,6 +196,18 @@ const server = await startWebServer(
         vault: s.capabilities.vault,
       })),
     listCampaigns: () => [{ id: camp, title: "雾中矿坑" }],
+    // #137 — one book that failed to be written, to retry from the shelf.
+    listWriting: () => [
+      {
+        id: "j1",
+        premise: "灯塔守夜人的日记",
+        systemLabel: "CoC7",
+        mode: "full" as const,
+        since: "2026-12-17T00:00:00.000Z",
+        state: "failed" as const,
+        reason: "没能写出通过校验的模组。",
+      },
+    ],
     // ADR-0020 #136 — the shelf: one book; 「用这本开团」 lands on the demo campaign.
     listShelf: () => [
       {

@@ -14,6 +14,7 @@ import {
   type ScenarioLibrary,
 } from "../../ports/scenario-store.js";
 import { campaignDir, readJsonFile, writeFileEnsuringDir } from "./layout.js";
+import type { WritingJob, WritingJobStore } from "../../ports/writing-job-store.js";
 
 /**
  * The shelf (ADR-0020): `<dataDir>/scenarios/<id>/book.json` (the book) and
@@ -257,5 +258,58 @@ export class MemoryCampaignScenarioStore implements CampaignScenarioStore {
   }
   setLedger(c: CampaignId, l: Ledger) {
     this.lg.set(c, l);
+  }
+}
+
+/** ADR-0020 #137 — `<dataDir>/players/<owner>/writing/<id>.json`. */
+export class FileWritingJobStore implements WritingJobStore {
+  constructor(private readonly dataDir: string) {}
+  private dir(owner: string) {
+    return join(this.dataDir, "players", owner, "writing");
+  }
+  list(owner: string): readonly WritingJob[] {
+    let files: string[];
+    try {
+      files = readdirSync(this.dir(owner));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw err;
+    }
+    return files
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => JSON.parse(readJsonFile(join(this.dir(owner), f))!) as WritingJob)
+      .sort((a, b) => b.since.localeCompare(a.since));
+  }
+  all(): readonly WritingJob[] {
+    let owners: string[];
+    try {
+      owners = readdirSync(join(this.dataDir, "players"));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw err;
+    }
+    return owners.flatMap((o) => this.list(o)).sort((a, b) => b.since.localeCompare(a.since));
+  }
+  get(id: string): WritingJob | undefined {
+    return this.all().find((j) => j.id === id);
+  }
+  set(job: WritingJob): void {
+    writeFileEnsuringDir(join(this.dir(job.owner), `${job.id}.json`), JSON.stringify(job));
+  }
+}
+
+export class MemoryWritingJobStore implements WritingJobStore {
+  private readonly jobs = new Map<string, WritingJob>();
+  list(owner: string) {
+    return this.all().filter((j) => j.owner === owner);
+  }
+  all() {
+    return [...this.jobs.values()].sort((a, b) => b.since.localeCompare(a.since));
+  }
+  get(id: string) {
+    return this.jobs.get(id);
+  }
+  set(job: WritingJob) {
+    this.jobs.set(job.id, job);
   }
 }

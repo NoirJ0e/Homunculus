@@ -85,6 +85,7 @@ describe("approve handler (/批准)", () => {
         pause: async () => {},
         rePrep: async () => {},
         openCampaign: async () => {},
+        retryWriting: async () => {},
       }),
       { isOwner: () => false, inRoster: () => true },
     );
@@ -118,6 +119,7 @@ describe("approve handler (/批准)", () => {
         pause: async () => {},
         rePrep: async () => {},
         openCampaign: async () => {},
+        retryWriting: async () => {},
       }),
       { isOwner: () => true, inRoster: () => true },
     );

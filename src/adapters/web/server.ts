@@ -8,6 +8,7 @@ import type {
   CampaignState,
   CampaignSummary,
   ShelfBookView,
+  WritingJobView,
   Inbound,
   ScenarioView,
   Speaker,
@@ -28,6 +29,7 @@ export type { Inbound } from "./protocol.js";
  *   POST /api/c/:campaign/s/:scene/command  { name, options? } — a control action
  *   GET  /api/campaigns                      the player's campaigns
  *   GET  /api/shelf                          the books on the player's shelf (ADR-0020)
+ *   GET  /api/writing                        books being written for the player (#137)
  *   GET  /api/campaigns/:id                  one campaign's table state (404 if unknown)
  *   GET  /api/cards                          the player's card vault (ADR-0016)
  *   GET  /api/campaigns/:id/scenario         the whole scenario — spoiler owners only (#100)
@@ -63,6 +65,8 @@ export interface WebServerDeps {
   readonly listCampaigns?: (player: string) => readonly CampaignSummary[];
   /** ADR-0020 — the books on this player's shelf (GET /api/shelf). Absent → empty. */
   readonly listShelf?: (player: string) => readonly ShelfBookView[];
+  /** ADR-0020 #137 — books being written for this player (GET /api/writing). */
+  readonly listWriting?: (player: string) => readonly WritingJobView[];
   /** One campaign's table state; undefined → 404. */
   readonly campaignState?: (campaign: CampaignId, player: string) => CampaignState | undefined;
   /** #100 — the whole scenario for a spoiler owner; "blind" = not theirs to
@@ -182,6 +186,10 @@ export function startWebServer(
       res.writeHead(200, { "content-type": "application/json" });
       return void res.end(JSON.stringify(deps.listShelf?.(player) ?? []));
     }
+    if (rawPath === "/api/writing" && req.method === "GET") {
+      res.writeHead(200, { "content-type": "application/json" });
+      return void res.end(JSON.stringify(deps.listWriting?.(player) ?? []));
+    }
     if (rawPath === "/api/systems" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json" });
       return void res.end(JSON.stringify(deps.listSystems?.() ?? []));
@@ -297,7 +305,7 @@ export function startWebServer(
       if (e.id > replayedUpTo) send(e);
     });
     for (const e of deps.hub.since(room, lastId)) {
-      if (e.event.kind !== "goto") send(e); // a navigation is live-only
+      if (e.event.kind !== "goto" && e.event.kind !== "open") send(e); // navigation is live-only
 
       replayedUpTo = e.id;
     }

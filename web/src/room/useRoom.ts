@@ -66,6 +66,7 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
         // said the scenario landed): re-read it.
         if (ev.speaker.kind === "dm" || ev.speaker.kind === "system") refreshTable();
       } else if (ev.kind === "goto") location.assign(scenePath(ev.campaign, ev.scene));
+      else if (ev.kind === "open") location.assign(ev.path);
       else if (ev.kind === "draft") setDrafts(ev.drafts);
       else if (ev.kind === "presence") setGuests(ev.guests);
       else if (ev.kind === "error") {

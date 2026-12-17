@@ -23,6 +23,7 @@ import { resolveAuth } from "./runtime/auth.js";
 import { buildRuntimeConfig, isLoopbackHost } from "./runtime/config.js";
 import { networkInterfaces } from "node:os";
 import {
+  WRITER,
   makeRunners,
   makeCardCreationAssistant,
   CARD_ASSISTANT,
@@ -36,7 +37,13 @@ import { FileCardWriter, FileCardStore } from "./adapters/store/file-card-store.
 import { FileExceptionStore } from "./adapters/store/file-exception-store.js";
 import { FileTraceSink } from "./adapters/trace/file-trace-sink.js";
 import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
-import { LOBBY, VAULT, type ShelfBookView, type VaultCardView } from "./adapters/web/protocol.js";
+import {
+  LOBBY,
+  VAULT,
+  type ShelfBookView,
+  type VaultCardView,
+  type WritingJobView,
+} from "./adapters/web/protocol.js";
 import { genesisCampaign } from "./genesis/campaign-genesis.js";
 import type { LibraryEntry } from "./ports/scenario-store.js";
 import { FileCardVault } from "./adapters/store/file-card-vault.js";
@@ -47,10 +54,12 @@ import {
   FileCampaignScenarioStore,
   FileScenarioLibrary,
   migrateShelf,
+  FileWritingJobStore,
 } from "./adapters/store/file-scenario-store.js";
 import { createReplyScope } from "./runtime/reply-scope.js";
 import { createRePrepHandler } from "./runtime/commands/re-prep-handler.js";
 import { createOpenCampaignHandler } from "./runtime/commands/open-campaign-handler.js";
+import { createBookWriter } from "./runtime/book-writer.js";
 import {
   createPrepCoordinator,
   partyKey,
@@ -300,12 +309,14 @@ const partyOf = (campaign: CampaignId): AdaptMember[] => {
 
 // ADR-0017 / #93 — gets each new campaign its scenario (library copy, or a
 // quick prep in the background); the table hears when it lands.
+const quickPrep = createQuickPrep({ model: cfg.prepModel });
+// #105 — rehearsed characters play on the table's model: what play will meet.
+const fullPrep = createFullPrep({ model: cfg.prepModel, rehearsalModel: cfg.agentModel });
 const prep = createPrepCoordinator({
   library,
   store: scenarios,
-  quickPrep: createQuickPrep({ model: cfg.prepModel }),
-  // #105 — rehearsed characters play on the table's model: what play will meet.
-  fullPrep: createFullPrep({ model: cfg.prepModel, rehearsalModel: cfg.agentModel }),
+  quickPrep,
+  fullPrep,
   adapt: createAdapt({ model: cfg.prepModel }),
   announce: (campaign, text) => say(roomOf(campaign, "main"), SYSTEM, text),
   ownerOf: (campaign) => metaStore.get(campaign)?.ownerId ?? cfg.humanId,
@@ -314,7 +325,33 @@ const prep = createPrepCoordinator({
   onError: (campaign, error) => reportError("prep-error", campaign, error),
 });
 
+// ADR-0020 #137 — books written for a player's shelf, in the background.
+const writingJobs = new FileWritingJobStore(dataDir);
+const bookWriter = createBookWriter({
+  library,
+  jobs: writingJobs,
+  quickPrep,
+  fullPrep,
+  onDone: (job, book) => {
+    say(lobbyOf(job.owner), WRITER, `📚《${book.title}》写好了，已放进你的书架。`);
+    hub.publish(lobbyOf(job.owner), { kind: "open", path: `/written/${book.id}` });
+  },
+  onFailed: (job) =>
+    say(lobbyOf(job.owner), WRITER, `⚠️ 没写成：${job.reason ?? ""}书架页上可以重试。`),
+  newId: () => randomUUID().slice(0, 8),
+  now: () => new Date(),
+  onError: (job, error) => reportError("writer-error", job.id, error),
+});
+// Nothing survives a restart mid-write: settle it as a retryable failure.
+bookWriter.recover();
+
 const runners = makeRunners({
+  writeBook: (owner, seed, mode) => {
+    bookWriter.start(owner, seed, mode);
+    return mode === "full"
+      ? "已开始完整写本，大约半小时到一小时。"
+      : "已开始快速写本，几分钟就好。";
+  },
   skillResolver,
   onTable: (campaign, referee) => void referees.set(campaign, referee),
   say,
@@ -640,6 +677,17 @@ const commandSet = createCommandSet({
   }),
   // #33 OPEN GATE — the only way an AIDM room starts.
   // #119 — try a failed prep again.
+  // ADR-0020 #137 — write a failed book again (the same ask; quick if asked).
+  retryWriting: async (event) => {
+    const mode = event.options["mode"];
+    await reply(
+      bookWriter.retry(
+        event.invokerId,
+        event.options["job"] ?? "",
+        mode === "quick" || mode === "full" ? mode : undefined,
+      ),
+    );
+  },
   // ADR-0020 #136 — 「用这本开团」 from the shelf.
   openCampaign: createOpenCampaignHandler({
     library,
@@ -818,6 +866,20 @@ const server = await startWebServer(
             (rosterStore.get(id) ?? []).some((e) => e.actorId === actorId(player)),
         )
         .map((id) => ({ id, title: metaStore.get(id)?.title ?? id })),
+    listWriting: (player) =>
+      writingJobs
+        .list(player)
+        .filter((j) => j.state !== "done")
+        .map((j): WritingJobView => ({
+          id: j.id,
+          premise: j.seed.premise,
+          systemLabel: ruleSystem(j.seed.system).shortLabel,
+          mode: j.mode,
+          since: j.since,
+          state: j.state as "writing" | "failed",
+          ...(j.stage !== undefined && { stage: j.stage }),
+          ...(j.reason !== undefined && { reason: j.reason }),
+        })),
     listShelf: (player) =>
       library.list(player).map((b): ShelfBookView => ({
         id: b.id,
