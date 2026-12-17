@@ -55,8 +55,24 @@ export function createSetRosterHandler(deps: SetRosterDeps): CommandHandler {
     // that owner may change the roster. This is the entry that breaks the
     // owner-scope deadlock (every other owner command needs a stored owner).
     const meta = deps.metaStore.get(campaign);
+    const existing = deps.rosterStore.get(campaign) ?? [];
     if (meta !== undefined && meta.ownerId !== event.invokerId) {
-      await deps.reply("只有本团的 owner 能修改名单。");
+      // #117 — anyone may take a seat at someone else's table (入座), but only
+      // their own: naming other players stays the owner's.
+      if (parsePlayers(event.options).length > 0) {
+        await deps.reply("只有本团的 owner 能把别人加进名单；你可以自己「入座」。");
+        return;
+      }
+      const me = deps.resolveActor(event.invokerId);
+      if (existing.some((e) => e.actorId === me)) {
+        await deps.reply("你已经在名单里了。");
+        return;
+      }
+      deps.rosterStore.set(campaign, [
+        ...existing,
+        { actorId: me, kind: "human", approved: false },
+      ]);
+      await deps.reply("你已入座（待开卡过审）。开卡或带卡入座、过审后，等主人开场。");
       return;
     }
 
@@ -67,14 +83,17 @@ export function createSetRosterHandler(deps: SetRosterDeps): CommandHandler {
       (id, i, all) => all.indexOf(id) === i,
     );
     // Re-declaring the humans keeps what is already settled: a re-listed
-    // player's 过审 status and every AI seat (#67 — it used to wipe both).
-    const existing = deps.rosterStore.get(campaign) ?? [];
-    const humans: RosterEntry[] = ids.map((playerId) => {
+    // player's 过审 status, every AI seat (#67 — it used to wipe both), and
+    // anyone who took their own seat (#117 — they used to be dropped).
+    const named: RosterEntry[] = ids.map((playerId) => {
       const actorId = deps.resolveActor(playerId);
       const prior = existing.find((e) => e.actorId === actorId && e.kind === "human");
       return { actorId, kind: "human", approved: prior?.approved ?? false };
     });
-    const entries = [...humans, ...existing.filter((e) => e.kind === "ai")];
+    const seated = existing.filter(
+      (e) => e.kind === "human" && !named.some((n) => n.actorId === e.actorId),
+    );
+    const entries = [...named, ...seated, ...existing.filter((e) => e.kind === "ai")];
 
     deps.rosterStore.set(campaign, entries);
     const claimed = meta === undefined;

@@ -165,3 +165,20 @@ describe("setRoster handler", () => {
     ]);
   });
 });
+
+describe("#117 a second player takes their own seat", () => {
+  test("anyone may seat themselves; only themselves; the owner's re-listing keeps them", async () => {
+    const h = makeHandler();
+    await h.handler(event({ options: {} })); // owner-1 opens and claims
+    await h.handler(event({ invokerId: "bob", options: {} }));
+    expect(h.replies.at(-1)).toContain("你已入座");
+    await h.handler(event({ invokerId: "bob", options: {} }));
+    expect(h.replies.at(-1)).toContain("已经在名单里");
+    await h.handler(event({ invokerId: "eve", options: { player1: "mallory" } }));
+    expect(h.replies.at(-1)).toContain("只有本团的 owner 能把别人加进名单");
+    // The owner names someone else: bob keeps his seat.
+    await h.handler(event({ options: { player1: "carol" } }));
+    const ids = h.roster.get(campaignId("mine-01"))!.map((e) => e.actorId);
+    expect(ids).toEqual(["actor-owner-1", "actor-carol", "actor-bob"]);
+  });
+});
