@@ -21,6 +21,7 @@ import { actorId, campaignId, sceneId } from "../src/domain/ids.js";
 import { SceneHub, WebSubstrate, roomOf, type Speaker } from "../src/adapters/web/scene-hub.js";
 import { startWebServer } from "../src/adapters/web/server.js";
 import { LOBBY } from "../src/adapters/web/protocol.js";
+import { RULE_SYSTEMS } from "../src/rules/index.js";
 
 import { PushInbox } from "../src/runtime/push-inbox.js";
 import { Coc7Chargen } from "../src/runtime/coc7-chargen.js";
@@ -182,6 +183,13 @@ const server = await startWebServer(
       }
       inbox.deliverTurn(turn.kind === "pass" ? turn : { kind: "prose", prose: turn.text });
     },
+    listSystems: () =>
+      RULE_SYSTEMS.map((s) => ({
+        id: s.id,
+        label: s.label,
+        shortLabel: s.shortLabel,
+        vault: s.capabilities.vault,
+      })),
     listCampaigns: () => [{ id: camp, title: "雾中矿坑" }],
     // #100 — the demo owner chose spoilers: the fixture scenario, one clue found.
     scenarioView: (c) =>

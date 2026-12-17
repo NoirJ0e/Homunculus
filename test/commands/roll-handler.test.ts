@@ -7,7 +7,7 @@ import { createRollHandler } from "../../src/runtime/commands/roll-handler.js";
  * #44 — the `/roll <expr>` handler. A FREE BCDice roll (not tied to any pending
  * check): evaluate the expression for the campaign's rule system and post the
  * result text back to the channel. The system id comes from the campaign system
- * (coc7 → Cthulhu7th, dnd5e → DungeonsAndDragons5, via the shared SYSTEM_ID map).
+ * (coc7 → Cthulhu7th, dnd5e → DungeonsAndDragons5, via the rule-system registry).
  */
 
 const ev = (text: string): BcdiceEval => ({

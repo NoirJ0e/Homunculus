@@ -10,6 +10,7 @@ import type {
   Inbound,
   ScenarioView,
   Speaker,
+  SystemView,
   VaultCardView,
 } from "./protocol.js";
 import { LOBBY } from "./protocol.js";
@@ -68,6 +69,8 @@ export interface WebServerDeps {
   ) => ScenarioView | "blind" | undefined;
   /** The player's card vault, newest first. Absent → empty. */
   readonly listCards?: (player: string) => readonly VaultCardView[];
+  /** ADR-0019 — the rule systems (GET /api/systems). Absent → empty. */
+  readonly listSystems?: () => readonly SystemView[];
   /** #116 — may this player follow this room? Absent → yes. */
   readonly canSee?: (route: Route) => boolean;
   /** A fresh player id for a first visit, without an identity (tests pin it). */
@@ -170,6 +173,10 @@ export function startWebServer(
     if (rawPath === "/api/campaigns" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json" });
       return void res.end(JSON.stringify(deps.listCampaigns?.() ?? []));
+    }
+    if (rawPath === "/api/systems" && req.method === "GET") {
+      res.writeHead(200, { "content-type": "application/json" });
+      return void res.end(JSON.stringify(deps.listSystems?.() ?? []));
     }
     if (rawPath === "/api/cards" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json" });

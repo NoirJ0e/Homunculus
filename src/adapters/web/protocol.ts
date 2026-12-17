@@ -60,6 +60,15 @@ export const LOBBY = { campaign: "lobby", scene: "main" } as const;
  *  made outside any campaign. Its rooms are `card-…` scenes like a campaign's. */
 export const VAULT = { campaign: "vault" } as const;
 
+/** A rule system the table knows (GET /api/systems, ADR-0019). */
+export interface SystemView {
+  readonly id: string;
+  readonly label: string;
+  readonly shortLabel: string;
+  /** Cards can be made in the vault for it. */
+  readonly vault: boolean;
+}
+
 /** One card in the player's vault (GET /api/cards). */
 export interface VaultCardView {
   readonly id: string;

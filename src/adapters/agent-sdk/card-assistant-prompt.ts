@@ -1,3 +1,4 @@
+import { ruleSystem } from "../../rules/index.js";
 import type { CampaignBible } from "../../domain/campaign.js";
 import { MAX_ROLLS, POINT_BUY_TOTAL, SKILL_CAP, skillNames } from "../../runtime/coc7-chargen.js";
 
@@ -12,11 +13,6 @@ import { MAX_ROLLS, POINT_BUY_TOTAL, SKILL_CAP, skillNames } from "../../runtime
  * hole card (ADR-0007 blindbox) and must NEVER enter this prompt — hiding = not
  * sending.
  */
-
-const SYSTEM_LABEL: Readonly<Record<string, string>> = {
-  coc7: "CoC7（克苏鲁的呼唤 7 版：聊职业与背景，没有种族/职业等级）",
-  dnd5e: "D&D5e（龙与地下城 5 版：聊种族、职业，等级按本团等级带）",
-};
 
 export function buildCardAssistantPrompt(bible?: CampaignBible): string {
   const base =
@@ -33,7 +29,7 @@ export function buildCardAssistantPrompt(bible?: CampaignBible): string {
     base,
     "",
     "## 本团语境（人设必须贴合，别捏出不属于这张桌子的角色）",
-    `- 规则系统：${SYSTEM_LABEL[bible.system] ?? bible.system}`,
+    `- 规则系统：${ruleSystem(bible.system).shortLabel}（${ruleSystem(bible.system).pitch}）`,
     `- 基调：${bible.tone}`,
     `- 力量层级：${lo} 到 ${hi} 级之间的新人冒险者量级，别聊成传奇大能。`,
     "玩家说「随便」时，就按上面的语境随手捏一个贴题的，不要自创无关背景。",

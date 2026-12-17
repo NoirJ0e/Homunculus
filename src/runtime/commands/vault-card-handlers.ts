@@ -5,6 +5,7 @@ import { CardCreationSession, type CardCreationSessionTable } from "../card-crea
 import type { Coc7Chargen } from "../coc7-chargen.js";
 import type { VerifiableCard } from "../card-verifier.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
+import { DEFAULT_SYSTEM } from "../../rules/index.js";
 
 /**
  * vault-card-handlers.ts — making a card OUTSIDE any campaign (ADR-0016, #86).
@@ -39,7 +40,7 @@ export interface NewCardDeps {
 
 export function createNewCardHandler(deps: NewCardDeps): CommandHandler {
   return async (event: CommandEvent): Promise<void> => {
-    const system = (event.options["system"] ?? "coc7") as DiceSystem;
+    const system = (event.options["system"] ?? DEFAULT_SYSTEM) as DiceSystem;
     if (!VAULT_SYSTEMS.includes(system)) {
       await deps.reply(`暂时只能单独开 ${VAULT_SYSTEMS.join("、")} 的卡。`);
       return;
@@ -89,7 +90,7 @@ export function createSaveCardHandler(deps: SaveCardDeps): CommandHandler {
     const id = deps.newId();
     deps.vault.save({
       id,
-      system: session.system ?? "coc7",
+      system: session.system ?? DEFAULT_SYSTEM,
       createdAt: deps.now().toISOString(),
       soul: soul!,
       sheet: sheet!,

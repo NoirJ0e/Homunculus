@@ -1,3 +1,4 @@
+import { ruleSystem } from "../../rules/index.js";
 import type { RuleSystem } from "../../domain/campaign.js";
 import { SKILLS, findSkill, standardNames } from "../../domain/skills.js";
 import type { SkillResolution, SkillResolverPort } from "../../ports/skill-resolver.js";
@@ -10,11 +11,6 @@ export class ExactSkillResolver implements SkillResolverPort {
     return entry ? { ok: true, entry, via: "exact" } : { ok: false, candidates: [] };
   }
 }
-
-const SYSTEM_LABEL: Readonly<Record<RuleSystem, string>> = {
-  coc7: "克苏鲁的呼唤 7 版",
-  dnd5e: "D&D 第 5 版",
-};
 
 export interface JevSkillResolverOptions {
   readonly apiKey: string;
@@ -66,7 +62,7 @@ export class JevSkillResolver implements SkillResolverPort {
       signal: AbortSignal.timeout(this.opts.timeoutMs ?? 5000),
       body: JSON.stringify({
         model: this.opts.model ?? "typesafe/jev-1.14",
-        state: [`跑团（${SYSTEM_LABEL[system]}）。主持人要求进行这一项检定：`, text],
+        state: [`跑团（${ruleSystem(system).label}）。主持人要求进行这一项检定：`, text],
         questions: {
           skill: {
             type: "choice",

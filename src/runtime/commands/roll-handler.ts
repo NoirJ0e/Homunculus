@@ -1,6 +1,6 @@
 import type { RuleSystem } from "../../domain/campaign.js";
 import type { BcdiceEvaluator } from "../../ports/dice-expression.js";
-import { SYSTEM_ID } from "../../ports/dice-expression.js";
+import { isRuleSystem, ruleSystem } from "../../rules/index.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
 
 /**
@@ -9,7 +9,7 @@ import type { CommandEvent, CommandHandler } from "./command-router.js";
  *
  * A FREE BCDice roll, tied to NO pending check: it evaluates the raw expression
  * (e.g. "2d6") against the campaign's rule system and posts the result text to the
- * channel. The system id comes from the campaign system via the shared SYSTEM_ID
+ * channel. The system id comes from the campaign system via the rule-system registry
  * map (coc7 → Cthulhu7th, dnd5e → DungeonsAndDragons5) — the same one BcdiceDice
  * uses, so the free-roll surface and the check surface agree on the system.
  *
@@ -39,7 +39,8 @@ export function createRollHandler(deps: RollHandlerDeps): CommandHandler {
       return;
     }
 
-    const systemId = SYSTEM_ID[deps.systemFor(event)];
+    const system = deps.systemFor(event);
+    const systemId = isRuleSystem(system) ? ruleSystem(system).bcdiceId : undefined;
     if (systemId === undefined) {
       await deps.reply("这个战役的规则系统暂不支持自由掷骰。");
       return;

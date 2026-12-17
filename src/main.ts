@@ -98,6 +98,7 @@ import { createCardVerifierLlm, createAiReviser } from "./adapters/agent-sdk/car
 import { createAiChargen } from "./adapters/agent-sdk/chargen-agent.js";
 import { useAgentModel } from "./adapters/agent-sdk/sdk-runner.js";
 import { randomUUID } from "node:crypto";
+import { DEFAULT_SYSTEM, RULE_SYSTEMS } from "./rules/index.js";
 
 const auth = resolveAuth(process.env);
 console.log(`[auth] ${auth.kind}`);
@@ -365,7 +366,7 @@ const cardAssistant = makeCardCreationAssistant({
     const system =
       session.system ??
       (session.campaignId && campaignStore.get(session.campaignId)?.system) ??
-      "coc7";
+      DEFAULT_SYSTEM;
     return { session, system };
   },
   bibleFor: (campaign) => campaignStore.get(campaign),
@@ -382,7 +383,7 @@ const dispatcher = new Dispatcher({
 // ── control actions (ADR-0012 command lifecycle, Web controls per ADR-0014) ─
 const resolveCampaign = (event: CommandEvent): CampaignId => campaignOf(event.channelId);
 const systemFor = (event: CommandEvent) =>
-  campaignStore.get(resolveCampaign(event))?.system ?? "coc7";
+  campaignStore.get(resolveCampaign(event))?.system ?? DEFAULT_SYSTEM;
 const authority = createCampaignAuthority({ metaStore, rosterStore, resolveCampaign });
 
 // The authoritative legality the verifier adjudicates against (#35): the bible's
@@ -742,6 +743,13 @@ const server = await startWebServer(
     // #116 — what a player may follow: their own card rooms, the open table,
     // and the scenes they are a member of (ADR-0005: a scene is who sees it).
     canSee: (route) => canSee(route.campaign, route.scene, route.player),
+    listSystems: () =>
+      RULE_SYSTEMS.map((s) => ({
+        id: s.id,
+        label: s.label,
+        shortLabel: s.shortLabel,
+        vault: s.capabilities.vault,
+      })),
     listCampaigns: () =>
       campaignStore.list().map((id) => ({ id, title: metaStore.get(id)?.title ?? id })),
     staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),

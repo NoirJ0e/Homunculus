@@ -1,3 +1,4 @@
+import type { RuleSystem } from "../domain/campaign.js";
 import type { ActorId } from "../domain/ids.js";
 
 /**
@@ -10,7 +11,8 @@ import type { ActorId } from "../domain/ids.js";
  * tool. The dice authority is the sole sheet authority; the AIDM only reads
  * (ADR-0001/0002). Writes go through the separate `CardWriter` seam.
  */
-export type DiceSystem = "coc7" | "dnd5e";
+/** The campaign's rule system (one id type — ADR-0019). */
+export type DiceSystem = RuleSystem;
 
 export interface CharacterSheet {
   readonly system: DiceSystem;

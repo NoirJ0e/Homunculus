@@ -1,17 +1,24 @@
 import { useEffect, useState } from "react";
-import type { VaultCardView } from "../../../src/adapters/web/protocol.ts";
+import type { SystemView, VaultCardView } from "../../../src/adapters/web/protocol.ts";
 import type { RunCommand } from "./types.ts";
 
-const SYSTEMS = [
-  { id: "coc7", label: "克苏鲁的呼唤 7 版", ready: true },
-  { id: "dnd5e", label: "龙与地下城 5E（即将支持）", ready: false },
-] as const;
+/** The rule systems, from the server (ADR-0019) — the page doesn't hardcode them. */
+function useSystems(): readonly SystemView[] {
+  const [systems, setSystems] = useState<readonly SystemView[]>([]);
+  useEffect(() => {
+    void fetch("/api/systems")
+      .then((r) => (r.ok ? (r.json() as Promise<SystemView[]>) : []))
+      .then(setSystems, () => {});
+  }, []);
+  return systems;
+}
 
 /** 「开一张卡」: pick a rule system, then a vault card room opens (ADR-0016).
  *  `contents`: the button and the system row sit in the caller's grid — the
  *  row drops to its own full-width line under the buttons. */
 export function NewCard({ run }: { run: RunCommand }) {
   const [open, setOpen] = useState(false);
+  const systems = useSystems();
   return (
     <div className="contents">
       <button
@@ -27,14 +34,15 @@ export function NewCard({ run }: { run: RunCommand }) {
           aria-label="选规则系统"
           className="order-last col-span-full flex flex-wrap gap-2 text-sm"
         >
-          {SYSTEMS.map((s) => (
+          {systems.map((s) => (
             <button
               key={s.id}
-              disabled={!s.ready}
+              disabled={!s.vault}
               onClick={() => void run("new-card", { system: s.id })}
               className="rounded border border-line px-3 py-1 hover:bg-hover disabled:opacity-40"
             >
               {s.label}
+              {!s.vault && "（即将支持）"}
             </button>
           ))}
         </div>

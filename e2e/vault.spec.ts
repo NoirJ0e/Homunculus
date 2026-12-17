@@ -12,7 +12,7 @@ test("home: 开一张卡 → CoC7 → roll + chat → 存入卡库 → back home
   await page.getByRole("button", { name: "开一张卡" }).click();
   const systems = page.getByRole("group", { name: "选规则系统" });
   await expect(systems.getByRole("button", { name: /龙与地下城/ })).toBeDisabled();
-  await systems.getByRole("button", { name: "克苏鲁的呼唤 7 版" }).click();
+  await systems.getByRole("button", { name: "克苏鲁的呼唤第 7 版" }).click();
 
   await expect(page).toHaveURL(/\/c\/vault\/s\/card-v\d+$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("开一张卡");

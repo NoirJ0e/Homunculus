@@ -8,6 +8,7 @@ import { expect, test } from "vite-plus/test";
 //
 //   domain       → domain
 //   ports        → domain, ports
+//   rules        → domain, ports                (ADR-0019, pure)
 //   engine       → domain, ports, engine
 //   genesis      → domain, ports, genesis
 //   runtime      → domain, ports, engine, genesis, runtime   (no adapters, no SDK)
@@ -19,11 +20,22 @@ const SRC = resolve(import.meta.dirname, "../src");
 const ALLOWED: Record<string, readonly string[]> = {
   domain: ["domain"],
   ports: ["domain", "ports"],
-  engine: ["domain", "ports", "engine"],
-  genesis: ["domain", "ports", "genesis"],
-  runtime: ["domain", "ports", "engine", "genesis", "runtime"],
-  adapters: ["domain", "ports", "engine", "genesis", "runtime", "adapters"],
-  composition: ["domain", "ports", "engine", "genesis", "runtime", "adapters", "composition"],
+  // ADR-0019 — what a rule system is: pure, asked by everyone above.
+  rules: ["domain", "ports", "rules"],
+  engine: ["domain", "ports", "rules", "engine"],
+  genesis: ["domain", "ports", "rules", "genesis"],
+  runtime: ["domain", "ports", "rules", "engine", "genesis", "runtime"],
+  adapters: ["domain", "ports", "rules", "engine", "genesis", "runtime", "adapters"],
+  composition: [
+    "domain",
+    "ports",
+    "rules",
+    "engine",
+    "genesis",
+    "runtime",
+    "adapters",
+    "composition",
+  ],
 };
 
 function* files(dir: string): Generator<string> {
@@ -67,4 +79,17 @@ test("the Agent SDK is only imported by its adapter", () => {
 test("every source directory has a layer rule (a new one must be placed)", () => {
   const layers = new Set(sources.map(layerOf).filter((l) => !l.endsWith(".ts")));
   expect([...layers].filter((l) => !ALLOWED[l])).toEqual([]);
+});
+
+test("ADR-0019 — the registry: every system has an identity; unknown ids get the default", async () => {
+  const { RULE_SYSTEMS, ruleSystem, DEFAULT_SYSTEM, isRuleSystem } =
+    await import("../src/rules/index.js");
+  expect(RULE_SYSTEMS.map((s) => [s.id, s.bcdiceId])).toEqual([
+    ["coc7", "Cthulhu7th"],
+    ["dnd5e", "DungeonsAndDragons5"],
+  ]);
+  expect(ruleSystem(undefined).id).toBe(DEFAULT_SYSTEM);
+  expect(ruleSystem("pathfinder").id).toBe(DEFAULT_SYSTEM);
+  expect(isRuleSystem("dnd5e")).toBe(true);
+  expect(isRuleSystem("pathfinder")).toBe(false);
 });

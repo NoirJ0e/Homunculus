@@ -47,6 +47,7 @@ import type {
 import type { DicePort } from "../ports/dice.js";
 import type { SkillResolverPort } from "../ports/skill-resolver.js";
 import type { TraceSink } from "../ports/trace-sink.js";
+import { DEFAULT_SYSTEM } from "../rules/index.js";
 
 /**
  * runners.ts — the three per-role QueryRunners the dispatcher spins up (ADR-0011
@@ -269,9 +270,9 @@ export function makeRunners(deps: RunnerDeps): Runners {
         dmQueryStream({
           referee,
           systemPrompt,
-          system: bible?.system ?? "coc7",
+          system: bible?.system ?? DEFAULT_SYSTEM,
           ...(deps.skillResolver && {
-            skills: { system: bible?.system ?? "coc7", resolver: deps.skillResolver },
+            skills: { system: bible?.system ?? DEFAULT_SYSTEM, resolver: deps.skillResolver },
           }),
           ...(table.scenario && { scenario: table.scenario }),
           ...(resume !== undefined && { resume }),
@@ -369,7 +370,7 @@ export function makeCardCreationAssistant(deps: {
     const bible = campaign !== undefined ? deps.bibleFor?.(campaign) : undefined;
     // #84 — a CoC7 card is built in stages (the player's dice buttons + these
     // tools on the session's builder); D&D5e still holds whole drafts.
-    const staged = (bible?.system ?? "coc7") === "coc7";
+    const staged = (bible?.system ?? DEFAULT_SYSTEM) === "coc7";
     const channel = openConversation(
       staged
         ? {

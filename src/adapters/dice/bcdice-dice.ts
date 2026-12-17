@@ -16,9 +16,8 @@ import { findSkill, recordValue } from "../../domain/skills.js";
  */
 
 export type { BcdiceRand, BcdiceEval, BcdiceEvaluator } from "../../ports/dice-expression.js";
-export { SYSTEM_ID } from "../../ports/dice-expression.js";
 import type { BcdiceEvaluator, BcdiceRand } from "../../ports/dice-expression.js";
-import { SYSTEM_ID } from "../../ports/dice-expression.js";
+import { ruleSystem } from "../../rules/index.js";
 
 /**
  * D&D5e skill → backing ability (in Chinese ability names matching CharacterSheet
@@ -84,7 +83,7 @@ export class BcdiceDice implements DicePort {
   private async rollCoc7(req: RollRequest, sheet: CharacterSheet): Promise<RollResult> {
     const skill = coc7Value(req.skill, sheet);
     const threshold = coc7Threshold(skill, req.difficulty);
-    const systemId = SYSTEM_ID.coc7 as string;
+    const systemId = ruleSystem("coc7").bcdiceId;
     const command = `CC<=${threshold}`;
 
     const ev = await this.evaluator.eval(systemId, command);
@@ -113,7 +112,7 @@ export class BcdiceDice implements DicePort {
     const advSuffix = adv === "advantage" ? "A" : adv === "disadvantage" ? "D" : "";
     const command = `${prefix}${modStr}>=${dc}${advSuffix}`;
 
-    const systemId = SYSTEM_ID.dnd5e as string;
+    const systemId = ruleSystem("dnd5e").bcdiceId;
     const ev = await this.evaluator.eval(systemId, command);
     if (!ev) {
       throw new Error(`BcdiceDice: "${command}" not recognized by ${systemId}`);
