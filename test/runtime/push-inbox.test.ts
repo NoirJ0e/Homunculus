@@ -24,8 +24,8 @@ describe("PushInbox — the substrate-fed HumanInboxPort", () => {
     const inbox = new PushInbox();
     const pending = inbox.poll(human, scene);
     expect(await settled(pending)).toBe(false);
-    inbox.deliverTurn({ kind: "roll", advantage: "advantage" });
-    expect(await pending).toEqual({ kind: "roll", advantage: "advantage" });
+    inbox.deliverTurn({ kind: "roll", modifier: "bonus" });
+    expect(await pending).toEqual({ kind: "roll", modifier: "bonus" });
   });
 
   test("turns buffer in order", async () => {

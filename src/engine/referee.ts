@@ -1,6 +1,6 @@
 import { actorId as brandActor, type ActorId, type SceneId } from "../domain/ids.js";
 import type { Post } from "../domain/post.js";
-import type { TurnContext, CheckCall } from "../domain/agent.js";
+import type { TurnContext, CheckCall, CheckMode } from "../domain/agent.js";
 import type { SubstratePort } from "../ports/substrate.js";
 import type { NpcPort } from "../ports/npc.js";
 import type { HumanInboxPort } from "../ports/human-inbox.js";
@@ -204,7 +204,7 @@ export class Referee {
    * 检定硬请求地板). Keyed by `actor::skill` so a repeat request is idempotent and
    * different skills accumulate. The DM cannot silently drop these: they are
    * surfaced on every `nominate` until the DM answers with `call_check` (which
-   * sets the DC and clears the matching intent). This is the floor that stops
+   * sets the difficulty and clears the matching intent). This is the floor that stops
    * 「我明确要检定却被无视」.
    */
   private readonly checkIntents = new Map<string, { actor: ActorId; skill: string }>();
@@ -338,7 +338,7 @@ export class Referee {
     actor: ActorId,
     skill: string,
     difficulty?: string,
-    mode?: "check" | "attack",
+    mode?: CheckMode,
   ): Promise<void> {
     this.pendingChecks.set(actor, {
       actor,
@@ -354,7 +354,7 @@ export class Referee {
    * `requestCheck` — a PLAYER explicitly requests a check that does not yet exist
    * (#54, e.g. `/check 侦查` with nothing pending). The engine registers it as a
    * pending intent which it then forces in front of the DM (via `nominate`) until
-   * answered. The DM still sets the DC (this does NOT auto-resolve anything); it
+   * answered. The DM still sets the difficulty (this does NOT auto-resolve anything); it
    * only guarantees the request is not silently ignored. Idempotent per actor+skill.
    */
   requestCheck(actor: ActorId, skill: string): void {
@@ -390,8 +390,8 @@ export class Referee {
    * Resolve an actor's `roll` against ITS OWN pending check (后手只能掷自己的).
    * With a matching pending and a dice port: consume the pending, build the full
    * {@link RollRequest} — merging the pending check's WHAT (skill/difficulty/mode,
-   * declared by the AIDM via `call_check`) with the roll turn's HOW (`advantage`,
-   * declared by the rolling actor) — resolve via the dice authority, post the
+   * declared by the AIDM via `call_check`) with the roll turn's HOW (`modifier`,
+   * the system's extra dice the rolling actor declared) — resolve via the dice authority, post the
    * structured detail as that actor, emit `check-resolved`. No own pending (or no
    * dice port) → there is nothing to roll; it stays a pass.
    */
@@ -399,7 +399,7 @@ export class Referee {
     scene: SceneId,
     actor: ActorId,
     events: AwaitEvent[],
-    advantage?: "advantage" | "disadvantage",
+    modifier?: string,
   ): Promise<SlotResult> {
     const pending = this.pendingChecks.get(actor);
     if (!pending || !this.deps.dice) {
@@ -412,7 +412,7 @@ export class Referee {
       skill: pending.skill,
       ...(pending.difficulty !== undefined && { difficulty: pending.difficulty }),
       ...(pending.mode !== undefined && { mode: pending.mode }),
-      ...(advantage !== undefined && { advantage }),
+      ...(modifier !== undefined && { modifier }),
     });
     const post = await this.post(scene, actor, result.detail);
     events.push({
@@ -589,7 +589,7 @@ export class Referee {
     const intents = this.pendingIntents();
     if (intents.length > 0) {
       const lines = intents.map((i) => `${i.actor} 请求「${i.skill}」`).join("；");
-      text += `\n⚠ 待你回应的玩家检定请求（你来定 DC，别忽略）：${lines}`;
+      text += `\n⚠ 待你回应的玩家检定请求（你来定难度，别忽略）：${lines}`;
     }
     return { ...outcome, dmText: text };
   }
@@ -616,7 +616,7 @@ export class Referee {
       return { kind: "passed" };
     }
     if (turn.kind === "roll") {
-      return this.resolveRoll(scene, actor, events, turn.advantage);
+      return this.resolveRoll(scene, actor, events, turn.modifier);
     }
     if (isBlank(turn.prose)) {
       // 空 prose 守卫 (#51, 修 Bug4): a blank human turn is a pass, not a post.

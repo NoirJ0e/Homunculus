@@ -11,8 +11,8 @@ import type { SheetModule } from "../types.js";
 
 /**
  * Structured D&D5e baseline — a level-1 build: race + class + the standard array
- * across the six abilities + proficient saves/skills. The BCDice adapter (#42)
- * folds ability modifier + proficiency bonus into the `±mod` it sends BCDice.
+ * across the six abilities + proficient saves/skills. The check module (#42,
+ * checks.ts) folds ability modifier + proficiency bonus into the `±mod` it sends BCDice.
  */
 const STANDARD: Dnd5eSheet = {
   system: "dnd5e",
@@ -25,10 +25,10 @@ const STANDARD: Dnd5eSheet = {
 
 /**
  * Class → structured sheet (#47). D&D5e checks fold `attributes` (ability mod)
- * + `proficiencies` (proficiency bonus) into the d20 (see bcdice-dice
- * rollDnd5e/dnd5eMod), so each class gets the standard array placed on its
+ * + `proficiencies` (proficiency bonus) into the d20 (see checks.ts
+ * modifierFor), so each class gets the standard array placed on its
  * priority abilities + class-appropriate proficient saves/skills (skill names
- * match the DND5E_SKILL_ABILITY table). `战士` IS {@link STANDARD}.
+ * match the checks.ts skill → ability table). `战士` IS {@link STANDARD}.
  */
 const PRESETS: Readonly<Record<string, Dnd5eSheet>> = {
   战士: STANDARD,

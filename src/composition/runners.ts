@@ -21,7 +21,7 @@ import {
   chargenTools,
   createChargenMcpServer,
 } from "../adapters/agent-sdk/chargen-mcp.js";
-import type { CampaignSetup } from "../domain/campaign.js";
+import type { CampaignSetup, RuleSystem } from "../domain/campaign.js";
 import { assembleTable } from "./table-assembly.js";
 import type { CampaignStore } from "../ports/campaign-store.js";
 import type { CardStore } from "../ports/card-store.js";
@@ -74,8 +74,14 @@ export interface RunnerDeps {
   readonly say: Say;
   /** A table's substrate for its campaign, given who can speak (ADR-0014). */
   readonly makeSubstrate: (campaign: CampaignId, speakers: readonly Speaker[]) => SubstratePort;
-  /** The table's "waiting on X / no longer" signal, per room, with X's pending check. */
-  readonly onAwaiting?: (room: string, actor: ActorId | undefined, check?: CheckCall) => void;
+  /** The table's "waiting on X / no longer" signal, per room, with X's pending
+   *  check and the campaign's rule system (whose words the check card uses, #133). */
+  readonly onAwaiting?: (
+    room: string,
+    actor: ActorId | undefined,
+    check?: CheckCall,
+    system?: RuleSystem,
+  ) => void;
   /** The local human's seat (single-user v1): id + display name. */
   readonly humanSeat?: { readonly id?: ActorId; readonly username?: string };
   /**
@@ -228,7 +234,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
       ...(deps.onAwaiting && {
         // The signal lands in the scene the engine is waiting in (#68).
         onAwaiting: (a: ActorId | undefined, scene: SceneId, check?: CheckCall) =>
-          deps.onAwaiting?.(`${campaign}/${scene}`, a, check),
+          deps.onAwaiting?.(`${campaign}/${scene}`, a, check, system),
       }),
       ...(deps.humanSeat !== undefined && { humanSeat: deps.humanSeat }),
       ...(dice !== undefined && { dice }),

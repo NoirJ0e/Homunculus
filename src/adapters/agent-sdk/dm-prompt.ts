@@ -4,6 +4,8 @@
  * Kept pure + tested so the load-bearing tool protocol (narrate → nominate, #52
  * 串行点名) and the cast are guaranteed present regardless of how the runtime wires up.
  */
+import { isRuleSystem, ruleSystem } from "../../rules/index.js";
+
 export interface DmCastMember {
   readonly actorId: string;
   readonly role: "human" | "npc";
@@ -19,8 +21,8 @@ export interface DmPromptInput {
   readonly sceneId: string;
   /** Who is at the table this session (humans + NPC agents). */
   readonly cast: readonly DmCastMember[];
-  /** Rule system (#58) — selects the difficulty phrasing the DM is taught
-   *  ("coc7" roll-under bands vs "dnd5e" DC/AC numbers). Absent → generic. */
+  /** Rule system (#58) — its checks module says how difficulty is written
+   *  ("coc7" roll-under bands vs "dnd5e" DC/AC numbers, #133). Absent → generic. */
   readonly system?: string;
 }
 
@@ -51,22 +53,16 @@ function scenarioSection(): readonly string[] {
 }
 
 /** #58 — per-system difficulty language, so a CoC7 DM never says「DC 12」and a
- *  D&D5e DM knows attacks carry the target AC + mode:"attack". */
+ *  D&D5e DM knows attacks carry the target AC + mode:"attack". The words are the
+ *  system's (`checks`, #133). */
 function difficultySection(system?: string): readonly string[] {
-  if (system === "coc7") {
+  if (system !== undefined && isRuleSystem(system)) {
+    const { shortLabel, checks } = ruleSystem(system);
+    const extra = checks.modifiers.map((m) => m.label).join("/");
     return [
-      "## 本团骰子系统：CoC7（d100 roll-under）",
-      "- 掷 d100 与技能值比较，掷得低算过——**没有 DC 这回事**。",
-      "- `call_check` 的 difficulty 只有三档：省略（普通）、`hard`（困难，阈值减半）、`extreme`（极难，1/5）。",
-      "- 叙事与点名 cue 里也用这套话（「掷个困难侦查」），不要说「DC N」这种 D&D 措辞。",
-    ];
-  }
-  if (system === "dnd5e") {
-    return [
-      "## 本团骰子系统：D&D5e（d20 + 调整值 vs 目标数）",
-      "- `call_check` 的 difficulty 写目标数字：技能检定/豁免＝DC，攻击＝目标 AC。",
-      '- 攻击必须把 mode 传 "attack"（走攻击结算）；检定省略 mode 即可。',
-      "- 优势/劣势由掷骰的一方声明，你只负责喊检定与定难度。",
+      `## 本团骰子系统：${shortLabel}`,
+      checks.difficulty.describe,
+      ...(extra ? [`- ${extra}由掷骰的一方声明，你只负责喊检定与定难度。`] : []),
     ];
   }
   return [
@@ -136,11 +132,9 @@ export function buildDmKickoff(input: {
     );
   const engine = ["narrate", "nominate", "call_check"].map((t) => `mcp__engine__${t}`);
   const difficulty =
-    input.system === "coc7"
-      ? "难度：省略=普通、hard=困难、extreme=极难"
-      : input.system === "dnd5e"
-        ? "难度=DC，攻击写目标 AC 并带 mode"
-        : "难度按本团规则系统的惯例";
+    input.system !== undefined && isRuleSystem(input.system)
+      ? ruleSystem(input.system).checks.difficulty.brief
+      : "难度按本团规则系统的惯例";
   const steer =
     "按团本推进：玩家接触人物或地点前先用 npc_card / place_card 查；重要人物用 summon_npc 召上场再 nominate 让他开口；玩家拿到线索就用 discover_clue 记下 id；觉得卡住时 gap_view 看局势。玩家拖延/原地打转时 advance_clock 让世界时钟走（它会给你写好的后果），或者 trigger_proactive 让世界找上门来。";
   return (

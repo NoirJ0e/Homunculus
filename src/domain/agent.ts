@@ -3,6 +3,13 @@ import type { Post } from "./post.js";
 import type { PersonaCore, EpisodicMemory } from "./soul.js";
 
 /**
+ * What kind of roll a check is (ADR-0013, #133): a check (default), an attack
+ * (the difficulty is the target's defence), a saving throw. Which of these a
+ * campaign has, its rule system's `checks.modes` says (CoC has only checks).
+ */
+export type CheckMode = "check" | "attack" | "save";
+
+/**
  * A check the AIDM calls for (喊检定): a specific actor rolls a skill at a
  * difficulty band. The AIDM only calls it — the dice authority resolves and is the sole
  * writer of the sheet (ADR-0001/0002); the actor pulls the trigger itself (human
@@ -11,13 +18,16 @@ import type { PersonaCore, EpisodicMemory } from "./soul.js";
 export interface CheckCall {
   readonly actor: ActorId;
   readonly skill: string;
+  /** The difficulty in its system's own terms (CoC: hard / extreme; D&D: the
+   *  DC or AC) — the form `checks.difficulty.parse` gives; absent = the
+   *  system's default. */
   readonly difficulty?: string;
   /**
-   * What kind of roll this check resolves to (ADR-0013): "check" (ability check,
-   * default) or "attack" (attack roll, difficulty = target AC). Threaded into the
-   * `RollRequest` so BCDice builds the right command (AR vs AT for D&D5e).
+   * What kind of roll this check resolves to (ADR-0013) — one of the system's
+   * modes; absent = "check". Threaded into the `RollRequest` so the system
+   * composes the right command (D&D5e: AR vs AT).
    */
-  readonly mode?: "check" | "attack";
+  readonly mode?: CheckMode;
 }
 
 /** The slice of the world an actor sees when asked to act. */

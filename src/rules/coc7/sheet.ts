@@ -34,7 +34,7 @@ const STANDARD: Coc7Sheet = {
 
 /**
  * Occupation → structured sheet (#47). CoC7 checks read `skills` (see
- * bcdice-dice rollCoc7), so each occupation carries its own check-driving
+ * checks.ts), so each occupation carries its own check-driving
  * skill spread + attribute emphasis — a 医生 rolls 医学, a 私家侦探 rolls 侦查.
  * `调查员` IS {@link STANDARD} (the system default, same reference).
  */

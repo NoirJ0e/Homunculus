@@ -17,6 +17,11 @@ export type {
   SheetModule,
   StagedChargen,
   StageReply,
+  CheckModifier,
+  CheckModule,
+  CheckOutcome,
+  CheckSpec,
+  Difficulty,
 } from "./types.js";
 
 /**

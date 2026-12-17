@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Coc7Sheet } from "../../domain/sheet.js";
-import { findSkill, SKILLS, type SkillEntry } from "../../domain/skills.js";
+import { findSkill, type SkillEntry } from "../../domain/skills.js";
+import { COC7_SKILLS } from "./skills.js";
 import {
   action,
   checkPersona,
@@ -214,7 +215,7 @@ export class Coc7Chargen implements StagedChargen {
       const out: [SkillEntry, number][] = [];
       const unknown: string[] = [];
       for (const [name, pts] of Object.entries(table)) {
-        const e = findSkill("coc7", name);
+        const e = findSkill(COC7_SKILLS, name);
         if (!e || e.kind !== "skill") unknown.push(name);
         else out.push([e, pts]);
       }
@@ -536,8 +537,7 @@ function formatChars(set: Characteristics): string {
 
 /** Standard CoC7 skill names (excluding characteristics / SAN / luck). */
 export function skillNames(): string {
-  return SKILLS.coc7
-    .filter((e) => e.kind === "skill")
+  return COC7_SKILLS.filter((e) => e.kind === "skill")
     .map((e) => e.zh)
     .join("、");
 }

@@ -37,8 +37,7 @@ describe("NativeDice — deterministic check resolution via injected RNG", () =>
     const r = await dice.roll({ actorId: inv, skill: "侦查" });
     expect(r.total).toBe(37);
     expect(r.success).toBe(true);
-    expect(r.detail).toContain("d100=37");
-    expect(r.detail).toContain("≤ 60");
+    expect(r.detail).toContain("CC<=60 → 37");
     expect(r.detail).toContain("成功");
   });
 
@@ -77,8 +76,7 @@ describe("NativeDice — deterministic check resolution via injected RNG", () =>
     const r = await dice.roll({ actorId: hero, skill: "调查", difficulty: "dc15" });
     expect(r.total).toBe(15);
     expect(r.success).toBe(true); // 15 >= 15
-    expect(r.detail).toContain("d20=12+3=15");
-    expect(r.detail).toContain("≥ 15");
+    expect(r.detail).toContain("AR+3>=15 → 12+3=15");
     expect(r.detail).toContain("成功");
   });
 
@@ -148,7 +146,7 @@ describe("check flow — DM calls, the called character rolls its own pending", 
     await runDmToolFlow(referee, [{ tool: "nominate", sceneId: scene, actor: inv }]);
 
     expect(substrate.transcript[0]!.actorId).toBe(inv);
-    expect(substrate.transcript[0]!.prose).toContain("d100=37");
+    expect(substrate.transcript[0]!.prose).toContain("→ 37 →");
     expect(substrate.transcript[0]!.prose).toContain("成功");
   });
 
@@ -190,7 +188,7 @@ describe("tool partition — DM gets read_card/call_check, never write_card", ()
   });
 });
 
-describe("#44 check live loop — mode + advantage thread into the RollRequest", () => {
+describe("#44 check live loop — mode + the declared modifier thread into the RollRequest", () => {
   test("call_check stores mode; resolveRoll builds a RollRequest with skill/difficulty/mode", async () => {
     const substrate = new FakeSubstrate();
     const npc = new FakeNpc({ "hero-1": [{ kind: "roll" }] });
@@ -221,9 +219,9 @@ describe("#44 check live loop — mode + advantage thread into the RollRequest",
     ]);
   });
 
-  test("a human roll turn's advantage threads through into the RollRequest", async () => {
+  test("a human roll turn's modifier threads through into the RollRequest", async () => {
     const substrate = new FakeSubstrate();
-    const inbox = new FakeHumanInbox({ "hero-1": { kind: "roll", advantage: "advantage" } });
+    const inbox = new FakeHumanInbox({ "hero-1": { kind: "roll", modifier: "advantage" } });
     const roster = mapRoster({ "hero-1": "human" });
     const dice = new FakeDice([
       {
@@ -246,13 +244,13 @@ describe("#44 check live loop — mode + advantage thread into the RollRequest",
     await referee.callCheck(hero, "察觉", "dc10");
     await runDmToolFlow(referee, [{ tool: "nominate", sceneId: scene, actor: hero }]);
 
-    // skill+difficulty from the pending check, advantage from the human's roll turn.
+    // skill+difficulty from the pending check, the modifier from the human's roll turn.
     expect(dice.requests).toEqual([
-      { actorId: hero, skill: "察觉", difficulty: "dc10", advantage: "advantage" },
+      { actorId: hero, skill: "察觉", difficulty: "dc10", modifier: "advantage" },
     ]);
   });
 
-  test("a straight human roll (no advantage) omits the advantage field entirely", async () => {
+  test("a straight human roll (no modifier) omits the modifier field entirely", async () => {
     const substrate = new FakeSubstrate();
     const inbox = new FakeHumanInbox({ "hero-1": { kind: "roll" } });
     const roster = mapRoster({ "hero-1": "human" });
@@ -271,7 +269,7 @@ describe("#44 check live loop — mode + advantage thread into the RollRequest",
     await referee.callCheck(hero, "察觉");
     await runDmToolFlow(referee, [{ tool: "nominate", sceneId: scene, actor: hero }]);
 
-    // No mode, no difficulty, no advantage — conditional spread leaves them out.
+    // No mode, no difficulty, no modifier — conditional spread leaves them out.
     expect(dice.requests).toEqual([{ actorId: hero, skill: "察觉" }]);
   });
 });

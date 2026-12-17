@@ -4,11 +4,12 @@ import { actorId } from "../../src/domain/ids.js";
 import type { HumanTurn } from "../../src/ports/human-inbox.js";
 import type { CheckSessionHandle } from "../../src/runtime/check-session.js";
 import { createCheckHandler } from "../../src/runtime/commands/check-handler.js";
+import { ruleSystem } from "../../src/rules/index.js";
 
 /**
  * #44 — the `/check` handler. The human pulls the trigger on their OWN pending
  * check (ADR-0013): with a live session that has a pending check for the invoker,
- * it injects a `{kind:"roll", advantage?}` turn into the session inbox (the engine
+ * it injects a `{kind:"roll", modifier?}` turn into the session inbox (the engine
  * then resolves it via BCDice). No live session / no pending → an ephemeral
  * "nothing to roll" reply, and NO turn injected.
  */
@@ -34,7 +35,7 @@ function makeSession(
 }
 
 describe("/check handler", () => {
-  test("with a pending check, injects a straight roll turn (no advantage option)", async () => {
+  test("with a pending check, injects a straight roll turn (no modifier option)", async () => {
     const turns: HumanTurn[] = [];
     const session = makeSession(["player-1"], turns);
     const replies: string[] = [];
@@ -52,26 +53,37 @@ describe("/check handler", () => {
     expect(replies).toEqual([]);
   });
 
-  test("maps 优势 → advantage and 劣势 → disadvantage into the roll turn", async () => {
-    const adv: HumanTurn[] = [];
-    const advSession = makeSession(["player-1"], adv);
-    const advH = createCheckHandler({
-      sessionFor: () => advSession,
+  // #133 — the extra dice are the campaign's system's: named by id or label.
+  const withModifiers = (system: "coc7" | "dnd5e") => {
+    const turns: HumanTurn[] = [];
+    const replies: string[] = [];
+    const handler = createCheckHandler({
+      sessionFor: () => makeSession(["player-1"], turns),
       resolveActor: (id) => actorId(id),
-      reply: async () => {},
+      reply: async (t) => void replies.push(t),
+      modifiers: () => ruleSystem(system).checks.modifiers,
     });
-    await advH(event({ options: { advantage: "优势" } }));
-    expect(adv).toEqual([{ kind: "roll", advantage: "advantage" }]);
+    return { turns, replies, handler };
+  };
 
-    const dis: HumanTurn[] = [];
-    const disSession = makeSession(["player-1"], dis);
-    const disH = createCheckHandler({
-      sessionFor: () => disSession,
-      resolveActor: (id) => actorId(id),
-      reply: async () => {},
-    });
-    await disH(event({ options: { advantage: "劣势" } }));
-    expect(dis).toEqual([{ kind: "roll", advantage: "disadvantage" }]);
+  test("a D&D table: 优势 / disadvantage name the system's modifiers", async () => {
+    const { turns, handler } = withModifiers("dnd5e");
+    await handler(event({ options: { modifier: "优势" } }));
+    await handler(event({ options: { modifier: "disadvantage" } }));
+    expect(turns).toEqual([
+      { kind: "roll", modifier: "advantage" },
+      { kind: "roll", modifier: "disadvantage" },
+    ]);
+  });
+
+  test("a CoC table: 奖励骰 rolls a bonus die; 优势 is not CoC's and nothing is rolled", async () => {
+    const { turns, replies, handler } = withModifiers("coc7");
+    await handler(event({ options: { modifier: "奖励骰" } }));
+    expect(turns).toEqual([{ kind: "roll", modifier: "bonus" }]);
+
+    await handler(event({ options: { modifier: "优势" } }));
+    expect(turns).toHaveLength(1);
+    expect(replies).toEqual(["「优势」不是本团的加骰方式，可选：奖励骰、惩罚骰。"]);
   });
 
   test("no live session → ephemeral 'nothing to roll', no injection", async () => {

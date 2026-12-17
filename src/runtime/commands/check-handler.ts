@@ -4,12 +4,13 @@ import type { CommandEvent, CommandHandler } from "./command-router.js";
 import type { SkillResolution } from "../../ports/skill-resolver.js";
 
 /**
- * check-handler.ts — the `/check <advantage?>` handler (ADR-0013, #44), wired in
+ * check-handler.ts — the `/check <modifier?>` handler (ADR-0013, #44), wired in
  * as the player-scoped `check` registration.
  *
  * The AIDM declared WHAT to roll via `call_check` (a pending check on the actor);
- * `/check` is the human's TRIGGER — it declares HOW (advantage) and pushes a
- * `{kind:"roll", advantage?}` turn into the channel's live AIDM session inbox,
+ * `/check` is the human's TRIGGER — it declares HOW (the extra dice its rule
+ * system offers: CoC 奖励骰/惩罚骰, D&D 优势/劣势, #133) and pushes a
+ * `{kind:"roll", modifier?}` turn into the channel's live AIDM session inbox,
  * where the engine resolves it via BCDice and the AIDM narrates the result. There
  * is NO AIDM auto-roll: a silent human simply holds the barrier (ADR-0003).
  *
@@ -28,6 +29,12 @@ export interface CheckHandlerDeps {
   readonly resolveActor: (invokerId: string) => ActorId;
   /** Reply to the invoker (live: ephemeral interaction reply; tests: stub). */
   readonly reply: (text: string) => Promise<void>;
+  /**
+   * #133 — the extra dice the campaign's system offers (`checks.modifiers`):
+   * the `modifier` option must name one (by id or label), else the player is
+   * told which there are and nothing is rolled. Absent → passed through as given.
+   */
+  readonly modifiers?: (event: CommandEvent) => readonly { id: string; label: string }[];
   /**
    * #81 — place the requested skill on the campaign's standard vocabulary, so
    * the request and the DM's later `call_check` name the same entry (the #54
@@ -49,16 +56,25 @@ export function toSkillAnswer(
 }
 
 /**
- * Parse the free STRING `advantage` option. Accepts the Chinese 优势/劣势 (and the
- * ASCII synonyms) → advantage/disadvantage; anything else (incl. empty) → a
- * straight roll. A plain STRING option is registered; we parse it leniently.
+ * Read the free STRING `modifier` option against the system's extra dice (by
+ * id or label, 「奖励骰」 = `bonus`). Empty → a straight roll; `refusal` when
+ * it names none of them.
  */
-function parseAdvantage(raw: string | undefined): "advantage" | "disadvantage" | undefined {
-  if (raw === undefined) return undefined;
-  const v = raw.trim().toLowerCase();
-  if (v === "优势" || v === "advantage" || v === "adv") return "advantage";
-  if (v === "劣势" || v === "disadvantage" || v === "dis") return "disadvantage";
-  return undefined;
+function parseModifier(
+  raw: string | undefined,
+  offered: readonly { id: string; label: string }[] | undefined,
+): { modifier?: string } | { refusal: string } {
+  const v = raw?.trim() ?? "";
+  if (v === "") return {};
+  if (offered === undefined) return { modifier: v };
+  const hit = offered.find((m) => m.id === v.toLowerCase() || m.label === v);
+  if (hit) return { modifier: hit.id };
+  return {
+    refusal:
+      offered.length > 0
+        ? `「${v}」不是本团的加骰方式，可选：${offered.map((m) => m.label).join("、")}。`
+        : `本团的检定没有加骰方式，直接掷即可。`,
+  };
 }
 
 export function createCheckHandler(deps: CheckHandlerDeps): CommandHandler {
@@ -73,13 +89,17 @@ export function createCheckHandler(deps: CheckHandlerDeps): CommandHandler {
 
     // A pending check (the AIDM already 喊'd it) takes precedence: pull the trigger.
     if (session.hasPending(actor)) {
-      const advantage = parseAdvantage(event.options["advantage"]);
-      session.deliverTurn({ kind: "roll", ...(advantage !== undefined && { advantage }) }, actor);
+      const how = parseModifier(event.options["modifier"], deps.modifiers?.(event));
+      if ("refusal" in how) {
+        await deps.reply(how.refusal);
+        return;
+      }
+      session.deliverTurn({ kind: "roll", ...how }, actor);
       return;
     }
 
     // #54 检定硬请求地板：nothing pending, but the player named a skill → register a
-    // hard request the engine forces in front of the DM (DM 定 DC). Without a skill
+    // hard request the engine forces in front of the DM (DM 定难度). Without a skill
     // there is nothing to request — keep the friendly nothing-to-roll reply.
     const asked = event.options["skill"]?.trim();
     if (asked) {

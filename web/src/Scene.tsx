@@ -133,7 +133,7 @@ export function Scene({
       {check && (
         <CheckCard
           check={check}
-          onRoll={(advantage) => command("check", advantage ? { advantage } : {})}
+          onRoll={(modifier) => command("check", modifier ? { modifier } : {})}
         />
       )}
       {room.error && (
