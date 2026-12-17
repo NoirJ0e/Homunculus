@@ -588,3 +588,106 @@ export function reachEnding(
     text: `已记下结局「${id}」：${e.text}\n照它主持收尾和余波；结局已定的事不再翻案。`,
   };
 }
+
+// ── #145 social contests: what pressing a character takes ──────────────────
+
+/**
+ * What a social contest needs (#145), as the evidence the table holds says:
+ * `hard` — some of the relevant clues found; `extreme` — none, but the
+ * players have indirect support (another lead, a sound inference); `criticals`
+ * — nothing at all: that many criticals in a row, one per relevant clue. A
+ * rule system says it in its own difficulty (`checks.difficulty.contest`).
+ */
+export type ContestNeed =
+  | { readonly level: "hard" }
+  | { readonly level: "extreme" }
+  | { readonly level: "criticals"; readonly count: number };
+
+/** What the engine rules on a social contest: refused (it can't be counted),
+ *  no roll (the evidence is all on the table: they give way as their card
+ *  says), or a roll at `need`. `text` says which evidence and why. */
+export type ContestRuling =
+  | { readonly kind: "refused"; readonly text: string }
+  | { readonly kind: "gives-in"; readonly text: string }
+  | { readonly kind: "roll"; readonly need: ContestNeed; readonly text: string };
+
+/** What a social contest is aimed at: whom, which lie (its `about` id) or
+ *  core conclusion, and whether the players have indirect support. */
+export interface ContestQuery {
+  readonly npc: string;
+  readonly against: string;
+  readonly basis?: boolean;
+}
+
+/** #145 — the engine's ruling on a contest, from a campaign's scenario and
+ *  ledger as they stand (`call_check` asks it). */
+export type ContestJudge = (q: ContestQuery) => ContestRuling;
+
+/**
+ * #145 — pressing a character (persuade / intimidate / fast talk) about what
+ * they hide: the difficulty isn't the DM's feel, it is how much of the
+ * relevant evidence the table has found. Aimed at one of their lies (by its
+ * `about` id), the relevant clues are what exposes it; aimed at a core
+ * conclusion, the core clues pointing to it. All found → no roll; some →
+ * hard; none → extreme with indirect support (`basis`), else one critical per
+ * relevant clue, in a row. A request that touches no lie (lend the keys) has
+ * nothing to count: refused, the DM sets the ladder itself.
+ */
+export function socialContest(s: Scenario, ledger: Ledger, q: ContestQuery): ContestRuling {
+  const found = s.npcs.find((x) => x.id === q.npc);
+  if (!found) return { kind: "refused", text: `团本里没有人物「${q.npc}」。` };
+  if ((ledger.lost ?? []).includes(q.npc))
+    return { kind: "refused", text: `「${found.name}」已经死了。` };
+  const n = asSettled(found, ledger);
+  const lie = n.lies.find((l) => l.about === q.against);
+  const revelation = s.revelations.find((r) => r.id === q.against);
+  const options = () =>
+    [
+      ...n.lies.map((l) => `${l.about}（他的谎言）`),
+      ...s.revelations.filter((r) => r.core).map((r) => `${r.id}（核心结论）`),
+    ].join("、");
+  if (!lie && !revelation)
+    return {
+      kind: "refused",
+      text: `「${q.against}」既不是「${n.name}」的谎言，也不是一个结论。against 可选：${options()}。不针对谎言或核心结论的请求（借东西、帮个忙）没有可数的线索——不填 npc/against，你按筹码自己定难度。`,
+    };
+  if (!lie && revelation && !revelation.core)
+    return {
+      kind: "refused",
+      text: `「${revelation.id}」不是核心结论。冲着谎言去就写那条谎言的 about；可选：${options()}。`,
+    };
+  const relevant = lie
+    ? lie.exposedBy
+    : s.clues.filter((c) => c.revelation === q.against && c.tier === "core").map((c) => c.id);
+  const target = lie
+    ? `「${n.name}」关于 ${lie.about} 的谎言（能拆穿它的线索：${relevant.join("、") || "无"}）`
+    : `核心结论 ${revelation!.id}「${revelation!.text}」（指向它的核心线索：${relevant.join("、") || "无"}）`;
+  if (relevant.length === 0)
+    return {
+      kind: "refused",
+      text: `${target}没有可数的线索——不填 npc/against，你按筹码自己定难度。`,
+    };
+  const have = relevant.filter((c) => ledger.discovered.includes(c));
+  if (have.length === relevant.length)
+    return {
+      kind: "gives-in",
+      text: `${target}：玩家全拿到了。不用掷——证据摆在面前，「${n.name}」按他卡上写的松口。点他时在 cue 里告诉他对方出示了哪些证据；他交出的线索用 discover_clue 记下。`,
+    };
+  if (have.length > 0)
+    return {
+      kind: "roll",
+      need: { level: "hard" },
+      text: `${target}：玩家拿到了 ${have.join("、")}，还差 ${relevant.filter((c) => !have.includes(c)).join("、")}`,
+    };
+  if (q.basis)
+    return {
+      kind: "roll",
+      need: { level: "extreme" },
+      text: `${target}：一条都没拿到，但有间接线索或合理推理`,
+    };
+  return {
+    kind: "roll",
+    need: { level: "criticals", count: relevant.length },
+    text: `${target}：一条都没拿到，也没有间接依据——硬逼，${relevant.length} 条线索就要连续 ${relevant.length} 次大成功`,
+  };
+}

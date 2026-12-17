@@ -215,16 +215,43 @@ export async function firstDecision(
   let result: FirstDecision | undefined;
   const before: string[] = [];
   const lead = () => (before.length > 0 ? `（先 ${before.join("、")}）` : "");
+  // #145 — a contest named on a character (npc / against) may come back「不用
+  // 掷」: whether it was a check is what the engine registered, read at the
+  // DM's next call (by then the tool has run).
+  let contest: FirstDecision | undefined;
+  const settle = (): FirstDecision | undefined => {
+    if (contest === undefined) return undefined;
+    const pending = table.referee.pendingCheckFor(HUMAN);
+    return pending
+      ? {
+          ...contest,
+          note: `${contest.note}${pending.difficulty ? `（登记为 ${pending.difficulty}）` : ""}`,
+        }
+      : { decision: "no-check", note: `${contest.note}（引擎没登记检定：证据齐全不用掷，或被拒）` };
+  };
   const ended = await drive(table, firstKickoff(s), opts, (name, args, thought) => {
     if (!delivered) return false;
     if (name === "call_check") {
       const skill = typeof args.skill === "string" ? args.skill : undefined;
       const diff = typeof args.difficulty === "string" ? `，难度 ${args.difficulty}` : "";
-      result = {
+      const aim =
+        typeof args.npc === "string"
+          ? `，对 ${args.npc} 针对 ${str(args.against)}${args.basis === true ? "（有间接依据）" : ""}`
+          : "";
+      const call: FirstDecision = {
         decision: "check",
         ...(skill !== undefined && { skill }),
-        note: `${lead()}${skill ?? "?"}${diff}${thought ? `：${trunc(thought.trim(), 200)}` : ""}`,
+        note: `${lead()}${skill ?? "?"}${diff}${aim}${thought ? `：${trunc(thought.trim(), 200)}` : ""}`,
       };
+      if (aim === "") {
+        result = call;
+        return true;
+      }
+      contest = call;
+      return false;
+    }
+    if (contest !== undefined) {
+      result = settle();
       return true;
     }
     if (name === "narrate" || (name === "nominate" && isHuman(args.actor, s))) {
@@ -235,6 +262,7 @@ export async function firstDecision(
     before.push(name);
     return false;
   });
+  result ??= settle();
   if (result) return result;
   if (!delivered) throw new Error(`DM 没有点到${s.action.actor}（${ended}）`);
   return { decision: "no-check", note: `${lead()}DM 结束了这一轮，没有喊检定` };
@@ -263,7 +291,7 @@ export async function carryOn(
   // it), the check is called, and the roll waits in the inbox.
   table.inbox.deliverTurn({ kind: "prose", prose: s.action.prose }, HUMAN);
   await table.referee.nominate(SCENE, HUMAN);
-  await table.referee.callCheck(HUMAN, roll.skill);
+  await table.referee.callCheck(HUMAN, roll.skill, s.outcome?.difficulty);
   table.inbox.deliverTurn({ kind: "roll" }, HUMAN);
 
   const toolCalls: { name: string; args: unknown }[] = [];

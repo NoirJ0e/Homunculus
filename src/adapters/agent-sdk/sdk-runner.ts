@@ -1,6 +1,7 @@
 import { query, type McpSdkServerConfigWithInstance } from "@anthropic-ai/claude-agent-sdk";
 import type { Referee } from "../../engine/referee.js";
 import { createDmMcpServer, type DmSkillOptions } from "./engine-mcp.js";
+import type { ContestJudge } from "../../domain/scenario-ledger.js";
 import { SCENARIO_TOOLS } from "./scenario-mcp.js";
 import { buildDmKickoff } from "./dm-prompt.js";
 import type { NpcRequest } from "./npc-prompt.js";
@@ -51,6 +52,8 @@ export interface DmQueryOptions {
     readonly server: McpSdkServerConfigWithInstance;
     /** #96 — counts beats; returns the engine's stall nudge. */
     readonly onNarrate: () => string | undefined;
+    /** #145 — rates a social contest by the evidence found. */
+    readonly contest?: ContestJudge;
   };
   /** The previous turn's session: carry on from it instead of opening again. */
   readonly resume?: string;
@@ -76,7 +79,7 @@ export function dmQueryStream(o: DmQueryOptions): AsyncIterable<unknown> {
       ...(o.abortController !== undefined && { abortController: o.abortController }),
       systemPrompt,
       mcpServers: {
-        engine: createDmMcpServer(referee, skills, scenario.onNarrate),
+        engine: createDmMcpServer(referee, skills, scenario.onNarrate, scenario.contest),
         scenario: scenario.server,
       },
       allowedTools: [

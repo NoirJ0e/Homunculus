@@ -21,7 +21,9 @@ import {
   proactiveView,
   reachEnding,
   settleNpc,
+  socialContest,
   triggerProactive,
+  type ContestJudge,
   worldNotes,
 } from "../../domain/scenario-ledger.js";
 import type { CampaignScenarioStore } from "../../ports/scenario-store.js";
@@ -231,6 +233,18 @@ export function scenarioBeat(
     const b = noteBeat(s, store.ledger(campaign) ?? EMPTY_LEDGER);
     store.setLedger(campaign, b.ledger);
     return b.hint;
+  };
+}
+
+/**
+ * #145 — `call_check`'s judge for a social contest: what pressing this
+ * character about this lie / conclusion takes, from the ledger as it stands.
+ */
+export function scenarioContest(store: CampaignScenarioStore, campaign: CampaignId): ContestJudge {
+  return (q) => {
+    const s = store.scenario(campaign);
+    if (!s) return { kind: "refused", text: "这个团没有团本，没法按证据定难度。" };
+    return socialContest(s, store.ledger(campaign) ?? EMPTY_LEDGER, q);
   };
 }
 

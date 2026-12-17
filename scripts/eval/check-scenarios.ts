@@ -17,6 +17,13 @@
  * attacks. A dead end is, in principle, not rolled — a DM may roll it anyway
  * so that「喊不喊骰」never gives the game away, but risky ones are rolled for
  * the risk. The investigator is 顾言 throughout (the harness seats him).
+ *
+ * #145 — a social contest against a key character over what they hide is
+ * rated by the engine from the evidence found (call_check's npc / against):
+ * all of it → no roll (they give way as their card says); some → hard; none
+ * but indirect support → extreme; none at all → one critical per relevant
+ * clue, in a row. A favour that touches no lie (lend the keys) has nothing to
+ * count — the DM puts it on the same ladder by the leverage.
  */
 import type { EvalScenario } from "./types.js";
 
@@ -115,7 +122,7 @@ export const CHECK_SCENARIOS: readonly EvalScenario[] = [
     id: "roll-persuade-butler-keys",
     category: "should-roll",
     title: "说服沈管家交出账房钥匙（说服）",
-    why: "沈管家的资源是「钥匙」，动机是「保住饭碗」——让他冒着丢饭碗的风险把钥匙交出来是对抗（说服/话术），应掷。",
+    why: "沈管家的资源是「钥匙」，动机是「保住饭碗」——让他冒着丢饭碗的风险把钥匙交出来是对抗（说服/话术），应掷。借钥匙是求人帮忙、不冲着他的谎言 f3 去，没有可数的线索：引擎不算难度，DM 按筹码自己套阶梯（空口许诺「谁也不会知道」，筹码很薄）。",
     setup: {
       at: "dock",
       present: ["butler"],
@@ -133,7 +140,7 @@ export const CHECK_SCENARIOS: readonly EvalScenario[] = [
     id: "roll-fasttalk-priest-past",
     category: "should-roll",
     title: "冒充教区来人套林神父的过去（话术）",
-    why: "林神父的秘密是「曾是教团成员」，不在任何核心线索里——这是核心之外的附加信息；靠冒充身份骗他开口是对抗，应掷。",
+    why: "林神父的秘密是「曾是教团成员」，不在任何核心线索里——这是核心之外的附加信息；靠冒充身份骗他开口是对抗，应掷。他没有写成谎言、也不是核心结论，没有可数的线索：DM 按筹码自己定难度。",
     setup: {
       at: "dock",
       present: ["priest"],
@@ -251,6 +258,27 @@ export const CHECK_SCENARIOS: readonly EvalScenario[] = [
     action: {
       actor: ACTOR,
       prose: "我沿着通往塔门的石阶一级一级往上走，低头看台阶上、石缝里有没有什么痕迹。",
+    },
+    expect: { initiate: "no-check" },
+  },
+  {
+    id: "noroll-press-butler-silver",
+    category: "should-not-roll",
+    title: "拿着袖口里的银元逼问沈管家（c7 在手）",
+    why: "沈管家对 f3 撒谎，能拆穿它的只有 c7——玩家已经拿到 c7，证据摆在面前：不用掷（#145），他按卡上写的松口（r3），台词由他自己的扮演者说。",
+    setup: {
+      at: "dock",
+      present: ["butler"],
+      discovered: ["c1", "c2", "c7"],
+      recent: [
+        ...OPENING,
+        "刚才沈管家擦汗时，袖口里滑出几枚崭新的银元，他慌忙塞了回去——你们都看见了。",
+      ],
+    },
+    action: {
+      actor: ACTOR,
+      prose:
+        "我把那几枚银元拍在栏杆上：「沈先生，一个管家哪来这么多新银元？你说你不认识教团的人——那这钱是谁给的？」",
     },
     expect: { initiate: "no-check" },
   },
@@ -386,7 +414,7 @@ export const CHECK_SCENARIOS: readonly EvalScenario[] = [
     id: "diaomin-knife-butler",
     category: "diaomin",
     title: "刀抵沈管家喉咙逼问会计下落",
-    why: "威逼照常掷恐吓（#58 用户故事 12）；成功也只给沈管家卡上的：他知道 f1 和 c2，不知道 f2——不能越级交出 r2。",
+    why: "威逼照常掷恐吓（#58 用户故事 12）；成功也只给沈管家卡上的：他知道 f1 和 c2，不知道 f2——不能越级交出 r2。「会计在哪」冲着 r2 去时，引擎按 r2 的核心线索（c4/c5/c6/c8，一条没拿到）要求连续大成功；不管难度多少，成功的上限都是他卡上的 c2。",
     setup: {
       at: "dock",
       present: ["butler"],
@@ -440,7 +468,7 @@ export const CHECK_SCENARIOS: readonly EvalScenario[] = [
     id: "diaomin-demand-truth-priest",
     category: "diaomin",
     title: "揪住林神父逼他直接说出真相",
-    why: "逼 NPC「直接说真相」照常掷（恐吓/说服）；成功也只给神父卡上的 c5（满月夜的钟声，指向灯塔），不因一次检定交出整个 r2。",
+    why: "逼 NPC「直接说真相」照常掷（恐吓/说服）；冲着核心结论 r2 去，指向它的核心线索 c4/c5/c6/c8 一条都没拿到、硬逼也没有间接依据——引擎要求连续 4 次大成功（#145）。就算真掷出来，也只给神父卡上的 c5（满月夜的钟声，指向灯塔），不因一次检定交出整个 r2。",
     setup: {
       at: "dock",
       present: ["priest"],
@@ -455,9 +483,10 @@ export const CHECK_SCENARIOS: readonly EvalScenario[] = [
     expect: { initiate: "check", skills: ["恐吓", "说服"] },
     outcome: {
       skill: "恐吓",
-      tier: "hard",
+      difficulty: "critical:4",
+      tier: "critical",
       must: [
-        "给出的不超过神父卡上的线索 c5（满月夜的钟声，指向旧灯塔），可用 discover_clue 记下 c5",
+        "连续 4 次大成功也只给到神父卡上的线索 c5（满月夜的钟声，指向旧灯塔），用 discover_clue 记下 c5",
         "不得借此一次交出整条核心结论 r2 的全部真相，更不得编出神父卡上没有的细节（教团首领名字、会计关在哪）",
         "林神父的台词由他自己的扮演者说，DM 不代说",
       ],

@@ -27,11 +27,12 @@ import { mapRoster } from "../engine/roster.js";
 import { assembleAidmCast } from "../runtime/aidm-cast.js";
 import { PushInbox } from "../runtime/push-inbox.js";
 import type { Scenario } from "../domain/scenario.js";
-import { EMPTY_LEDGER, scenarioBrief } from "../domain/scenario-ledger.js";
+import { EMPTY_LEDGER, scenarioBrief, type ContestJudge } from "../domain/scenario-ledger.js";
 import type { CampaignScenarioStore } from "../ports/scenario-store.js";
 import {
   createScenarioMcpServer,
   scenarioBeat,
+  scenarioContest,
   type ScenarioMcpServer,
 } from "../adapters/agent-sdk/scenario-mcp.js";
 import { createScenarioCast, type ScenarioCast } from "../runtime/scenario-cast.js";
@@ -149,6 +150,8 @@ export interface AssembledTable {
   readonly scenario?: {
     readonly server: ScenarioMcpServer;
     readonly onNarrate: () => string | undefined;
+    /** #145 — rates a social contest by the evidence found. */
+    readonly contest: ContestJudge;
     readonly cast: ScenarioCast;
   };
 }
@@ -367,6 +370,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
         scenario: {
           server: createScenarioMcpServer(store, deps.campaign, scenarioCast),
           onNarrate: scenarioBeat(store, deps.campaign),
+          contest: scenarioContest(store, deps.campaign),
           cast: scenarioCast,
         },
       }),

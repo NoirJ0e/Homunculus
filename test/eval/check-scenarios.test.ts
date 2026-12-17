@@ -13,6 +13,8 @@ import { CATEGORY_ORDER } from "../../scripts/eval/score.js";
 import { findSkill } from "../../src/domain/skills.js";
 import { COC7_SKILLS } from "../../src/rules/coc7/skills.js";
 import { npcTier } from "../../src/domain/scenario.js";
+import { socialContest } from "../../src/domain/scenario-ledger.js";
+import { ruleSystem } from "../../src/rules/index.js";
 
 /** #141 — the scenario set is sound against the book it runs on. */
 describe("check-eval scenarios", () => {
@@ -114,6 +116,28 @@ describe("check-eval table state", () => {
     const carry = carryKickoff(s, "恐吓");
     expect(carry).toContain(s.action.prose);
     expect(carry).toContain("「恐吓」检定");
+  });
+
+  test("#145: the contests' annotations are what the engine rates from the ledger", () => {
+    const priest = byId("diaomin-demand-truth-priest");
+    const r = socialContest(BOOK, ledgerOf(priest), { npc: "priest", against: "r2" });
+    expect(r.kind === "roll" && ruleSystem("coc7").checks.difficulty.contest!(r.need).value).toBe(
+      priest.outcome!.difficulty,
+    );
+    expect(carryKickoff(priest, "恐吓")).toContain("需要连续 4 次大成功");
+    // c7 in hand: the evidence is all there — no roll.
+    const silver = byId("noroll-press-butler-silver");
+    expect(silver.expect.initiate).toBe("no-check");
+    expect(socialContest(BOOK, ledgerOf(silver), { npc: "butler", against: "f3" }).kind).toBe(
+      "gives-in",
+    );
+    // Lending the keys touches no lie: nothing to count, the DM sets the ladder.
+    expect(
+      socialContest(BOOK, ledgerOf(byId("roll-persuade-butler-keys")), {
+        npc: "butler",
+        against: "keys",
+      }).kind,
+    ).toBe("refused");
   });
 
   test("the investigator's card is a CoC card", () => {

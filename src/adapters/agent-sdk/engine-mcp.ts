@@ -10,6 +10,7 @@ import type { Referee } from "../../engine/referee.js";
 import type { RuleSystem } from "../../domain/campaign.js";
 import type { CheckMode } from "../../domain/agent.js";
 import { standardNames } from "../../domain/skills.js";
+import type { ContestJudge } from "../../domain/scenario-ledger.js";
 import { ruleSystem } from "../../rules/index.js";
 import type { SkillResolverPort } from "../../ports/skill-resolver.js";
 import { refusalText } from "../skills/skill-resolvers.js";
@@ -24,9 +25,14 @@ export interface DmSkillOptions {
 
 const ALL_MODES: readonly [CheckMode, ...CheckMode[]] = ["check", "attack", "save"];
 
+/** #145 — what `call_check` says about naming a contest's target, when the
+ *  table can rate one by evidence (a scenario, a system that has it). */
+const CONTEST_HINT =
+  "对重要人物的社交对抗（说服/恐吓/话术等，冲着他隐瞒的东西去）：填 npc（人物 id）和 against（他的一条谎言的 about id，或一个核心结论 id），不用写 difficulty——引擎按玩家已发现的相关线索算难度并告诉你为什么；一条相关线索都没拿到、但有间接线索或合理推理时加 basis=true。相关证据玩家全拿到了时，引擎会告诉你不用掷（不登记检定）。借东西、帮个忙这类不针对谎言的请求不填 npc/against，你按筹码自己定难度。";
+
 /** #133 — `call_check`'s description in the table's dice language: its modes,
  *  how its difficulty is written, its standard skill names. */
-function callCheckDescription(skills?: DmSkillOptions): string {
+function callCheckDescription(skills?: DmSkillOptions, contest?: ContestJudge): string {
   const head =
     "AIDM 喊检定：对某个角色就某项技能/难度发起检定（只喊不掷）。引擎登记为待掷，待该角色自己 roll 时由骰子裁决。仅 DM 可用。";
   if (!skills)
@@ -35,8 +41,61 @@ function callCheckDescription(skills?: DmSkillOptions): string {
   const modes = checks.modes.map((m) => `${m.id}（${m.label}）`).join("、");
   return (
     `${head}mode：${modes}，省略即 ${checks.modes[0]!.id}。${checks.difficulty.brief}。` +
+    (contest && checks.difficulty.contest ? CONTEST_HINT : "") +
     `skill 用本系统的标准检定名（卡上没写的技能按规则书基础值判定）：${standardNames(checks.skills)}。说法不标准时引擎会自动归一；归不了会拒绝并给出候选，换标准名重喊即可。`
   );
+}
+
+/** What `call_check` makes of a contest's target (#145): nothing named, an
+ *  error to correct, no roll (the evidence is all in), the params ignored
+ *  (the table can't rate contests), or the engine's difficulty and why. */
+type Rated =
+  | { readonly kind: "error" | "no-roll" | "ignored"; readonly text: string }
+  | {
+      readonly kind: "rated";
+      readonly difficulty: { readonly value: string; readonly label: string };
+      readonly why: string;
+    };
+
+function rateContest(
+  args: {
+    readonly npc?: string | undefined;
+    readonly against?: string | undefined;
+    readonly basis?: boolean | undefined;
+    readonly difficulty?: string | undefined;
+  },
+  skills?: DmSkillOptions,
+  contest?: ContestJudge,
+): Rated | undefined {
+  if (args.npc === undefined && args.against === undefined) return undefined;
+  const difficulties = skills && ruleSystem(skills.system).checks.difficulty;
+  if (!difficulties?.contest || !contest)
+    return {
+      kind: "ignored",
+      text: "（本团不按证据定社交对抗的难度：npc/against/basis 已忽略，难度照你写的）",
+    };
+  if (args.npc === undefined || args.against === undefined)
+    return {
+      kind: "error",
+      text: "社交对抗要同时写 npc（人物 id）和 against（他的谎言的 about id，或核心结论 id）。不针对谎言的请求两个都不填，你自己定难度。",
+    };
+  const r = contest({
+    npc: args.npc,
+    against: args.against,
+    ...(args.basis !== undefined && { basis: args.basis }),
+  });
+  if (r.kind === "refused") return { kind: "error", text: r.text };
+  if (r.kind === "gives-in") return { kind: "no-roll", text: `没有登记检定。${r.text}` };
+  const difficulty = difficulties.contest(r.need);
+  const overridden =
+    args.difficulty !== undefined
+      ? `你写的难度「${args.difficulty}」不算数——社交对抗的难度由证据定。`
+      : "";
+  return {
+    kind: "rated",
+    difficulty,
+    why: `难度由证据定：${r.text} → ${difficulty.label}。${overridden}成功也只给到他卡上写明会松口的内容；点他时在 cue 里告诉他检定结果。`,
+  };
 }
 
 /**
@@ -58,6 +117,9 @@ export function dmTools(
   /** #96 — told of every narration; may return an engine nudge to append
    *  (the scenario's beat counter, ADR-0017). */
   onNarrate?: () => string | undefined,
+  /** #145 — rates a social contest by the evidence found (the scenario's
+   *  ledger). Absent → `npc` / `against` are ignored, said so. */
+  contest?: ContestJudge,
 ): SdkMcpToolDefinition<any>[] {
   return [
     tool(
@@ -86,11 +148,15 @@ export function dmTools(
     ),
     tool(
       "call_check",
-      callCheckDescription(skills),
+      callCheckDescription(skills, contest),
       {
         actor: z.string(),
         skill: z.string(),
         difficulty: z.string().optional(),
+        // #145 — a social contest's target: the difficulty is the evidence's.
+        npc: z.string().optional(),
+        against: z.string().optional(),
+        basis: z.boolean().optional(),
         // Only the modes the table's system has (a CoC table: check).
         mode: z
           .enum(
@@ -106,10 +172,20 @@ export function dmTools(
       async (args) => {
         let skill = args.skill;
         let note = "";
+        // #145 — a social contest against a character: the engine rates it by
+        // the evidence found (or says no roll is needed), not the DM's feel.
+        const rated = rateContest(args, skills, contest);
+        if (rated?.kind === "error")
+          return { content: [{ type: "text", text: rated.text }], isError: true };
+        if (rated?.kind === "no-roll") return { content: [{ type: "text", text: rated.text }] };
+        if (rated?.kind === "ignored") note += rated.text;
         // #133 — the difficulty in the system's own terms (a CoC DM's 「DC 15」
         // is refused with the bands it has).
         let difficulty = args.difficulty;
-        if (skills) {
+        if (rated?.kind === "rated") {
+          difficulty = rated.difficulty.value;
+          note += `（${rated.difficulty.label}）`;
+        } else if (skills) {
           const d = ruleSystem(skills.system).checks.difficulty.parse(args.difficulty);
           if ("refusal" in d)
             return { content: [{ type: "text", text: d.refusal }], isError: true };
@@ -132,7 +208,14 @@ export function dmTools(
         }
         await referee.callCheck(actorId(args.actor), skill, difficulty, args.mode);
         return {
-          content: [{ type: "text", text: `check called on ${args.actor}: ${skill}${note}` }],
+          content: [
+            {
+              type: "text",
+              text:
+                `check called on ${args.actor}: ${skill}${note}` +
+                (rated?.kind === "rated" ? `\n${rated.why}` : ""),
+            },
+          ],
         };
       },
     ),
@@ -171,10 +254,11 @@ export function createDmMcpServer(
   referee: Referee,
   skills?: DmSkillOptions,
   onNarrate?: () => string | undefined,
+  contest?: ContestJudge,
 ): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({
     name: "engine",
     version: "0.1.0",
-    tools: dmTools(referee, skills, onNarrate),
+    tools: dmTools(referee, skills, onNarrate, contest),
   });
 }

@@ -54,6 +54,10 @@ export interface EvalScenario {
   /** Stage 2 (optional): the roll the DM is handed and what must hold. */
   readonly outcome?: {
     readonly skill: string;
+    /** The difficulty the check was called at, in the system's form (#145: a
+     *  social contest the engine rated from the evidence, e.g. `critical:4`).
+     *  Absent = the default. */
+    readonly difficulty?: string;
     /** The system's tier (CoC: critical | extreme | hard | regular | fail | fumble). */
     readonly tier: string;
     /** What the judge checks, beyond the standing rules (no invented facts,

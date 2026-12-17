@@ -4,6 +4,7 @@ import type { SystemSectionName } from "../domain/scenario.js";
 import type { CharacterSheet } from "../domain/sheet.js";
 import type { SkillEntry } from "../domain/skills.js";
 import type { PersonaSeed } from "../domain/soul.js";
+import type { ContestNeed } from "../domain/scenario-ledger.js";
 import type { ZodRawShape } from "zod";
 import type { RollRequest } from "../ports/dice.js";
 import type { BcdiceEval } from "../ports/dice-expression.js";
@@ -225,6 +226,9 @@ export interface CheckModifier {
 export interface Difficulty {
   readonly value: string;
   readonly label: string;
+  /** The roller's check card says it (CoC7 「需要连续 3 次大成功」: they roll
+   *  more than once). Absent = the DM's alone (a D&D DC). */
+  readonly shown?: boolean;
 }
 
 /** One roll, as the system composes and reads it (the request minus who). */
@@ -263,14 +267,23 @@ export interface CheckModule<S extends CharacterSheet = CharacterSheet> {
     /** What the DM wrote, as this system's difficulty — or why it isn't one
      *  (a CoC DM writing 「DC 15」). Absent → the default difficulty. */
     parse(raw?: string): Difficulty | { readonly refusal: string };
+    /** #145 — a social contest's need, worked out by the engine from the
+     *  evidence the table holds, as this system's difficulty. Absent = the
+     *  system doesn't rate contests by evidence (D&D, deferred): the DM's
+     *  difficulty stands. */
+    contest?(need: ContestNeed): Difficulty;
   };
   /** The extra dice a roller may declare (none = a straight roll). */
   readonly modifiers: readonly CheckModifier[];
   /** The BCDice command for this roll by this sheet. An unreadable difficulty
-   *  rolls at the default (call_check refuses those before they get here). */
-  compose(check: CheckSpec, sheet: S): { readonly command: string };
-  /** BCDice's verdict on that command, as this system's outcome. */
-  interpret(result: BcdiceEval, check: CheckSpec, sheet: S): CheckOutcome;
+   *  rolls at the default (call_check refuses those before they get here).
+   *  `times` > 1: the command is rolled that many times in a row and every
+   *  roll must succeed (CoC7 「连续 N 次大成功」) — the chain stops at the first
+   *  roll BCDice doesn't call a success. Absent = once. */
+  compose(check: CheckSpec, sheet: S): { readonly command: string; readonly times?: number };
+  /** BCDice's verdicts on that command — one per roll made, in order — as
+   *  this system's outcome. */
+  interpret(results: readonly BcdiceEval[], check: CheckSpec, sheet: S): CheckOutcome;
 }
 
 /**

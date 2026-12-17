@@ -35,7 +35,7 @@ export type SceneEvent =
       readonly to?: string;
     }
   /** Which actors the table is blocked on right now (empty = nobody), and the
-   *  check they must roll, if any (never its difficulty — players don't see DCs). */
+   *  check they must roll, if any (never a DC — see {@link CheckView}). */
   | {
       readonly kind: "waiting";
       readonly actors: readonly ActorId[];
@@ -62,6 +62,9 @@ export type SceneEvent =
 export interface CheckView {
   readonly skill: string;
   readonly label: string;
+  /** #145 — what the roll needs, when the system tells the roller (CoC
+   *  「需要连续 3 次大成功」: they roll more than once). Absent: a plain roll. */
+  readonly requirement?: string;
   readonly modifiers: readonly { readonly id: string; readonly label: string }[];
 }
 

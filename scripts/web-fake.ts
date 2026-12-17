@@ -133,13 +133,14 @@ const saveCard = createSaveCardHandler({
 });
 let started = false;
 let paused = false;
-let pending: string | undefined; // the skill the fake DM called a check on
+// The check the fake DM called (#145: a 逼问 is one that needs criticals in a row).
+let pending: { skill: string; difficulty?: string } | undefined;
 const inbox = new PushInbox((a) =>
   hub.publish(roomOf(camp, scene), {
     kind: "waiting",
     actors: a === undefined ? [] : [a],
     ...(a !== undefined &&
-      pending !== undefined && { check: checkView("coc7", { actor: a, skill: pending }) }),
+      pending !== undefined && { check: checkView("coc7", { actor: a, ...pending }) }),
   }),
 );
 const system = (prose: string) =>
@@ -356,16 +357,27 @@ for (;;) {
   } else if (turn?.kind === "prose" && turn.prose.includes("老赵")) {
     // A mention: the named teammate answers first (the #57 mention semantics).
     await substrate.emit({ sceneId: scene, actorId: zhao.actorId, prose: "老赵：我在，看见了。" });
+  } else if (turn?.kind === "prose" && turn.prose.includes("逼问")) {
+    await say(`（假 DM）你说「${turn.prose}」。你手里一条证据都没有——硬逼他开口。`);
+    pending = { skill: "说服", difficulty: "critical:3" };
   } else if (turn?.kind === "prose") {
     await say(`（假 DM）你说「${turn.prose}」。黑暗里有什么动了一下——掷一次侦查。`);
-    pending = "侦查";
+    pending = { skill: "侦查" };
+  } else if (turn?.kind === "roll" && pending?.difficulty !== undefined) {
+    await substrate.emit({
+      sceneId: scene,
+      actorId: human.actorId,
+      prose: `${pending.skill} ×3 → 1 / 42 → 失败（假骰，需要连续 3 次大成功，第 2 次没掷出）`,
+    });
+    pending = undefined;
+    await say("（假 DM）他咬紧了牙关，一个字也没说。");
   } else if (turn?.kind === "roll" && pending !== undefined) {
     const declared = ruleSystem("coc7").checks.modifiers.find((m) => m.id === turn.modifier);
     const how = declared ? `，${declared.label}` : "";
     await substrate.emit({
       sceneId: scene,
       actorId: human.actorId,
-      prose: `${pending} 42/60 → 成功（假骰${how}）`,
+      prose: `${pending.skill} 42/60 → 成功（假骰${how}）`,
     });
     pending = undefined;
     await say("（假 DM）你看清了：是一只受惊的野猫。");

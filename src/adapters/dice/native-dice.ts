@@ -16,7 +16,7 @@ export class NativeDice extends BcdiceDice {
 
 /**
  * NativeEvaluator — a deterministic {@link BcdiceEvaluator} for the commands
- * the rule systems compose, nothing more: CoC7 `CC(n)<=X[r|h|e]` and D&D5e
+ * the rule systems compose, nothing more: CoC7 `CC(n)<=X[r|h|e|c]` and D&D5e
  * `AR|AT±m>=T[A|D]`. Anything else is unrecognized (`null`), as BCDice would.
  *
  * All randomness flows through the injected `rng: () => number` returning
@@ -27,7 +27,7 @@ export class NativeEvaluator implements BcdiceEvaluator {
   constructor(private readonly rng: () => number) {}
 
   async eval(_systemId: string, command: string): Promise<BcdiceEval | null> {
-    const cc = /^CC(?:\((-?\d+)\))?<=(\d+)([rhe]?)$/i.exec(command);
+    const cc = /^CC(?:\((-?\d+)\))?<=(\d+)([rhec]?)$/i.exec(command);
     if (cc) return this.coc7(command, Number(cc[1] ?? 0), Number(cc[2]), cc[3]!.toLowerCase());
     const d20 = /^A([RT])([+-]\d+)?>=(\d+)([AD]?)$/i.exec(command);
     if (d20)
@@ -49,8 +49,15 @@ export class NativeEvaluator implements BcdiceEvaluator {
     for (let i = 0; i < Math.abs(n); i++) tens.push((this.die(10) - 1) * 10);
     const rolls = tens.map((t) => (t + units === 0 ? 100 : t + units));
     const roll = n > 0 ? Math.min(...rolls) : n < 0 ? Math.max(...rolls) : rolls[0]!;
+    // `c` (needs a critical): like BCDice, the target is 0 — only a 01 succeeds.
     const target =
-      band === "h" ? Math.floor(skill / 2) : band === "e" ? Math.floor(skill / 5) : skill;
+      band === "h"
+        ? Math.floor(skill / 2)
+        : band === "e"
+          ? Math.floor(skill / 5)
+          : band === "c"
+            ? 0
+            : skill;
     const critical = roll === 1;
     const fumble = !critical && (target < 50 ? roll >= 96 : roll === 100);
     const success = critical || (!fumble && roll <= target);

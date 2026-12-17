@@ -39,6 +39,14 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await expect(log).toContainText("受惊的野猫");
   await expect(card).toBeHidden();
 
+  // #145 — a check that needs criticals in a row says so on the card.
+  await page.getByLabel("你的行动").fill("我逼问他到底知道什么");
+  await page.getByRole("button", { name: "行动" }).click();
+  await expect(card).toContainText("检定：说服（需要连续 3 次大成功）");
+  await card.getByRole("button", { name: "掷骰" }).click();
+  await expect(log).toContainText("说服 ×3 → 1 / 42 → 失败");
+  await expect(card).toBeHidden();
+
   // 场外 is a toggle: on → the hint shows and the one submit button sends the
   // line OOC (shown, never handed to the DM); off → back to in-character turns.
   const ooc = page.getByRole("button", { name: "场外" });

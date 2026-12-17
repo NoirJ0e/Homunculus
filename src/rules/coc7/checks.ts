@@ -9,22 +9,48 @@ import { COC7_SKILLS } from "./skills.js";
  * skill, three difficulty bands (no DC), a bonus or penalty die. BCDice's
  * Cthulhu7th `CC(n)<=X[h|e]` judges it — the band suffix keeps the skill value
  * as the target, so its fumble range is the rulebook's (96+ only when the
- * required roll is under 50).
+ * required roll is under 50). #145 adds two requirements beyond the bands:
+ * 「需要大成功」 (`critical`, BCDice's `c` suffix: only a 01 succeeds) and
+ * 「需要连续 N 次大成功」 (`critical:N`: the same roll N times in a row, the
+ * first miss ends it) — what a social contest with no evidence behind it takes.
  */
 
 const BANDS = {
   regular: { label: "普通", suffix: "", names: ["regular", "normal", "普通", "常规", "r"] },
   hard: { label: "困难", suffix: "h", names: ["hard", "困难", "h"] },
   extreme: { label: "极难", suffix: "e", names: ["extreme", "极难", "极限", "e"] },
+  critical: { label: "需要大成功", suffix: "c", names: ["critical", "大成功", "c"] },
 } as const;
 type Band = keyof typeof BANDS;
 
-function band(raw: string | undefined): Band | undefined {
+/** A difficulty read: its band, and for `critical` how many in a row. */
+interface Level {
+  readonly band: Band;
+  readonly times: number;
+}
+
+/** `critical:3` / `critical×3` / 「连续 3 次大成功」 → 3 criticals in a row. */
+const CHAIN = [/^(?:critical|大成功|c)\s*[:×x*]\s*(\d+)$/, /^连续\s*(\d+)\s*次大成功$/];
+
+function level(raw: string | undefined): Level | undefined {
   const v = (raw ?? "").trim().toLowerCase();
-  if (v === "") return "regular";
-  return (Object.keys(BANDS) as Band[]).find((b) =>
-    (BANDS[b].names as readonly string[]).includes(v),
+  if (v === "") return { band: "regular", times: 1 };
+  for (const re of CHAIN) {
+    const m = re.exec(v);
+    if (m) return Number(m[1]) >= 1 ? { band: "critical", times: Number(m[1]) } : undefined;
+  }
+  const b = (Object.keys(BANDS) as Band[]).find((k) =>
+    (BANDS[k].names as readonly string[]).includes(v),
   );
+  return b && { band: b, times: 1 };
+}
+
+/** The difficulty a level is carried and told as. */
+function difficultyOf({ band, times }: Level): Difficulty {
+  if (band !== "critical") return { value: band, label: BANDS[band].label };
+  return times === 1
+    ? { value: "critical", label: "需要大成功", shown: true }
+    : { value: `critical:${times}`, label: `需要连续 ${times} 次大成功`, shown: true };
 }
 
 const MODIFIERS = [
@@ -83,11 +109,11 @@ const TIER_LABEL: Readonly<Record<string, string>> = {
   fumble: "大失败",
 };
 
-function compose(check: CheckSpec, sheet: Coc7Sheet): { command: string } {
+function compose(check: CheckSpec, sheet: Coc7Sheet): { command: string; times: number } {
   const n = diceCount(check.modifier);
   const dice = n === 0 ? "" : `(${n})`;
-  const suffix = BANDS[band(check.difficulty) ?? "regular"].suffix;
-  return { command: `CC${dice}<=${skillValue(check.skill, sheet)}${suffix}` };
+  const { band, times } = level(check.difficulty) ?? { band: "regular", times: 1 };
+  return { command: `CC${dice}<=${skillValue(check.skill, sheet)}${BANDS[band].suffix}`, times };
 }
 
 export const coc7Checks: CheckModule<Coc7Sheet> = {
@@ -97,43 +123,69 @@ export const coc7Checks: CheckModule<Coc7Sheet> = {
     describe: [
       "- 掷 d100 与技能值比较，掷得低算过——**不设目标数字**，难度只是三档之一。",
       "- `call_check` 的 difficulty 只有三档：省略（普通）、`hard`（困难，阈值减半）、`extreme`（极难，1/5）。",
+      "- 比三档更高的要求：`critical`（需要大成功）、`critical:N`（需要连续 N 次大成功：连掷 N 次，任何一次不是大成功就失败）。对重要人物的社交对抗不用自己写——指明 npc 与 against，引擎按证据算。",
       "- 叙事与点名 cue 里也用这套话（「掷个困难侦查」），不要报「难度 12」这种数字。",
     ].join("\n"),
-    brief: "难度：省略=普通、hard=困难、extreme=极难",
+    brief:
+      "难度：省略=普通、hard=困难、extreme=极难、critical=需要大成功、critical:N=需要连续 N 次大成功",
     parse(raw): Difficulty | { refusal: string } {
-      const b = band(raw);
-      if (b === undefined)
+      const l = level(raw);
+      if (l === undefined)
         return {
-          refusal: `CoC 的难度只有普通（省略）、困难（hard）、极难（extreme），没有 DC 或目标数；「${raw}」不是其中之一。`,
+          refusal: `CoC 的难度只有普通（省略）、困难（hard）、极难（extreme），以及需要大成功（critical）、需要连续 N 次大成功（critical:N），没有 DC 或目标数；「${raw}」不是其中之一。`,
         };
-      return { value: b, label: BANDS[b].label };
+      return difficultyOf(l);
+    },
+    contest(need) {
+      return difficultyOf(
+        need.level === "criticals"
+          ? { band: "critical", times: need.count }
+          : { band: need.level, times: 1 },
+      );
     },
   },
   modifiers: MODIFIERS,
 
   compose,
 
-  interpret(ev, check, sheet) {
-    const { command } = compose(check, sheet);
+  interpret(results, check, sheet) {
+    const { command, times } = compose(check, sheet);
     const value = skillValue(check.skill, sheet);
-    // A bonus die keeps the lowest d100, a penalty die the highest.
-    const rolls = d100s(ev.detailedRands);
     const n = diceCount(check.modifier);
-    const total = n > 0 ? Math.min(...rolls) : n < 0 ? Math.max(...rolls) : rolls[0]!;
-    // The level reached — but a roll that missed the called band is a failure.
-    const tier = ev.critical
-      ? "critical"
-      : ev.fumble
-        ? "fumble"
-        : !ev.success
-          ? "fail"
-          : total <= Math.floor(value / 5)
-            ? "extreme"
-            : total <= Math.floor(value / 2)
-              ? "hard"
-              : "regular";
-    const shown = rolls.length > 1 ? `${rolls.join("/")} → ${total}` : `${total}`;
-    const detail = `${command} → ${shown} → ${TIER_LABEL[tier]}（${check.skill}）`;
-    return { total, success: ev.success, tier, detail };
+    const each = results.map((ev) => {
+      // A bonus die keeps the lowest d100, a penalty die the highest.
+      const rolls = d100s(ev.detailedRands);
+      const total = n > 0 ? Math.min(...rolls) : n < 0 ? Math.max(...rolls) : rolls[0]!;
+      // The level reached — but a roll that missed the called band is a failure.
+      const tier = ev.critical
+        ? "critical"
+        : ev.fumble
+          ? "fumble"
+          : !ev.success
+            ? "fail"
+            : total <= Math.floor(value / 5)
+              ? "extreme"
+              : total <= Math.floor(value / 2)
+                ? "hard"
+                : "regular";
+      const shown = rolls.length > 1 ? `${rolls.join("/")} → ${total}` : `${total}`;
+      return { total, tier, shown, success: ev.success };
+    });
+    // A chain (#145) succeeds only if every one of its rolls did; it is read
+    // by its last roll — the critical that completed it, or the miss that ended it.
+    const last = each[each.length - 1]!;
+    const success = each.length === times && each.every((r) => r.success);
+    const { band } = level(check.difficulty) ?? { band: "regular" };
+    const need =
+      band !== "critical"
+        ? ""
+        : times === 1
+          ? "，需要大成功"
+          : success
+            ? `，连续 ${times} 次大成功`
+            : `，需要连续 ${times} 次大成功，第 ${each.length} 次没掷出`;
+    const head = times > 1 ? `${command} ×${times}` : command;
+    const detail = `${head} → ${each.map((r) => r.shown).join(" / ")} → ${TIER_LABEL[last.tier]}（${check.skill}${need}）`;
+    return { total: last.total, success, tier: last.tier, detail };
   },
 };

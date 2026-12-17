@@ -28,3 +28,13 @@ test("a level the card can't reach is refused, not faked", async () => {
     new ForcedDice(low, "extreme").roll({ actorId: A, skill: "克苏鲁神话" }),
   ).rejects.toThrow(/extreme/);
 });
+
+test("#145: a forced critical on a chain is every roll of it", async () => {
+  const r = await new ForcedDice(cards, "critical").roll({
+    actorId: A,
+    skill: "恐吓",
+    difficulty: "critical:4",
+  });
+  expect(r.success).toBe(true);
+  expect(r.detail).toContain("1 / 1 / 1 / 1");
+});

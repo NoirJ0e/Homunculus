@@ -2,7 +2,8 @@ import type { Check } from "./types.ts";
 
 /** The pending check: the player pulls the trigger themselves (ADR-0013). The
  *  kind of roll and the extra-dice buttons are the campaign's system's (#133:
- *  CoC 奖励骰/惩罚骰, D&D 优势/劣势) — the page knows none of them. */
+ *  CoC 奖励骰/惩罚骰, D&D 优势/劣势) — the page knows none of them; nor what
+ *  the roll needs (#145: 「需要连续 3 次大成功」), which comes as words. */
 export function CheckCard({
   check,
   onRoll,
@@ -17,6 +18,7 @@ export function CheckCard({
     >
       <span className="col-span-3 md:flex-1">
         {check.label}：<strong className="text-accent-text">{check.skill}</strong>
+        {check.requirement && `（${check.requirement}）`}
       </span>
       <button
         onClick={() => onRoll()}

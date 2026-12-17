@@ -138,7 +138,9 @@ export const dnd5eChecks: CheckModule<Dnd5eSheet> = {
 
   compose,
 
-  interpret(ev, check, sheet) {
+  interpret(results, check, sheet) {
+    // D&D rolls once (no chains).
+    const ev = results[0]!;
     const { command } = compose(check, sheet);
     const mod = modifierFor(check.skill, sheet);
     // Advantage keeps the higher d20, disadvantage the lower.

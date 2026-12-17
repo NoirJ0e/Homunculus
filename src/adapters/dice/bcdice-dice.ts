@@ -17,7 +17,7 @@ import { ruleSystem } from "../../rules/index.js";
  */
 
 export type { BcdiceRand, BcdiceEval, BcdiceEvaluator } from "../../ports/dice-expression.js";
-import type { BcdiceEvaluator } from "../../ports/dice-expression.js";
+import type { BcdiceEval, BcdiceEvaluator } from "../../ports/dice-expression.js";
 
 export class BcdiceDice implements DicePort {
   constructor(
@@ -32,12 +32,19 @@ export class BcdiceDice implements DicePort {
     }
     const system = ruleSystem(sheet.system);
     const { actorId, ...check } = req;
-    const { command } = system.checks.compose(check, sheet);
-    const ev = await this.evaluator.eval(system.bcdiceId, command);
-    if (!ev) {
-      throw new Error(`BcdiceDice: "${command}" not recognized by ${system.bcdiceId}`);
+    const { command, times = 1 } = system.checks.compose(check, sheet);
+    // #145 — a chain (CoC7 「连续 N 次大成功」) rolls again while each roll
+    // succeeds; the first miss ends it.
+    const evs: BcdiceEval[] = [];
+    while (evs.length < times) {
+      const ev = await this.evaluator.eval(system.bcdiceId, command);
+      if (!ev) {
+        throw new Error(`BcdiceDice: "${command}" not recognized by ${system.bcdiceId}`);
+      }
+      evs.push(ev);
+      if (!ev.success) break;
     }
-    const outcome = system.checks.interpret(ev, check, sheet);
+    const outcome = system.checks.interpret(evs, check, sheet);
     return { actorId, skill: req.skill, ...outcome };
   }
 }

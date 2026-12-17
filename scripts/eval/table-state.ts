@@ -12,6 +12,7 @@ import {
   type Ledger,
 } from "../../src/domain/scenario-ledger.js";
 import type { Coc7Sheet } from "../../src/domain/sheet.js";
+import { ruleSystem } from "../../src/rules/index.js";
 import { SCENARIO } from "../../test/fixtures/scenario.js";
 import type { EvalScenario } from "./types.js";
 
@@ -125,9 +126,20 @@ export function firstKickoff(s: EvalScenario): string {
   ].join("\n");
 }
 
+/** What the scenario's stage-2 check needs, as the table says it (「需要连续
+ *  4 次大成功」); undefined at the default difficulty. */
+export function requirementOf(s: EvalScenario): string | undefined {
+  const raw = s.outcome?.difficulty;
+  if (raw === undefined) return undefined;
+  const d = ruleSystem(BOOK.system).checks.difficulty.parse(raw);
+  if ("refusal" in d) throw new Error(`${s.id}: ${d.refusal}`);
+  return d.label;
+}
+
 /** Stage 2: the player has acted and the check is called; they roll next. */
 export function carryKickoff(s: EvalScenario, skill: string): string {
   const name = s.action.actor;
+  const need = requirementOf(s);
   return [
     PREP,
     MIDGAME,
@@ -135,6 +147,6 @@ export function carryKickoff(s: EvalScenario, skill: string): string {
     ...situation(s),
     `- 上一拍${name}说：「${s.action.prose}」`,
     "",
-    `你判定这一下需要检定，已经对${name}喊了「${skill}」检定（已登记为待掷，不用再喊）。现在 nominate ${name}（actor: ${HUMAN}）让他掷骰，看到结果后照常承接。`,
+    `你判定这一下需要检定，已经对${name}喊了「${skill}」检定${need ? `（${need}——引擎按证据定的）` : ""}（已登记为待掷，不用再喊）。现在 nominate ${name}（actor: ${HUMAN}）让他掷骰，看到结果后照常承接。`,
   ].join("\n");
 }

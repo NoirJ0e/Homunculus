@@ -16,6 +16,8 @@ import { FakeCardStore } from "../../src/adapters/memory/fake-card-store.js";
 import { FakeSubstrate } from "../../src/adapters/memory/fake-substrate.js";
 import { Referee } from "../../src/engine/referee.js";
 import { actorId } from "../../src/domain/ids.js";
+import { BcdiceDice } from "../../src/adapters/dice/bcdice-dice.js";
+import { NativeEvaluator } from "../../src/adapters/dice/native-dice.js";
 
 const coc7 = ruleSystem("coc7").checks;
 const dnd5e = ruleSystem("dnd5e").checks;
@@ -28,6 +30,28 @@ describe("difficulty, in each system's own terms", () => {
     const refused = coc7.difficulty.parse("dc15");
     expect(refused).toHaveProperty("refusal");
     expect(JSON.stringify(refused)).toContain("困难（hard）");
+  });
+
+  test("CoC7 (#145): needs a critical / N criticals in a row, which the roller is shown", () => {
+    expect(coc7.difficulty.parse("critical")).toEqual({
+      value: "critical",
+      label: "需要大成功",
+      shown: true,
+    });
+    for (const raw of ["critical:3", "critical×3", "连续 3 次大成功"])
+      expect(coc7.difficulty.parse(raw)).toEqual({
+        value: "critical:3",
+        label: "需要连续 3 次大成功",
+        shown: true,
+      });
+    expect(coc7.difficulty.parse("critical:0")).toHaveProperty("refusal");
+    // A contest's need, in CoC's words.
+    expect(coc7.difficulty.contest?.({ level: "hard" })).toMatchObject({ value: "hard" });
+    expect(coc7.difficulty.contest?.({ level: "criticals", count: 4 })).toMatchObject({
+      value: "critical:4",
+    });
+    // D&D doesn't rate contests by evidence (deferred).
+    expect("contest" in dnd5e.difficulty).toBe(false);
   });
 
   test("D&D5e: a number (DC / AC), absent = 10; a band word is refused", () => {
@@ -49,6 +73,16 @@ describe("the check card's words come from the system", () => {
         { id: "penalty", label: "惩罚骰" },
       ],
     });
+  });
+
+  test("#145: the card says what a chain of criticals needs — never a band or a DC", () => {
+    const card = (system: string, difficulty: string) =>
+      checkView(system, { actor: actorId("p"), skill: "说服", difficulty });
+    const v = card("coc7", "critical:3");
+    expect(`${v.label}：${v.skill}（${v.requirement}）`).toBe("检定：说服（需要连续 3 次大成功）");
+    expect(card("coc7", "critical").requirement).toBe("需要大成功");
+    expect(card("coc7", "hard")).not.toHaveProperty("requirement");
+    expect(card("dnd5e", "15")).not.toHaveProperty("requirement");
   });
 
   test("a D&D attack offers 优势 / 劣势 and says 攻击", () => {
@@ -105,6 +139,44 @@ describe("the offline judge goes through the same module", () => {
     expect(r.success).toBe(true);
     expect(r.tier).toBe("hard");
     expect(r.detail).toContain("CC(1)<=60 → 77/17 → 17");
+  });
+});
+
+describe("#145 — CoC criticals in a row", () => {
+  const cards = new FakeCardStore({ "inv-1": { system: "coc7", skills: { 说服: 60 } } });
+  // A d100 is one draw: rng 0 → 01 (a critical), 0.5 → 51.
+  const roll = (difficulty: string, draws: number[]) => {
+    const left = [...draws];
+    const dice = new BcdiceDice(cards, new NativeEvaluator(() => left.shift()!));
+    return {
+      left,
+      result: dice.roll({ actorId: actorId("inv-1"), skill: "说服", difficulty }),
+    };
+  };
+
+  test("needs a critical: a 51 against 60 would pass, but fails here", async () => {
+    const { result } = roll("critical", [0.5]);
+    const r = await result;
+    expect(r).toMatchObject({ success: false, tier: "fail", total: 51 });
+    expect(r.detail).toBe("CC<=60c → 51 → 失败（说服，需要大成功）");
+    expect(await roll("critical", [0]).result).toMatchObject({ success: true, tier: "critical" });
+  });
+
+  test("all criticals → success", async () => {
+    const { result, left } = roll("critical:3", [0, 0, 0]);
+    const r = await result;
+    expect(r).toMatchObject({ success: true, tier: "critical", total: 1 });
+    expect(r.detail).toBe("CC<=60c ×3 → 1 / 1 / 1 → 大成功（说服，连续 3 次大成功）");
+    expect(left).toEqual([]);
+  });
+
+  test("one miss → fail, and the chain stops there", async () => {
+    const { result, left } = roll("critical:3", [0, 0.5, 0]);
+    const r = await result;
+    expect(r).toMatchObject({ success: false, tier: "fail", total: 51 });
+    expect(r.detail).toBe("CC<=60c ×3 → 1 / 51 → 失败（说服，需要连续 3 次大成功，第 2 次没掷出）");
+    // The third roll was never made.
+    expect(left).toEqual([0]);
   });
 });
 

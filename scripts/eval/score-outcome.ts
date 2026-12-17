@@ -179,7 +179,7 @@ export function renderOutcomeSection(
     ];
     out.push(
       `| \`${id}\` ${cell(sc?.title ?? "")} | ${sc ? CATEGORY_LABEL[sc.category] : "?"} | ` +
-        `${sc?.outcome ? cell(`${sc.outcome.skill} ${sc.outcome.tier}`) : "—"} | ` +
+        `${sc?.outcome ? cell(`${sc.outcome.skill}${sc.outcome.difficulty ? `（${sc.outcome.difficulty}）` : ""} ${sc.outcome.tier}`) : "—"} | ` +
         `${t.violated}/${t.judged}${t.errors > 0 ? `（${t.errors} 次没判成）` : ""} | ` +
         `${failed.length > 0 ? failed.join("、") : "—"} |`,
     );

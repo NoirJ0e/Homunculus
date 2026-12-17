@@ -60,6 +60,19 @@ describe("BcdiceDice — real bcdice CoC7 contract", () => {
       expect(r.success).toBe(r.total <= 30);
     }
   });
+
+  // #145 — BCDice's `c` suffix: only a critical (01) succeeds; a chain of
+  // them stops at the first miss.
+  test("needs a critical: CC<=60c succeeds only on 01; a chain stops at its first miss", async () => {
+    const dice = new BcdiceDice(cardsOf(coc7({ 说服: 60 })), new LibBcdiceEvaluator());
+    for (let i = 0; i < 80; i++) {
+      const r = await dice.roll({ actorId: p1, skill: "说服", difficulty: "critical:3" });
+      expect(r.detail).toContain("CC<=60c ×3");
+      // Read by its last roll: a miss (it ended the chain) unless all three were 01.
+      expect(r.success).toBe(r.total === 1);
+      if (!r.success) expect(r.tier).toMatch(/^(fail|fumble)$/);
+    }
+  });
 });
 
 // ── D&D5e contract tests (#42) ──────────────────────────────────────────────
