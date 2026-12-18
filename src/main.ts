@@ -38,7 +38,12 @@ import { createIdentity } from "./runtime/identity.js";
 import type { CardVault } from "./ports/card-vault.js";
 import { openDb } from "./adapters/store/sqlite/db.js";
 import { importLegacy } from "./adapters/store/sqlite/import-legacy.js";
-import { SqliteCardStore, SqliteCardWriter } from "./adapters/store/sqlite/campaign-stores.js";
+import {
+  SqliteCardStore,
+  SqliteCardWriter,
+  SqliteRecollectionStore,
+} from "./adapters/store/sqlite/campaign-stores.js";
+import { agentDreamer } from "./adapters/agent-sdk/dream-agent.js";
 import {
   SqliteCardVault,
   SqlitePlayerStore,
@@ -334,6 +339,9 @@ const runners = makeRunners({
     maxAttempts: cfg.npcGenMaxAttempts,
     totalBudgetMs: cfg.npcGenTotalBudgetMs,
   },
+  // ADR-0023 #152 — characters remember: dreamt on /pause, kept per campaign.
+  recollections: new SqliteRecollectionStore(db),
+  dreamer: agentDreamer({ timeoutMs: 5 * 60_000 }),
 });
 
 // #34 — open-card sessions are command-bound (card room → session); the
@@ -561,7 +569,11 @@ const commandSet = createCommandSet({
   }),
   // The table stops for everyone: the notice is the table's, not a private reply.
   pause: createPauseHandler({
-    pause: (room) => pauseRegistry.pause(room),
+    pause: (room) => {
+      pauseRegistry.pause(room);
+      // ADR-0023 #152 — tonight is digested in the background.
+      runners.dream(room);
+    },
     reply: (text) => sayAsync(SYSTEM)(replyScope.room(), text),
   }),
   setRoster: createSetRosterHandler({

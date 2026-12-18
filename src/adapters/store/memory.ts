@@ -1,4 +1,6 @@
-import type { CampaignId } from "../../domain/ids.js";
+import type { ActorId, CampaignId } from "../../domain/ids.js";
+import type { Recollection } from "../../domain/recollection.js";
+import type { RecollectionStore } from "../../ports/dreamer.js";
 import type { Ledger } from "../../domain/scenario-ledger.js";
 import type { Scenario } from "../../domain/scenario.js";
 import type { CardVault, VaultCard } from "../../ports/card-vault.js";
@@ -184,6 +186,17 @@ export class MemoryResourceStore implements ResourceStore {
   }
   set(c: CampaignId, r: CharacterResources) {
     this.docs.set(c, r);
+  }
+}
+
+/** In-memory {@link RecollectionStore} (ADR-0023 #152). */
+export class MemoryRecollectionStore implements RecollectionStore {
+  private readonly docs = new Map<string, Recollection>();
+  load(c: CampaignId, a: ActorId) {
+    return this.docs.get(`${c}\u0000${a}`);
+  }
+  save(c: CampaignId, a: ActorId, r: Recollection) {
+    this.docs.set(`${c}\u0000${a}`, r);
   }
 }
 

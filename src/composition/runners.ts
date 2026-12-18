@@ -10,6 +10,8 @@ import type { Speaker } from "../domain/post.js";
 import type { CheckCall } from "../domain/agent.js";
 import type { SubstratePort } from "../ports/substrate.js";
 import type { TimeoutRetryOptions } from "../adapters/agent-sdk/timeout-npc.js";
+import type { Dreamer, RecollectionStore } from "../ports/dreamer.js";
+import type { Dreams } from "../runtime/dreaming.js";
 import type { Referee } from "../engine/referee.js";
 import { dmQueryStream } from "../adapters/agent-sdk/sdk-runner.js";
 import type { CampaignScenarioStore } from "../ports/scenario-store.js";
@@ -169,12 +171,19 @@ export interface RunnerDeps {
    * Wired from RuntimeConfig (`npcGen*`) in the composition root; absent → raw.
    */
   readonly npcTimeout?: TimeoutRetryOptions;
+  /** ADR-0023 #152 — where each character's recollection is kept, and who
+   *  dreams them. Both present → every table's characters remember. */
+  readonly recollections?: RecollectionStore;
+  readonly dreamer?: Dreamer;
 }
 
 export interface Runners {
   readonly runWriterQuery: QueryRunner;
   readonly runAidmQuery: QueryRunner;
   readonly deleteSession: (room: string) => void;
+  /** ADR-0023 #152 — the room's characters dream, in the background (no
+   *  table up, or no dreamer: nothing happens). */
+  readonly dream: (room: string) => void;
 }
 
 /**
@@ -210,6 +219,8 @@ export function makeRunners(deps: RunnerDeps): Runners {
 
   // Per-room teardown hooks the dispatcher's close invokes.
   const teardowns = new Map<string, () => void>();
+  // ADR-0023 #152 — each live table's dreams, by room.
+  const dreamsByRoom = new Map<string, Dreams>();
 
   /**
    * AIDM runner. Assembles the room's table (the campaign's VERIFIED, BOUND AI
@@ -264,6 +275,8 @@ export function makeRunners(deps: RunnerDeps): Runners {
       scenario,
       scenarioStore: deps.scenarios,
       ...(deps.npcTimeout !== undefined && { npcTimeout: deps.npcTimeout }),
+      ...(deps.recollections && { recollections: deps.recollections }),
+      ...(deps.dreamer && { dreamer: deps.dreamer }),
       ...(sink !== undefined && { traceSink: sink, runId }),
       onError,
     });
@@ -282,7 +295,11 @@ export function makeRunners(deps: RunnerDeps): Runners {
       // #54 — a player's hard check request → engine intent, forced to the DM.
       requestCheck: (actor, skill) => referee.requestCheck(actor, skill),
     });
-    teardowns.set(ctx.room, () => deps.checkSessions?.delete(ctx.room));
+    if (table.dreams) dreamsByRoom.set(ctx.room, table.dreams);
+    teardowns.set(ctx.room, () => {
+      deps.checkSessions?.delete(ctx.room);
+      dreamsByRoom.delete(ctx.room);
+    });
 
     if (ctx.firstMessage)
       inbox.deliverTurn(ctx.firstMessage.turn, actorId(ctx.firstMessage.userId));
@@ -361,7 +378,21 @@ export function makeRunners(deps: RunnerDeps): Runners {
     }
   };
 
-  return { runWriterQuery, runAidmQuery, deleteSession };
+  const dream = (room: string): void => {
+    const dreams = dreamsByRoom.get(room);
+    if (!dreams) return;
+    void dreams
+      .dreamAll()
+      .then((outcomes) => {
+        for (const o of outcomes)
+          if (o.kind === "failed") onError(`dream:${room}:${o.actor}`, new Error(o.why));
+          else if (o.kind === "dreamt")
+            console.log(`[dream] ${room} ${o.actor} 留 ${o.kept} 条，拒 ${o.rejected} 条`);
+      })
+      .catch((e) => onError(`dream:${room}`, e));
+  };
+
+  return { runWriterQuery, runAidmQuery, deleteSession, dream };
 }
 
 /**

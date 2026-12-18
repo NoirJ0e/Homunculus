@@ -13,6 +13,7 @@ import {
   SqliteCardWriter,
   SqliteExceptionStore,
   SqliteRosterStore,
+  SqliteRecollectionStore,
   SqliteSoulStore,
 } from "../../src/adapters/store/sqlite/campaign-stores.js";
 
@@ -163,5 +164,22 @@ describe("#30 SqliteRosterStore (explicit party list + per-seat approval)", () =
 
     const seat = new SqliteRosterStore(reopen()).get(camp)?.find((e) => e.actorId === rin);
     expect(seat?.approved).toBe(true);
+  });
+});
+
+describe("#152 SqliteRecollectionStore", () => {
+  test("a character's recollection survives a restart, per campaign", () => {
+    const camp = campaignId("camp:alpha");
+    const other = campaignId("camp:beta");
+    const ally = actorId("ai-ally");
+    const r = {
+      entries: [{ kind: "belief" as const, text: "管家撒了谎。", cites: [3], source: "我猜的" }],
+      cursor: 7,
+    };
+
+    new SqliteRecollectionStore(reopen()).save(camp, ally, r);
+
+    expect(new SqliteRecollectionStore(reopen()).load(camp, ally)).toEqual(r);
+    expect(new SqliteRecollectionStore(reopen()).load(other, ally)).toBeUndefined();
   });
 });

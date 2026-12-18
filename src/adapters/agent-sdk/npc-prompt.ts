@@ -1,5 +1,6 @@
 import type { CampaignHouseRule, RuleSystem } from "../../domain/campaign.js";
 import type { Post } from "../../domain/post.js";
+import type { Recollection } from "../../domain/recollection.js";
 import { ruleSystem } from "../../rules/index.js";
 import { houseRulesSection } from "./house-rule-prompt.js";
 
@@ -57,15 +58,18 @@ const asCharacter = (system: RuleSystem) => [
 ];
 
 /** The stable part: the craft, the format, the table's 村规 (ADR-0022 #147:
- *  their npc text, when it has any), then who they are — last.
+ *  their npc text, when it has any), then who they are, then what they
+ *  remember (ADR-0023 #152 — it changes only when they dream).
  *  `system`: the campaign's (#134). */
 export function buildNpcSystemPrompt(
   system: RuleSystem,
   kind: NpcKind,
   identity: string,
   houseRules?: readonly CampaignHouseRule[],
+  recollection?: Recollection,
 ): string {
   const rules = houseRulesSection(houseRules, "npc");
+  const remembered = recollection?.entries ?? [];
   return [
     ...craft(system),
     ...(kind === "investigator" ? asInvestigator(system) : asCharacter(system)),
@@ -73,6 +77,18 @@ export function buildNpcSystemPrompt(
     "",
     "## 这是你的角色身份",
     identity,
+    ...(remembered.length > 0
+      ? [
+          "",
+          "## 你记得的事",
+          "这是你自己的回忆，更早发生的事你只记得这些。它可能有错——你也可能被人骗过。",
+          ...remembered.map((e) =>
+            e.kind === "belief"
+              ? `- 我相信：${e.text}${[e.source, e.confidence].some(Boolean) ? `（${[e.source, e.confidence].filter(Boolean).join("，")}）` : ""}`
+              : `- ${e.text}`,
+          ),
+        ]
+      : []),
   ].join("\n");
 }
 

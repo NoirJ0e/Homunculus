@@ -96,6 +96,15 @@ const MIGRATIONS: readonly string[] = [
     PRIMARY KEY (rule_id, version)
   );
   `,
+  // ADR-0023 #152 — what each agent-played character remembers, per campaign.
+  `
+  CREATE TABLE recollections (
+    campaign_id TEXT NOT NULL,
+    actor_id    TEXT NOT NULL,
+    body        TEXT NOT NULL,
+    PRIMARY KEY (campaign_id, actor_id)
+  );
+  `,
 ];
 
 /** Open (creating if need be) the library at `path` — `:memory:` for tests —

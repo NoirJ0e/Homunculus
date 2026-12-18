@@ -4,7 +4,9 @@ import type { RosterEntry, SanctionedException } from "../../../domain/card-life
 import type { Scenario } from "../../../domain/scenario.js";
 import type { Ledger } from "../../../domain/scenario-ledger.js";
 import { deserializeSoul, serializeSoul, type Soul } from "../../../domain/soul.js";
+import type { Recollection } from "../../../domain/recollection.js";
 import type { RefereeSnapshot } from "../../../engine/referee.js";
+import type { RecollectionStore } from "../../../ports/dreamer.js";
 import type { CampaignMeta, CampaignMetaStore } from "../../../ports/campaign-meta-store.js";
 import type { CampaignStore } from "../../../ports/campaign-store.js";
 import type { CardStore, CharacterSheet } from "../../../ports/card-store.js";
@@ -167,6 +169,26 @@ export class SqliteResourceStore implements ResourceStore {
   }
   set(campaign: CampaignId, resources: CharacterResources): void {
     this.docs.set(campaign, "resources", resources);
+  }
+}
+
+/** What each agent-played character remembers, per campaign (ADR-0023 #152). */
+export class SqliteRecollectionStore implements RecollectionStore {
+  constructor(private readonly db: Db) {}
+  load(campaign: CampaignId, actor: ActorId): Recollection | undefined {
+    return parsed<Recollection>(
+      this.db
+        .prepare("SELECT body FROM recollections WHERE campaign_id = ? AND actor_id = ?")
+        .get(campaign, actor) as { body: string } | undefined,
+    );
+  }
+  save(campaign: CampaignId, actor: ActorId, recollection: Recollection): void {
+    this.db
+      .prepare(
+        `INSERT INTO recollections (campaign_id, actor_id, body) VALUES (?, ?, ?)
+         ON CONFLICT (campaign_id, actor_id) DO UPDATE SET body = excluded.body`,
+      )
+      .run(campaign, actor, JSON.stringify(recollection));
   }
 }
 

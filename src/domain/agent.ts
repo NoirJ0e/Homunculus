@@ -1,6 +1,7 @@
 import type { ActorId, SceneId } from "./ids.js";
 import type { Post } from "./post.js";
-import type { PersonaCore, EpisodicMemory } from "./soul.js";
+import type { Recollection } from "./recollection.js";
+import type { PersonaCore } from "./soul.js";
 
 /**
  * What kind of roll a check is (ADR-0013, #133): a check (default), an attack
@@ -40,12 +41,13 @@ export interface CheckCall {
 export interface TurnContext {
   readonly sceneId: SceneId;
   readonly actorId: ActorId;
-  /** Posts visible to this actor: its scene horizon (#6). */
+  /** Posts this actor witnessed (#151) — from its recollection's cursor on,
+   *  when it has one (#152). */
   readonly transcript: readonly Post[];
   /** Resident persona core — always present for a soul-backed actor (#7). */
   readonly persona?: PersonaCore;
-  /** Recalled episodic memories relevant to this turn (#7). */
-  readonly memories?: readonly EpisodicMemory[];
+  /** What it remembers of the record before the transcript (ADR-0023 #152). */
+  readonly recollection?: Recollection;
   /**
    * Directed instructions queued for this actor by teammates who @-mentioned it
    * (#57 协商通道). Held until this actor is nominated, then injected into its

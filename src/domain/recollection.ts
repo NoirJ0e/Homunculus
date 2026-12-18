@@ -1,0 +1,55 @@
+/**
+ * 回忆 (recollection) — what an agent-played character remembers (ADR-0023).
+ *
+ * Written only by dreaming, from what the character WITNESSED (posts stamped
+ * with who was there, #151): never from the ledger or the scenario's truth, so
+ * it can be wrong — lied to, biased, misremembered — the way a person is.
+ * Every entry cites the posts it came from, by their place in the record (seq);
+ * an entry that cites nothing, or a post they didn't witness, is refused.
+ */
+
+/** One thing they remember, or believe. */
+export interface RecollectionEntry {
+  /** "memory": what happened, as they saw it. "belief": what they take to be
+   *  true — told by someone, or concluded. */
+  readonly kind: "memory" | "belief";
+  /** First person, in their own words. */
+  readonly text: string;
+  /** The posts this comes from (seq = index in the record). */
+  readonly cites: readonly number[];
+  /** belief: how they came to it (「阿彩说的」「我自己猜的」). */
+  readonly source?: string;
+  /** belief: how sure they are (「七成」「拿不准」). */
+  readonly confidence?: string;
+}
+
+export interface Recollection {
+  readonly entries: readonly RecollectionEntry[];
+  /** The first seq not yet dreamt over: what comes after is still raw. */
+  readonly cursor: number;
+}
+
+export interface DreamCheck {
+  readonly accepted: readonly RecollectionEntry[];
+  readonly rejected: readonly {
+    readonly entry: RecollectionEntry;
+    readonly reason: "no-cite" | "not-witnessed";
+  }[];
+}
+
+/** Keep what a dream wrote only where it cites posts the character witnessed. */
+export function checkDream(
+  entries: readonly RecollectionEntry[],
+  witnessed: ReadonlySet<number>,
+): DreamCheck {
+  const accepted: RecollectionEntry[] = [];
+  const rejected: { entry: RecollectionEntry; reason: "no-cite" | "not-witnessed" }[] = [];
+  for (const entry of entries) {
+    if (entry.text.trim().length === 0 || entry.cites.length === 0)
+      rejected.push({ entry, reason: "no-cite" });
+    else if (!entry.cites.every((s) => witnessed.has(s)))
+      rejected.push({ entry, reason: "not-witnessed" });
+    else accepted.push(entry);
+  }
+  return { accepted, rejected };
+}

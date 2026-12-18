@@ -1,12 +1,13 @@
 import { actorId as brandActor, type ActorId, type SceneId } from "../domain/ids.js";
 import type { Post, ThrownDice } from "../domain/post.js";
+import type { Recollection } from "../domain/recollection.js";
 import type { TurnContext, CheckCall, CheckMode } from "../domain/agent.js";
 import type { SubstratePort } from "../ports/substrate.js";
 import type { NpcPort } from "../ports/npc.js";
 import type { HumanInboxPort } from "../ports/human-inbox.js";
 import type { DicePort, RollRequest, RollResult } from "../ports/dice.js";
 import type { CardStore, CharacterSheet } from "../ports/card-store.js";
-import { SceneBook } from "./scenes.js";
+import { SceneBook, type WitnessedEntry } from "./scenes.js";
 import type { Roster, ActorKind } from "./roster.js";
 import type { ControllerRegistry } from "./controller.js";
 import { pauseFrom, type PauseState } from "./pacing.js";
@@ -84,6 +85,13 @@ export interface RefereeDeps {
     check: RollRequest,
     result: RollResult,
   ) => RollChoice | undefined;
+  /**
+   * ADR-0023 #152 — what a character remembers (dreamt from what it witnessed).
+   * When it has a recollection, its turn carries it and the raw record starts
+   * at the recollection's cursor — the rest is already digested. Absent → the
+   * whole witnessed record, as before.
+   */
+  readonly recollectionOf?: (actor: ActorId) => Recollection | undefined;
 }
 
 /**
@@ -346,7 +354,7 @@ export class Referee {
     // Restore the full scene log — every post in order, re-recorded into the
     // SceneBook so horizon() and fullLog() return the right results.
     for (const { witnesses, ...post } of snap.sceneLog) {
-      ref.scenes.record(post, witnesses);
+      ref.scenes.record(post, witnesses ?? ref.stamp(post));
     }
 
     // Restore pending checks.
@@ -370,6 +378,17 @@ export class Referee {
    *  it stops witnessing the scene's posts, keeping what it saw (#151). */
   removeMember(scene: SceneId, actor: ActorId): void {
     this.scenes.removeMember(scene, actor);
+  }
+
+  /** #152 — what an actor witnessed from `from` on, each post with its seq
+   *  (its place in the record) and who was there. */
+  witnessed(actor: ActorId, from = 0): WitnessedEntry[] {
+    return this.scenes.witnessed(actor, from);
+  }
+
+  /** #152 — how many posts the record holds (the next post's seq). */
+  logLength(): number {
+    return this.scenes.fullLog().length;
   }
 
   /** An actor's visibility horizon — the posts it witnessed (#151). */
@@ -840,8 +859,30 @@ export class Referee {
   /** What an NPC sees when pulled up: its scene horizon — which already includes
    *  earlier actors' posts made this round, since each acted post is recorded
    *  immediately (后手看前手, ADR-0003). */
+  /**
+   * #151 — who witnesses a post. With scene membership configured, the book
+   * stamps its scene's members. A production table configures none (every
+   * post is the table's): there the table's regulars witness everything, and
+   * a summoned guest only what is said in their scene while they're there.
+   */
+  private stamp(post: Post): readonly ActorId[] | undefined {
+    if (this.scoped) return undefined;
+    return [
+      ...this.scenes.membersOf(post.sceneId),
+      ...(this.deps.presentActors ?? []),
+      post.actorId,
+    ];
+  }
+
   private ctx(scene: SceneId, actor: ActorId): TurnContext {
-    const transcript = this.scoped ? this.scenes.horizon(actor) : [...this.scenes.fullLog()];
+    // ADR-0023 #152 — a recollection stands in for the record up to its cursor.
+    const recollection = this.deps.recollectionOf?.(actor);
+    const from = recollection?.cursor ?? 0;
+    // A bare engine (no scenes, no table roster) shows everyone everything.
+    const transcript =
+      this.scoped || this.deps.presentActors !== undefined
+        ? this.scenes.witnessed(actor, from).map((w) => w.post)
+        : this.scenes.fullLog().slice(from);
     // #57: drain any directed instructions queued for this actor (consume once).
     const pending = this.injections.get(actor);
     if (pending !== undefined && pending.length > 0) this.injections.delete(actor);
@@ -849,6 +890,7 @@ export class Referee {
       sceneId: scene,
       actorId: actor,
       transcript,
+      ...(recollection !== undefined && { recollection }),
       ...(pending !== undefined && pending.length > 0 && { extraInstructions: pending }),
     };
   }
@@ -867,7 +909,7 @@ export class Referee {
       ...(mentions !== undefined && mentions.length > 0 && { mentions }),
       ...(dice !== undefined && dice.length > 0 && { dice }),
     };
-    this.scenes.record(post);
+    this.scenes.record(post, this.stamp(post));
     await this.deps.substrate.emit(post);
     // #57 协商通道: a teammate's post that @-mentions another present actor queues
     // a directed instruction for them (injected when they're next nominated). The

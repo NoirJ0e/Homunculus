@@ -406,3 +406,58 @@ describe("#151 目击盖章 — a summoned key NPC doesn't know what came before
     expect(seen).toEqual(["管家推门进来。"]);
   });
 });
+
+describe("#151 目击盖章 on a production table (no scene membership configured)", () => {
+  // assembleTable builds the referee without `scenes`: everyone at the table
+  // (presentActors) sees everything, as before — but a guest summoned mid-scene
+  // still only witnesses what is said after they arrive.
+  const hero = actorId("human-hero");
+  const ally = actorId("ai-ally");
+  const butler = actorId("npc-butler");
+
+  test("regulars witness everything; a summoned guest only what follows", async () => {
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate: new FakeSubstrate(),
+      presentActors: [hero, ally],
+    });
+    await referee.narrate(tavern, "你们在管家的房间里找到了一封信。");
+    referee.summon(tavern, butler);
+    await referee.nominate(tavern, butler, "管家推门进来。");
+
+    expect(referee.horizonOf(ally).map((p) => p.prose)).toEqual([
+      "你们在管家的房间里找到了一封信。",
+      "管家推门进来。",
+    ]);
+    expect(referee.horizonOf(butler).map((p) => p.prose)).toEqual(["管家推门进来。"]);
+  });
+
+  test("the guest's turn context holds only what they witnessed", async () => {
+    const npc = new FakeNpc({ [butler]: [{ kind: "pass" }] });
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate: new FakeSubstrate(),
+      presentActors: [hero, ally],
+      npcFor: (a) => (a === butler ? npc : undefined),
+    });
+    await referee.narrate(tavern, "你们在管家的房间里找到了一封信。");
+    referee.summon(tavern, butler);
+    await referee.nominate(tavern, butler, "管家推门进来。");
+
+    expect(npc.seen[0]!.transcript.map((p) => p.prose)).toEqual(["管家推门进来。"]);
+  });
+
+  test("restoring an old snapshot on such a table: regulars still witnessed its posts", () => {
+    const restored = Referee.restore(
+      { aidmId: aidm, substrate: new FakeSubstrate(), presentActors: [hero, ally] },
+      {
+        aidmId: aidm,
+        sceneMembership: {},
+        sceneLog: [{ sceneId: tavern, actorId: aidm, prose: "旧帖子。" }],
+        pendingChecks: [],
+        pauseState: null,
+      },
+    );
+    expect(restored.horizonOf(ally)).toHaveLength(1);
+  });
+});

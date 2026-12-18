@@ -73,6 +73,7 @@ export class AgentNpc implements NpcPort {
         this.deps.kind ?? "investigator",
         this.deps.persona,
         this.deps.houseRules,
+        ctx.recollection,
       ),
       prompt: buildNpcTurnPrompt({
         transcript: ctx.transcript,

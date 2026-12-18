@@ -6,7 +6,8 @@ import type { RosterStore } from "../../src/ports/roster-store.js";
 import type { SoulStore } from "../../src/ports/soul-store.js";
 import type { Speaker } from "../../src/domain/post.js";
 import type { TraceEvent } from "../../src/ports/trace-sink.js";
-import { MemoryResourceStore } from "../../src/adapters/store/memory.js";
+import { MemoryRecollectionStore, MemoryResourceStore } from "../../src/adapters/store/memory.js";
+import type { Dreamer } from "../../src/ports/dreamer.js";
 import { FakeCardStore } from "../../src/adapters/memory/fake-card-store.js";
 import { FakeDice } from "../../src/adapters/memory/fake-dice.js";
 import { stashedCritical } from "../../src/rules/house/stashed-critical.js";
@@ -282,3 +283,42 @@ function tableNpc(table: ReturnType<typeof assembleTable>, actor: ReturnType<typ
   if (!npc) throw new Error(`no NpcPort for ${actor}`);
   return npc;
 }
+
+describe("#152 做梦接到牌桌上 (ADR-0023)", () => {
+  test("a teammate dreams what it witnessed; its next turn carries the recollection and only what came after", async () => {
+    const prompts: { system: string; prompt: string }[] = [];
+    const dreamer: Dreamer = {
+      dream: async (input) => [
+        { kind: "memory", text: `我记得：${input.lines[0]!.prose}`, cites: [input.lines[0]!.seq] },
+      ],
+    };
+    const recollections = new MemoryRecollectionStore();
+    const table = base({
+      recollections,
+      dreamer,
+      generate: async (req) => {
+        prompts.push(req);
+        return "（点头）";
+      },
+    });
+    await table.referee.narrate(SCENE, "雨夜，码头上漂着一具尸体。");
+
+    const outcomes = await table.dreams!.dreamAll();
+    expect(outcomes.find((o) => o.actor === ZHOU)).toMatchObject({ kind: "dreamt" });
+    expect(recollections.load(CAMP, ZHOU)?.entries[0]?.text).toBe(
+      "我记得：雨夜，码头上漂着一具尸体。",
+    );
+
+    await table.referee.narrate(SCENE, "天亮了。");
+    await table.referee.nominate(SCENE, ZHOU);
+    const last = prompts.at(-1)!;
+    expect(last.system).toContain("- 我记得：雨夜，码头上漂着一具尸体。");
+    expect(last.prompt).toContain("天亮了。");
+    expect(last.prompt).not.toContain("码头上漂着");
+  });
+
+  test("without a store or a dreamer, the table has no dreams", () => {
+    expect(base().dreams).toBeUndefined();
+    expect(base({ recollections: new MemoryRecollectionStore() }).dreams).toBeUndefined();
+  });
+});

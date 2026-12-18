@@ -15,6 +15,13 @@ import type { Post } from "../domain/post.js";
  * The AIDM is omniscient and is handled by the engine (full log), not modelled
  * as a member of every scene.
  */
+/** A post someone witnessed: where it sits in the record, and who was there. */
+export interface WitnessedEntry {
+  readonly seq: number;
+  readonly post: Post;
+  readonly witnesses: ReadonlySet<ActorId>;
+}
+
 export class SceneBook {
   private readonly members = new Map<SceneId, Set<ActorId>>();
   private readonly log: Post[] = [];
@@ -53,6 +60,16 @@ export class SceneBook {
   /** Posts an actor witnessed, in global order. */
   horizon(actor: ActorId): Post[] {
     return this.log.filter((_, i) => this.witnesses[i]!.has(actor));
+  }
+
+  /** What an actor witnessed from seq `from` on (ADR-0023 #152). */
+  witnessed(actor: ActorId, from = 0): WitnessedEntry[] {
+    const out: WitnessedEntry[] = [];
+    for (let seq = Math.max(0, from); seq < this.log.length; seq++) {
+      const witnesses = this.witnesses[seq]!;
+      if (witnesses.has(actor)) out.push({ seq, post: this.log[seq]!, witnesses });
+    }
+    return out;
   }
 
   /** Who witnessed the post at `index` in the full record. */

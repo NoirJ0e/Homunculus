@@ -31,8 +31,13 @@ export type PendingChoice = Pick<RollChoice, "rule" | "take" | "decline">;
 import { mapRoster } from "../engine/roster.js";
 import { assembleAidmCast } from "../runtime/aidm-cast.js";
 import { PushInbox } from "../runtime/push-inbox.js";
-import type { Scenario } from "../domain/scenario.js";
-import { EMPTY_LEDGER, scenarioBrief, type ContestJudge } from "../domain/scenario-ledger.js";
+import { npcTier, type Scenario } from "../domain/scenario.js";
+import {
+  EMPTY_LEDGER,
+  npcActorBrief,
+  scenarioBrief,
+  type ContestJudge,
+} from "../domain/scenario-ledger.js";
 import type { CampaignScenarioStore } from "../ports/scenario-store.js";
 import {
   createScenarioMcpServer,
@@ -42,6 +47,8 @@ import {
 } from "../adapters/agent-sdk/scenario-mcp.js";
 import { createScenarioCast, type ScenarioCast } from "../runtime/scenario-cast.js";
 import { ruleSystem } from "../rules/index.js";
+import type { Dreamer, RecollectionStore } from "../ports/dreamer.js";
+import { makeDreams, type DreamCastMember, type Dreams } from "../runtime/dreaming.js";
 
 /**
  * table-assembly.ts — the ONE recipe for opening a table (arch-C1).
@@ -141,6 +148,16 @@ export interface TableDeps {
   /** Injected clock for the guard (tests). Defaults to the wall clock. */
   readonly clock?: Clock;
 
+  // ── memory (ADR-0023) ────────────────────────────────────────────────────
+  /** #152 — where each character's recollection is kept. With it, a turn
+   *  carries the character's recollection and only the record after it. */
+  readonly recollections?: RecollectionStore;
+  /** #152 — who digests the record into recollections. With a store, the
+   *  table gets `dreams`. */
+  readonly dreamer?: Dreamer;
+  /** #152 — fewer new witnessed posts than this → no dream (default 1). */
+  readonly dreamMinNew?: number;
+
   // ── observability ────────────────────────────────────────────────────────
   /** Trace sink + runId: every agent's stream (DM via `observe`, each NPC by
    *  its real name) records here. Absent → no tracing. */
@@ -178,6 +195,9 @@ export interface AssembledTable {
     readonly contest: ContestJudge;
     readonly cast: ScenarioCast;
   };
+  /** ADR-0023 #152 — the agent-played characters' dreams (with a store and
+   *  a dreamer). */
+  readonly dreams?: Dreams;
 }
 
 export function assembleTable(deps: TableDeps): AssembledTable {
@@ -240,7 +260,16 @@ export function assembleTable(deps: TableDeps): AssembledTable {
       ? withTimeoutRetry(base, deps.npcTimeout, deps.clock ?? realClock)
       : base;
   };
+  // ADR-0023 #152 — the teammates who dream (key characters are read from the
+  // scenario when a dream starts).
+  const dreamingTeammates: DreamCastMember[] = [];
   const makeNpc = ({ soul, persona }: { soul: Soul; persona: string }): NpcPort => {
+    dreamingTeammates.push({
+      actor: soul.id,
+      name: soul.personaCore.name,
+      kind: "investigator",
+      persona: () => persona,
+    });
     const agent = new AgentNpc({
       persona,
       kind: "investigator",
@@ -377,8 +406,42 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     ...(deps.dice !== undefined && { dice: deps.dice }),
     ...(deps.cards !== undefined && { cards: deps.cards }),
     ...(mechanics && { afterRoll: (a, check, result) => mechanics.afterRoll(a, check, result) }),
+    ...(deps.recollections && {
+      recollectionOf: (a: ActorId) => deps.recollections!.load(deps.campaign, a),
+    }),
   });
   hold.ref = referee;
+
+  // ADR-0023 #152 — dreaming: teammates, and the scenario's key characters
+  // (a dead one has no card, so does not dream).
+  const dreams =
+    deps.recollections && deps.dreamer
+      ? makeDreams({
+          campaign: deps.campaign,
+          record: referee,
+          store: deps.recollections,
+          dreamer: deps.dreamer,
+          nameOf,
+          ...(deps.dreamMinNew !== undefined && { minNew: deps.dreamMinNew }),
+          cast: () => {
+            const s = store?.scenario(deps.campaign);
+            const keys: DreamCastMember[] = (s?.npcs ?? [])
+              .filter((n) => npcTier(s!, n) === "key")
+              .map((n) => ({
+                actor: actorId(n.id),
+                name: n.name,
+                kind: "character" as const,
+                persona: () => {
+                  const now = store?.scenario(deps.campaign);
+                  return (
+                    now && npcActorBrief(now, n.id, store!.ledger(deps.campaign) ?? EMPTY_LEDGER)
+                  );
+                },
+              }));
+            return [...dreamingTeammates, ...keys];
+          },
+        })
+      : undefined;
 
   // ADR-0017 #94 — the brief is the scenario's.
   const campaignBrief = deps.scenario
@@ -418,6 +481,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     systemPrompt,
     houseTools: mechanics?.tools ?? [],
     ...(observe && { observe }),
+    ...(dreams && { dreams }),
     ...(scenarioCast &&
       store && {
         scenario: {

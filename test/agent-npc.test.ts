@@ -121,3 +121,49 @@ test("choose: one turn of the same agent, the scene and the question; only a cle
   expect(seen[0]!.prompt).toContain("酒馆的门被一脚踹开。");
   expect(seen[0]!.prompt).toContain(q);
 });
+
+describe("#152 what they remember rides the stable prompt", () => {
+  test("memories and beliefs, with where a belief came from, after who they are", () => {
+    const sys = buildNpcSystemPrompt("coc7", "investigator", "你是周慎。", undefined, {
+      entries: [
+        { kind: "memory", text: "赵铁替我挡过一刀。", cites: [3] },
+        {
+          kind: "belief",
+          text: "沈老板那晚不在船行。",
+          cites: [7],
+          source: "阿彩说的",
+          confidence: "五成",
+        },
+        { kind: "belief", text: "管家在撒谎。", cites: [9] },
+      ],
+      cursor: 10,
+    });
+    expect(sys.indexOf("你是周慎。")).toBeLessThan(sys.indexOf("## 你记得的事"));
+    expect(sys).toContain("- 赵铁替我挡过一刀。");
+    expect(sys).toContain("- 我相信：沈老板那晚不在船行。（阿彩说的，五成）");
+    expect(sys.endsWith("- 我相信：管家在撒谎。")).toBe(true);
+  });
+
+  test("no recollection → no section", () => {
+    expect(buildNpcSystemPrompt("coc7", "investigator", "你是周慎。")).not.toContain("你记得的事");
+  });
+
+  test("AgentNpc passes the turn's recollection into its system prompt", async () => {
+    let system = "";
+    const npc = new AgentNpc({
+      persona: "你是周慎。",
+      system: "coc7",
+      generate: async (req) => {
+        system = req.system;
+        return "（点头）";
+      },
+    });
+    await npc.takeTurn({
+      sceneId: sceneId("s"),
+      actorId: actorId("a"),
+      transcript: [],
+      recollection: { entries: [{ kind: "memory", text: "雨夜。", cites: [1] }], cursor: 2 },
+    });
+    expect(system).toContain("- 雨夜。");
+  });
+});
