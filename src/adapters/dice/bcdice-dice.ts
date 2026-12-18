@@ -1,4 +1,5 @@
-import type { DicePort, RollRequest, RollResult } from "../../ports/dice.js";
+import type { DicePort, DiceSumResult, RollRequest, RollResult } from "../../ports/dice.js";
+import type { ActorId } from "../../domain/ids.js";
 import type { CardStore } from "../../ports/card-store.js";
 import { ruleSystem } from "../../rules/index.js";
 
@@ -47,5 +48,18 @@ export class BcdiceDice implements DicePort {
     const outcome = system.checks.interpret(evs, check, sheet);
     const dice = outcome.dice ?? evs.map((ev) => shownDice(ev.detailedRands));
     return { actorId, skill: req.skill, ...outcome, dice };
+  }
+
+  /** #150 — plain dice (an expression `call_roll` already checked), in the
+   *  actor's system; BCDice writes the line, its last number is the total. */
+  async rollDice(actor: ActorId, expr: string): Promise<DiceSumResult> {
+    const sheet = this.cards.read(actor);
+    const system = sheet ? ruleSystem(sheet.system).bcdiceId : "DiceBot";
+    const ev = await this.evaluator.eval(system, expr);
+    const total = Number(/(-?\d+)\s*$/.exec(ev?.text ?? "")?.[1]);
+    if (!ev || !Number.isFinite(total)) {
+      throw new Error(`BcdiceDice: "${expr}" not recognized by ${system}`);
+    }
+    return { total, detail: ev.text, dice: [shownDice(ev.detailedRands)] };
   }
 }

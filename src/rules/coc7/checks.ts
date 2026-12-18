@@ -184,12 +184,22 @@ export const coc7Checks: CheckModule<Coc7Sheet> = {
     },
   },
   modifiers: MODIFIERS,
+  dice(modifier) {
+    const n = Math.abs(diceCount(modifier));
+    return {
+      dice: [{ sides: 100, count: 1 }, ...(n > 0 ? [{ sides: 10, count: n }] : [])],
+      add: 0,
+    };
+  },
   dmRules: {
     critical: "大成功",
     contests: [
       "  - 冲着他隐瞒的东西去（他的一条谎言，或一个核心结论）：`call_check` 时填 `npc`（人物 id）和 `against`（谎言的 about id，或核心结论 id），**难度由引擎按玩家已发现的相关线索算**——全部在手 → 不用掷，他按卡上写的松口；拿到一部分 → 困难；一条没有但有间接线索或合理推理（填 `basis=true`）→ 极难；完全没有依据、硬逼 → 连续 N 次大成功（N = 相关线索的条数）。",
       "  - 不涉及谎言的请求（借钥匙、帮个忙）没有可数的线索：不填 npc/against，你按玩家给的筹码套同一阶梯——筹码足够 → 不用掷；有一些 → `hard`；只有间接的 → `extreme`；空口白话 → `critical`（需要大成功）。",
     ].join("\n"),
+    rolls:
+      "  - 理智损失：理智检定掷完之后，按团本写的「成功/失败」两项（如 0/1D4），成功取前一项、失败取后一项——是骰子就 `call_roll`（如 `1D4`），是常数（0、1）就不用掷，直接说扣几点。\n" +
+      "  - 调查员造成的伤害：命中之后 `call_roll` 武器的伤害骰加伤害加值（伤害加值用 `read_card` 看，如徒手 `1D3+1D4`）；大成功的贯穿伤害等加成照规则写进骰子。",
   },
 
   compose,

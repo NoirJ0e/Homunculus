@@ -45,6 +45,17 @@ export interface RollResult {
   readonly dice?: ThrownDice;
 }
 
+/** #150 — a plain roll's outcome: its total, the dice line, the dice. */
+export interface DiceSumResult {
+  readonly total: number;
+  /** e.g. 「(1D6+1D4) ＞ 4[4]+2[2] ＞ 6」. */
+  readonly detail: string;
+  readonly dice: ThrownDice;
+}
+
 export interface DicePort {
   roll(req: RollRequest): Promise<RollResult>;
+  /** #150 — roll plain dice for an actor (`call_roll`: 理智损失, 伤害), in
+   *  the actor's rule system. Absent: the table can't roll them. */
+  rollDice?(actor: ActorId, expr: string): Promise<DiceSumResult>;
 }

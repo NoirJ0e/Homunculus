@@ -30,6 +30,8 @@ export class NativeEvaluator implements BcdiceEvaluator {
     const cc = /^CC(?:\((-?\d+)\))?<=(\d+)([rhec]?)$/i.exec(command);
     if (cc) return this.coc7(command, Number(cc[1] ?? 0), Number(cc[2]), cc[3]!.toLowerCase());
     const d20 = /^A([RT])([+-]\d+)?>=(\d+)([AD]?)$/i.exec(command);
+    if (/^[+-]?(\d*D\d+|\d+)([+-](\d*D\d+|\d+))*$/i.test(command) && /D/i.test(command))
+      return this.sum(command);
     if (d20)
       return this.dnd5e(
         command,
@@ -39,6 +41,36 @@ export class NativeEvaluator implements BcdiceEvaluator {
         d20[4]!.toUpperCase(),
       );
     return null;
+  }
+
+  /** #150 — a plain sum, BCDice-style: 「(1D6+1D4) ＞ 4[4]+2[2] ＞ 6」. */
+  private sum(command: string): BcdiceEval {
+    const rands: BcdiceRand[] = [];
+    const parts: string[] = [];
+    let total = 0;
+    for (const [, sign, count, sides, n] of command.matchAll(/([+-]?)(?:(\d*)D(\d+)|(\d+))/gi)) {
+      const k = sign === "-" ? -1 : 1;
+      if (n !== undefined) {
+        total += k * Number(n);
+        parts.push(`${sign}${n}`);
+        continue;
+      }
+      const faces = Array.from({ length: count === "" ? 1 : Number(count) }, () =>
+        this.die(Number(sides)),
+      );
+      for (const value of faces) rands.push({ kind: "normal", sides: Number(sides), value });
+      const sub = faces.reduce((a, b) => a + b, 0);
+      total += k * sub;
+      parts.push(`${sign}${sub}[${faces.join(",")}]`);
+    }
+    return {
+      text: `(${command.toUpperCase()}) ＞ ${parts.join("")} ＞ ${total}`,
+      success: false,
+      failure: false,
+      critical: false,
+      fumble: false,
+      detailedRands: rands,
+    };
   }
 
   /** d100 roll-under with |n| extra tens dice (bonus keeps the lowest). */

@@ -135,6 +135,8 @@ export const dnd5eChecks: CheckModule<Dnd5eSheet> = {
     { id: "advantage", label: "优势" },
     { id: "disadvantage", label: "劣势" },
   ],
+  // #150 — a d20; advantage or disadvantage rolls two.
+  dice: (modifier) => ({ dice: [{ sides: 20, count: modifier ? 2 : 1 }], add: 0 }),
 
   compose,
 

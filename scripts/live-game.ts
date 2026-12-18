@@ -167,6 +167,8 @@ async function main(): Promise<void> {
         `▶ 点名 ${NAME[actor]} → 🎲掷「${r.skill}」：${r.detail} ⇒ ${r.success ? "✅成功" : "❌失败"} (total=${r.total}) · ${left}`,
       );
     else if (r.kind === "held") step(`▶ 点名 ${NAME[actor]} → 挂起(沉默) · ${left}`);
+    else if (r.kind === "rolled")
+      step(`▶ 点名 ${NAME[actor]} → 🎲掷「${r.for}」：${r.detail} · ${left}`);
     else step(`▶ 点名 ${NAME[actor]} → 拒绝(${r.reason}) · ${left}`);
     return r;
   };

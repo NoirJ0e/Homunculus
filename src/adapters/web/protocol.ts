@@ -4,6 +4,7 @@
  */
 import type { ActorId } from "../../domain/ids.js";
 import type { Speaker, ThrownDice } from "../../domain/post.js";
+import type { DiceNeed } from "../../domain/dice-sum.js";
 import type { CardDrafts } from "../../runtime/card-creation-session.js";
 import type { PrepReport, PrepStatus } from "../../ports/scenario-store.js";
 import type { Scenario } from "../../domain/scenario.js";
@@ -19,6 +20,7 @@ export interface ScenarioView {
 }
 
 export type { Speaker, ShownDie, ThrownDice } from "../../domain/post.js";
+export type { DiceNeed } from "../../domain/dice-sum.js";
 
 export type SceneEvent =
   | {
@@ -72,7 +74,15 @@ export interface CheckView {
   /** #145 — what the roll needs, when the system tells the roller (CoC
    *  「需要连续 3 次大成功」: they roll more than once). Absent: a plain roll. */
   readonly requirement?: string;
-  readonly modifiers: readonly { readonly id: string; readonly label: string }[];
+  readonly modifiers: readonly {
+    readonly id: string;
+    readonly label: string;
+    /** #150 — the dice with this declaration (a bonus die: one D10 more). */
+    readonly need: DiceNeed;
+  }[];
+  /** #150 — the dice the roll takes (no extra dice declared), for the dice
+   *  tray to hold: a check's are its system's, a `call_roll`'s its own. */
+  readonly need: DiceNeed;
 }
 
 /** A choice put to a roller after their roll (ADR-0022 #140), in words. */

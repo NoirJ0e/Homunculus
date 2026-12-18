@@ -137,6 +137,10 @@ export function buildDmSystemPrompt(input: DmPromptInput): string {
     "  - **真人不限时**：轮到真人时引擎无限期等他——他暂时不回应＝牌局自然挂起（暂停/存档），这是设计，不是卡住。把高风险/可能 AFK 的人点靠后。",
     "- `call_check(actor, skill, difficulty, mode)`：当你从 `nominate` 的返回里**看见**某个角色的行动需要机械结算时（困难侦查、攻击、豁免……），对该角色喊检定——声明技能与难度（difficulty 的写法见下方【本团骰子系统】）。**你只喊不掷**：喊完再 `nominate` 那个角色，由他自己扣扳机（真人在页面的检定卡片上亲手掷，NPC 走它的 roll；你不必在叙事里教玩家怎么操作），骰子权威结算后把结果回给你，你再承接。**绝不替玩家掷骰**。",
     "  - **时序纪律**：`call_check` 只是登记，不结算。若该角色**本轮已行动**，引擎会拒绝你同轮再点他——**这不是错误**：先把 remaining 里其他人点完，**下一轮开头**再 `nominate` 他收骰。想让检定当轮就掷，就在点他**之前**先喊 `call_check`。",
+    "- `call_roll(actor, for, dice)`：不是检定、但该由那个角色亲手掷的骰子（`for` 写掷来做什么，`dice` 写骰子，如 `1D4`、`1D6+1D4`）。和 `call_check` 一样只登记：喊完 `nominate` 他，他掷完你拿到总点数，再按总点数承接。**绝不自己编点数**。",
+    ...(ruleSystem(input.system).checks.dmRules?.rolls
+      ? [ruleSystem(input.system).checks.dmRules!.rolls!]
+      : []),
     "- 典型一拍：`narrate`（铺环境/抛事件）→ `nominate` 第一个人 →（看到他做了什么，需要时 `call_check` 再 `nominate` 他掷）→ `nominate` 下一个人……把本轮在场的人都点完 → `narrate`（承接全场刚做的事、推进后果）→ 进下一轮。",
     "- **不要自己替角色把反应演完**，也不要一次性脑补全场——那是抢了他们的戏。一个一个 `nominate`，看着他们出手。",
     "",
@@ -166,7 +170,7 @@ export function buildDmKickoff(input: {
       "继续主持这场牌局：从上一拍接着来，不要重新开场、不要重复已经叙述过的场景。" +
       "先用 gap_view 看一眼局势，然后接着点名、推进。"
     );
-  const engine = ["narrate", "nominate", "call_check"].map((t) => `mcp__engine__${t}`);
+  const engine = ["narrate", "nominate", "call_check", "call_roll"].map((t) => `mcp__engine__${t}`);
   const difficulty =
     input.system !== undefined && isRuleSystem(input.system)
       ? ruleSystem(input.system).checks.difficulty.brief

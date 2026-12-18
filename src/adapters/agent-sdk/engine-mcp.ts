@@ -6,6 +6,7 @@ import {
   type SdkMcpToolDefinition,
 } from "@anthropic-ai/claude-agent-sdk";
 import { actorId, sceneId } from "../../domain/ids.js";
+import { diceSumText, parseDiceSum } from "../../domain/dice-sum.js";
 import type { Referee } from "../../engine/referee.js";
 import type { RuleSystem } from "../../domain/campaign.js";
 import type { CheckMode } from "../../domain/agent.js";
@@ -220,6 +221,29 @@ export function dmTools(
                 (rated?.kind === "rated" ? `\n${rated.why}` : ""),
             },
           ],
+        };
+      },
+    ),
+    tool(
+      "call_roll",
+      "AIDM 叫一个角色掷骰（#150）——不是检定，是该由他亲手掷的骰子：理智损失、伤害之类。`for` 写掷来做什么（「理智损失」「伤害」），`dice` 写骰子：若干 NdM 与常数相加，如 1D4、1D6+1D4、2D6+3。只登记不掷：喊完 nominate 他，他掷完你拿到总点数。会替换他还没掷的检定。仅 DM 可用。",
+      { actor: z.string(), for: z.string(), dice: z.string() },
+      async (args) => {
+        const need = parseDiceSum(args.dice);
+        if (!need)
+          return {
+            content: [
+              {
+                type: "text",
+                text: `「${args.dice}」不是能掷的骰子：只写若干 NdM 与常数相加减（如 1D4、1D6+1D4、2D6+3），骰子不能减，最多 20 颗、每颗最多 100 面。`,
+              },
+            ],
+            isError: true,
+          };
+        const expr = diceSumText(need);
+        referee.callRoll(actorId(args.actor), args.for, expr);
+        return {
+          content: [{ type: "text", text: `roll called on ${args.actor}: ${args.for} ${expr}` }],
         };
       },
     ),

@@ -137,6 +137,14 @@ export type AwaitEvent =
       readonly total: number;
       readonly success: boolean;
       readonly detail: string;
+    }
+  /** #150 — a plain roll the DM asked for (`call_roll`), rolled. */
+  | {
+      readonly kind: "dice-rolled";
+      readonly actorId: ActorId;
+      readonly for: string;
+      readonly total: number;
+      readonly detail: string;
     };
 
 /**
@@ -174,6 +182,16 @@ export type NominateResult =
   | {
       readonly kind: "passed";
       readonly actor: ActorId;
+      readonly remaining: readonly ActorId[];
+      readonly dmText: string;
+    }
+  /** #150 — the actor rolled the plain dice the AIDM asked for. */
+  | {
+      readonly kind: "rolled";
+      readonly actor: ActorId;
+      readonly for: string;
+      readonly total: number;
+      readonly detail: string;
       readonly remaining: readonly ActorId[];
       readonly dmText: string;
     }
@@ -385,6 +403,16 @@ export class Referee {
   }
 
   /**
+   * `call_roll` — DM-only (#150): ask an actor to roll plain dice that are
+   * not a check (理智损失 1D4, 伤害 1D6+1D4). Like `callCheck` it only
+   * registers; the actor rolls when next nominated, and the DM is told the
+   * total. It takes the actor's pending slot (a check called before is replaced).
+   */
+  callRoll(actor: ActorId, purpose: string, expr: string): void {
+    this.pendingChecks.set(actor, { actor, skill: purpose, expr });
+  }
+
+  /**
    * `requestCheck` — a PLAYER explicitly requests a check that does not yet exist
    * (#54, e.g. `/check 侦查` with nothing pending). The engine registers it as a
    * pending intent which it then forces in front of the DM (via `nominate`) until
@@ -453,6 +481,29 @@ export class Referee {
       return { kind: "passed" };
     }
     this.pendingChecks.delete(actor);
+    // #150 — plain dice the DM asked for: rolled, shown, the total to the DM.
+    if (pending.expr !== undefined) {
+      if (!this.deps.dice.rollDice) {
+        events.push({ kind: "actor-passed", actorId: actor });
+        return { kind: "passed" };
+      }
+      const r = await this.deps.dice.rollDice(actor, pending.expr);
+      const post = await this.post(
+        scene,
+        actor,
+        `${pending.skill}：${r.detail}`,
+        undefined,
+        r.dice,
+      );
+      events.push({
+        kind: "dice-rolled",
+        actorId: actor,
+        for: pending.skill,
+        total: r.total,
+        detail: r.detail,
+      });
+      return { kind: "acted", post };
+    }
     const request: RollRequest = {
       actorId: actor,
       skill: pending.skill,
@@ -547,6 +598,17 @@ export class Referee {
     this.roundRemaining.delete(actor);
     const remaining = [...this.roundRemaining];
 
+    const rolled = events.find((e) => e.kind === "dice-rolled");
+    if (rolled && rolled.kind === "dice-rolled") {
+      return this.receipt({
+        kind: "rolled",
+        actor,
+        for: rolled.for,
+        total: rolled.total,
+        detail: rolled.detail,
+        remaining,
+      });
+    }
     const resolved = events.find((e) => e.kind === "check-resolved");
     if (resolved && resolved.kind === "check-resolved") {
       return this.receipt({
@@ -642,6 +704,9 @@ export class Referee {
         break;
       case "passed":
         text = `${outcome.actor} 过（没有要说/做的）。${left}`;
+        break;
+      case "rolled":
+        text = `${outcome.actor} 掷 ${outcome.for}：${outcome.detail}（total=${outcome.total}）\n${left}`;
         break;
       case "checked":
         text = `${outcome.actor} 掷 ${outcome.skill}：${outcome.detail}（${outcome.success ? "成功" : "失败"}，total=${outcome.total}）\n${left}`;

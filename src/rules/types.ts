@@ -4,6 +4,7 @@ import type { SystemSectionName } from "../domain/scenario.js";
 import type { CharacterSheet } from "../domain/sheet.js";
 import type { SkillEntry } from "../domain/skills.js";
 import type { ThrownDice } from "../domain/post.js";
+import type { DiceNeed } from "../domain/dice-sum.js";
 import type { PersonaSeed } from "../domain/soul.js";
 import type { ContestNeed } from "../domain/scenario-ledger.js";
 import type { ZodRawShape } from "zod";
@@ -279,6 +280,10 @@ export interface CheckModule<S extends CharacterSheet = CharacterSheet> {
   };
   /** The extra dice a roller may declare (none = a straight roll). */
   readonly modifiers: readonly CheckModifier[];
+  /** #150 — the dice a roll of this system takes, with that extra-dice
+   *  declaration (CoC 1D100, a bonus die one D10 more; D&D 1D20, advantage
+   *  2D20) — what the page's dice tray must hold. */
+  dice(modifier?: string): DiceNeed;
   /** #144 — the DM's check rules in this system's words. Absent: the
    *  generic wording (its contests aren't rated by evidence — D&D, deferred). */
   readonly dmRules?: {
@@ -288,6 +293,9 @@ export interface CheckModule<S extends CharacterSheet = CharacterSheet> {
      *  pressing a key character, the DM's for a favour (prompt lines, `- `
      *  bullets, indented under the contest rule). */
     readonly contests: string;
+    /** #150 — what plain dice its players roll at the DM's ask (`call_roll`):
+     *  the prompt's examples, in this system's words (CoC 理智损失, 伤害). */
+    readonly rolls?: string;
   };
   /** The BCDice command for this roll by this sheet. An unreadable difficulty
    *  rolls at the default (call_check refuses those before they get here).

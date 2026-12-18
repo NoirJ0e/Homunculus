@@ -28,6 +28,12 @@ export interface CheckCall {
    * composes the right command (D&D5e: AR vs AT).
    */
   readonly mode?: CheckMode;
+  /**
+   * #150 — not a check but a plain roll the DM asked for (`call_roll`): these
+   * dice, summed (「1D4」 理智损失, 「1D6+1D4」 伤害); `skill` then says what it
+   * is for. No difficulty, no success — the total goes back to the DM.
+   */
+  readonly expr?: string;
 }
 
 /** The slice of the world an actor sees when asked to act. */
