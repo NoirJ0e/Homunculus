@@ -258,7 +258,7 @@ export function dmTools(
     ),
     tool(
       "add_member",
-      "AIDM 把一个角色加入场景（ADR-0005）：其可见地平线随即包含该场景的记录。仅 DM 可用。",
+      "AIDM 把一个角色加入场景（ADR-0005）：他从此刻起看得到这个场景里说的话，加入之前的看不到——要他知道之前的事，就在戏里让在场的人告诉他（ADR-0023）。仅 DM 可用。",
       { sceneId: z.string(), actor: z.string() },
       async (args) => {
         referee.addMember(sceneId(args.sceneId), actorId(args.actor));
@@ -267,7 +267,7 @@ export function dmTools(
     ),
     tool(
       "remove_member",
-      "AIDM 把一个角色移出场景（ADR-0005）：该场景的记录随即离开其地平线。仅 DM 可用。",
+      "AIDM 把一个角色移出场景（ADR-0005）：他从此刻起看不到这个场景里说的话，在场时看到的他仍然记得（ADR-0023）。仅 DM 可用。",
       { sceneId: z.string(), actor: z.string() },
       async (args) => {
         referee.removeMember(sceneId(args.sceneId), actorId(args.actor));

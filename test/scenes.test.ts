@@ -62,3 +62,56 @@ describe("SceneBook — visibility = scene membership (ADR-0005)", () => {
     expect(book.isMember(A, bob)).toBe(false);
   });
 });
+
+describe("#151 目击盖章 — a post is seen by who was there when it was recorded (ADR-0023)", () => {
+  test("someone who joins later doesn't see what was said before they arrived", () => {
+    const book = new SceneBook();
+    book.addMember(A, alice);
+    const before = post(A, alice, "地窖里有具尸体。");
+    book.record(before);
+
+    book.addMember(A, bob); // summoned mid-scene
+    const after = post(A, alice, "你来了，看看这个。");
+    book.record(after);
+
+    expect(book.horizon(bob)).toEqual([after]);
+    expect(book.horizon(alice)).toEqual([before, after]);
+  });
+
+  test("someone who leaves keeps what they witnessed, and misses what follows", () => {
+    const book = new SceneBook();
+    book.addMember(A, alice);
+    book.addMember(A, bob);
+    const together = post(A, alice, "我们一起看见了。");
+    book.record(together);
+
+    book.removeMember(A, bob);
+    const afterLeaving = post(A, alice, "他走了以后……");
+    book.record(afterLeaving);
+
+    expect(book.horizon(bob)).toEqual([together]);
+  });
+
+  test("the author witnesses their own post even when not a member", () => {
+    const book = new SceneBook();
+    const p = post(A, bob, "我从门外喊了一声。");
+    book.record(p);
+    expect(book.horizon(bob)).toEqual([p]);
+  });
+
+  test("witnesses are recorded with each post", () => {
+    const book = new SceneBook();
+    book.addMember(A, alice);
+    book.record(post(A, bob, "喂。"));
+    expect([...book.witnessesOf(0)].sort()).toEqual([alice, bob].sort());
+  });
+
+  test("a post recorded with explicit witnesses keeps them (restore path)", () => {
+    const book = new SceneBook();
+    book.addMember(A, alice);
+    book.addMember(A, bob);
+    const p = post(A, alice, "只有我在。");
+    book.record(p, [alice]);
+    expect(book.horizon(bob)).toEqual([]);
+  });
+});

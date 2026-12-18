@@ -386,3 +386,23 @@ describe("#54 检定硬请求地板（玩家显式请求 → pending intent → 
     expect(text).toContain("侦查");
   });
 });
+
+describe("#151 目击盖章 — a summoned key NPC doesn't know what came before (ADR-0023)", () => {
+  test("posts before the summon are not in the guest's horizon; the DM's cue to them is", async () => {
+    const butler = actorId("npc-butler");
+    const hero = actorId("human-hero");
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate: new FakeSubstrate(),
+      scenes: { [tavern]: [hero] },
+      presentActors: [hero],
+    });
+    await referee.narrate(tavern, "你们在管家的房间里找到了一封信。");
+
+    referee.summon(tavern, butler);
+    await referee.nominate(tavern, butler, "管家推门进来。");
+
+    const seen = referee.horizonOf(butler).map((p) => p.prose);
+    expect(seen).toEqual(["管家推门进来。"]);
+  });
+});

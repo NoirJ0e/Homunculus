@@ -5,7 +5,10 @@ import type { Post } from "../domain/post.js";
  * 场景簿 (SceneBook) — the canonical visibility state (ADR-0005).
  *
  * A scene's records are visible only to its members. An actor's knowledge
- * horizon is therefore the union of the scenes it belongs to — anti-metagaming
+ * horizon is the posts it WITNESSED: each post is stamped, when recorded, with
+ * who was in its scene at that moment (ADR-0023 #151) — so someone summoned
+ * mid-scene doesn't know what came before, and someone who leaves keeps what
+ * they saw. Anti-metagaming
  * falls out for free (a party-split group literally cannot see the other's
  * posts). Membership is mutated by the AIDM via tool calls and maintained here.
  *
@@ -15,6 +18,8 @@ import type { Post } from "../domain/post.js";
 export class SceneBook {
   private readonly members = new Map<SceneId, Set<ActorId>>();
   private readonly log: Post[] = [];
+  /** Parallel to `log`: who witnessed each post (#151). */
+  private readonly witnesses: ReadonlySet<ActorId>[] = [];
 
   addMember(scene: SceneId, actor: ActorId): void {
     let set = this.members.get(scene);
@@ -37,15 +42,22 @@ export class SceneBook {
     return this.members.get(scene) ?? new Set();
   }
 
-  /** Append a post to the global record under its own scene. */
-  record(post: Post): void {
+  /** Append a post to the global record under its own scene, stamped with
+   *  who is there now (plus its author). `witnesses` overrides the stamp — a
+   *  restore replaying what was saved. */
+  record(post: Post, witnesses?: readonly ActorId[]): void {
     this.log.push(post);
+    this.witnesses.push(new Set(witnesses ?? [...this.membersOf(post.sceneId), post.actorId]));
   }
 
-  /** Posts visible to an actor: those in scenes it currently belongs to,
-   *  in global order. */
+  /** Posts an actor witnessed, in global order. */
   horizon(actor: ActorId): Post[] {
-    return this.log.filter((p) => this.isMember(p.sceneId, actor));
+    return this.log.filter((_, i) => this.witnesses[i]!.has(actor));
+  }
+
+  /** Who witnessed the post at `index` in the full record. */
+  witnessesOf(index: number): ReadonlySet<ActorId> {
+    return this.witnesses[index] ?? new Set();
   }
 
   /** The full record — the omniscient (AIDM) view. */

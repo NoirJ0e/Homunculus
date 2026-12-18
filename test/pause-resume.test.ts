@@ -274,3 +274,36 @@ describe("#41 pause/resume — pure engine snapshot seam", () => {
     expect(substrate2.transcript[0]?.prose).toBe("我查看房间四周。");
   });
 });
+
+describe("#151 目击盖章 — witnesses survive pause/resume", () => {
+  test("a post's witnesses are captured and restored, so a later joiner still can't see it", async () => {
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate: new FakeSubstrate(),
+      scenes: { [tavern]: [alice] },
+    });
+    await referee.narrate(tavern, "只有爱丽丝在场。");
+    referee.addMember(tavern, bob);
+
+    const snap = JSON.parse(JSON.stringify(referee.snapshot()));
+    const restored = Referee.restore({ aidmId: aidm, substrate: new FakeSubstrate() }, snap);
+
+    expect(restored.horizonOf(bob)).toEqual([]);
+    expect(restored.horizonOf(alice)).toHaveLength(1);
+  });
+
+  test("an old snapshot (no witnesses) counts the restored members as having been there", () => {
+    const restored = Referee.restore(
+      { aidmId: aidm, substrate: new FakeSubstrate() },
+      {
+        aidmId: aidm,
+        sceneMembership: { [tavern]: [alice, bob] },
+        sceneLog: [{ sceneId: tavern, actorId: aidm, prose: "旧帖子。" }],
+        pendingChecks: [],
+        pauseState: null,
+      },
+    );
+    expect(restored.horizonOf(bob)).toHaveLength(1);
+    expect(restored.horizonOf(alice)).toHaveLength(1);
+  });
+});

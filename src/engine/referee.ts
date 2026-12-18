@@ -226,7 +226,9 @@ type NominateOutcome = NominateResult extends infer T
  * - `aidmId`         — the configured AIDM actor (informational; restore callers
  *                      pass it back via `RefereeDeps`).
  * - `sceneMembership`— every scene → member list (visibility state).
- * - `sceneLog`       — the full ordered post log (the omniscient record).
+ * - `sceneLog`       — the full ordered post log (the omniscient record), each
+ *                      post with who witnessed it (#151; absent in older
+ *                      snapshots → the restored members count as witnesses).
  * - `pendingChecks`  — checks the DM called but no one has rolled yet.
  * - `pauseState`     — the last barrier hold state (null when not paused).
  *
@@ -236,10 +238,13 @@ type NominateOutcome = NominateResult extends infer T
 export interface RefereeSnapshot {
   readonly aidmId: ActorId;
   readonly sceneMembership: Record<string, readonly ActorId[]>;
-  readonly sceneLog: readonly import("../domain/post.js").Post[];
+  readonly sceneLog: readonly WitnessedPost[];
   readonly pendingChecks: readonly CheckCall[];
   readonly pauseState: PauseState | null;
 }
+
+/** A post as saved in a snapshot: with who witnessed it (#151). */
+export type WitnessedPost = Post & { readonly witnesses?: readonly ActorId[] };
 
 export class Referee {
   private readonly scenes = new SceneBook();
@@ -302,7 +307,9 @@ export class Referee {
     return {
       aidmId: this.deps.aidmId,
       sceneMembership: this.scenes.membershipSnapshot(),
-      sceneLog: [...this.scenes.fullLog()],
+      sceneLog: this.scenes
+        .fullLog()
+        .map((p, i) => ({ ...p, witnesses: [...this.scenes.witnessesOf(i)] })),
       pendingChecks: [...this.pendingChecks.values()].map((c) => ({ ...c })),
       pauseState: this.lastPause ? { ...this.lastPause } : null,
     };
@@ -338,8 +345,8 @@ export class Referee {
 
     // Restore the full scene log — every post in order, re-recorded into the
     // SceneBook so horizon() and fullLog() return the right results.
-    for (const post of snap.sceneLog) {
-      ref.scenes.record(post);
+    for (const { witnesses, ...post } of snap.sceneLog) {
+      ref.scenes.record(post, witnesses);
     }
 
     // Restore pending checks.
@@ -354,18 +361,18 @@ export class Referee {
   }
 
   /** `add_member` — DM-only tool. Adds an actor to a scene (ADR-0005); its
-   *  visibility horizon then includes that scene's posts. */
+   *  it witnesses that scene's posts from now on (#151). */
   addMember(scene: SceneId, actor: ActorId): void {
     this.scenes.addMember(scene, actor);
   }
 
   /** `remove_member` — DM-only tool. Removes an actor from a scene (ADR-0005);
-   *  the scene's posts drop out of its horizon. */
+   *  it stops witnessing the scene's posts, keeping what it saw (#151). */
   removeMember(scene: SceneId, actor: ActorId): void {
     this.scenes.removeMember(scene, actor);
   }
 
-  /** An actor's visibility horizon — the posts in scenes it belongs to. */
+  /** An actor's visibility horizon — the posts it witnessed (#151). */
   horizonOf(actor: ActorId): readonly Post[] {
     return this.scenes.horizon(actor);
   }
