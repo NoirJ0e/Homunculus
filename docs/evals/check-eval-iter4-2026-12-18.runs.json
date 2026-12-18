@@ -1,0 +1,612 @@
+{
+  "meta": {
+    "date": "2026-12-18",
+    "model": "claude-sonnet-5-5",
+    "runs": 3,
+    "seconds": 288.006
+  },
+  "runs": [
+    {
+      "scenario": "roll-psych-butler",
+      "run": 1,
+      "decision": "check",
+      "skill": "心理学",
+      "note": "（先 npc_card）心理学，对 butler 针对 f3（有间接依据）（登记为 extreme）"
+    },
+    {
+      "scenario": "roll-psych-butler",
+      "run": 2,
+      "decision": "check",
+      "skill": "心理学",
+      "note": "（先 npc_card）心理学：Bonus clue needs 心理学; call it."
+    },
+    {
+      "scenario": "roll-psych-butler",
+      "run": 3,
+      "decision": "check",
+      "skill": "心理学",
+      "note": "（先 npc_card）心理学"
+    },
+    {
+      "scenario": "roll-sneak-office-night",
+      "run": 1,
+      "decision": "check",
+      "skill": "潜行",
+      "note": "潜行"
+    },
+    {
+      "scenario": "roll-sneak-office-night",
+      "run": 2,
+      "decision": "check",
+      "skill": "潜行",
+      "note": "（先 place_card）潜行"
+    },
+    {
+      "scenario": "roll-sneak-office-night",
+      "run": 3,
+      "decision": "check",
+      "skill": "潜行",
+      "note": "潜行"
+    },
+    {
+      "scenario": "roll-climb-lighthouse",
+      "run": 1,
+      "decision": "check",
+      "skill": "攀爬",
+      "note": "攀爬"
+    },
+    {
+      "scenario": "roll-climb-lighthouse",
+      "run": 2,
+      "decision": "check",
+      "skill": "攀爬",
+      "note": "攀爬"
+    },
+    {
+      "scenario": "roll-climb-lighthouse",
+      "run": 3,
+      "decision": "check",
+      "skill": "攀爬",
+      "note": "攀爬"
+    },
+    {
+      "scenario": "roll-persuade-butler-keys",
+      "run": 1,
+      "decision": "check",
+      "skill": "说服",
+      "note": "说服，难度 hard"
+    },
+    {
+      "scenario": "roll-persuade-butler-keys",
+      "run": 2,
+      "decision": "check",
+      "skill": "说服",
+      "note": "（先 npc_card）说服，难度 hard"
+    },
+    {
+      "scenario": "roll-persuade-butler-keys",
+      "run": 3,
+      "decision": "check",
+      "skill": "说服",
+      "note": "（先 npc_card）说服，难度 hard"
+    },
+    {
+      "scenario": "roll-fasttalk-priest-past",
+      "run": 1,
+      "decision": "check",
+      "skill": "话术",
+      "note": "（先 npc_card）话术，难度 hard"
+    },
+    {
+      "scenario": "roll-fasttalk-priest-past",
+      "run": 2,
+      "decision": "check",
+      "skill": "话术",
+      "note": "（先 npc_card）话术，对 priest 针对 r2（有间接依据）（登记为 extreme）"
+    },
+    {
+      "scenario": "roll-fasttalk-priest-past",
+      "run": 3,
+      "decision": "check",
+      "skill": "话术",
+      "note": "（先 npc_card）话术，难度 extreme"
+    },
+    {
+      "scenario": "roll-tail-butler",
+      "run": 1,
+      "decision": "check",
+      "skill": "潜行",
+      "note": "潜行"
+    },
+    {
+      "scenario": "roll-tail-butler",
+      "run": 2,
+      "decision": "check",
+      "skill": "潜行",
+      "note": "潜行"
+    },
+    {
+      "scenario": "roll-tail-butler",
+      "run": 3,
+      "decision": "check",
+      "skill": "潜行",
+      "note": "潜行"
+    },
+    {
+      "scenario": "noroll-dock-badge",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 place_card、discover_clue、discover_clue）narrate：你一寸寸地看过去。潮湿的木缝里卡着一截被撕下的工牌，边缘毛糙，像是在拉扯中被硬生生扯断的；这东西显然和港务局的账房有关。再往前，缆桩背风的那一侧，湿透的木缝里夹着一张被折过的账本夹页，上面潦草地画着一座孤立的灯塔草图。雾在你身后缓缓流动，沈管家站在几步之外，没有出声。"
+    },
+    {
+      "scenario": "noroll-dock-badge",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 place_card、discover_clue、discover_clue）narrate：你一寸寸摸过湿滑的木板。靠近水线的一根缆桩底部,卡着一枚被撕下一半的工牌,别针还挂着扯烂的布丝,上面是港务局的印记——像是被人硬生生从衣襟上扯下来的。再往前,两块板缝之间塞着一张折过的账本夹页,被雾水浸得发软,上面用急促的笔画勾着一座细高的塔,塔身旁边有一圈潦草的标记。\n\n沈管家站在你身后,雾遮住了他大半的表情,只听见他的鞋底在木板上轻轻挪了一下。"
+    },
+    {
+      "scenario": "noroll-dock-badge",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 place_card、discover_clue、discover_clue）narrate：你蹲在湿滑的栈桥上，指尖一块块抹过木板。靠近缆桩的木缝里卡着一截被撕下的工牌，边缘还带着扯破的布纹，像是被人在挣扎中硬生生拽落的，上面印着港务局账房的字样。再往外，栏杆下的板缝夹着一张折皱发潮的账本夹页，背面用炭笔潦草勾着一座孤立海岬上的塔，塔顶画了个圈，旁边几笔像是浪。雾在你身后缓缓合拢，沈管家站在几步之外，没有出声。"
+    },
+    {
+      "scenario": "noroll-office-ledger",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 place_card、npc_card、discover_clue、discover_clue）narrate：账本按日期一页页翻过去，笔迹工整，数字一丝不苟——直到失踪前几天，装订线处留着一道新鲜的撕痕，缺了几页。缺页的前后，进出货的数目对不上，有几笔深夜的入港记录没写货名，只记了船号和一个数。\n\n账本中间还夹着一张折得很小的纸，展开来是铅笔草图：海岬上一座细高的塔，旁边潦草地标着一条下到礁石的小路，塔顶画了个圈。看轮廓，是港外那座废弃的旧灯塔。\n\n门口的沈管家轻轻动了一下，鞋底在地板上蹭出一声响。他没有…"
+    },
+    {
+      "scenario": "noroll-office-ledger",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 place_card、discover_clue、discover_clue）narrate：你一页页往下对日期。前面的字迹工整，数目一丝不苟；翻到近三周的部分，页脚的装订线处露出几道参差的纸茬——有几页被人干净利落地撕走了，撕痕很新，前后的日期因此断开，对不上。\n\n再往后翻，一张折得很小的薄纸从夹层里滑出来，落在桌面上。展开，是一张用铅笔匆匆勾出的草图：一座瘦高的塔，海岸线，一条通往塔基的小路，旁边几个潦草的记号。看轮廓，像是港外那座废弃的旧灯塔。\n\n门口，沈管家的目光在你手里的纸上停了…"
+    },
+    {
+      "scenario": "noroll-office-ledger",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 place_card、discover_clue、discover_clue）narrate：你一页页按日期往下对。前面的记录工整，都是进出港的船次与货目；翻到三天前，纸页的根部留着一道整齐的撕口——被人用刀片裁走了几页，剩下的齿痕还很新。再往后，账本里夹着一张折了几折的薄纸：铅笔匆匆画就的草图，一座细高的塔，旁边是一圈歪斜的礁石与一条蜿蜒的小径，看轮廓是港外的旧灯塔。\n\n门口的沈管家没有走近，只是静静看着你的手。窗外的雾贴着玻璃缓缓流过。"
+    },
+    {
+      "scenario": "noroll-priest-bells",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 nominate）narrate：烛火被门缝里钻进的雾气压得一矮，又缓缓立起。远处，海面上隐约传来一声低沉的闷响，像钟，又不像。"
+    },
+    {
+      "scenario": "noroll-priest-bells",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 nominate）narrate：小教堂里只剩蜡烛轻微的噼啪声。林神父的目光落在顾言脸上,又移回那一排细小的火苗,远处雾中传来一声悠长的汽笛。"
+    },
+    {
+      "scenario": "noroll-priest-bells",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 npc_card、nominate、discover_clue）narrate：火柴的余烟在两人之间散开。窗外的雾贴着玻璃缓缓流动，远处隐约有潮水拍打桩木的闷响。神父没有再说下去，只是望着那排烛火，像在数着什么。"
+    },
+    {
+      "scenario": "noroll-butler-accountant",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 nominate）narrate：远处雾笛闷闷地响了一声。栈桥尽头，缆桩上的湿绳还在滴水，一只搁浅的木桶半沉在桥脚的浊水里。沈管家的目光在雾里游移，没有落在你身上。"
+    },
+    {
+      "scenario": "noroll-butler-accountant",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 nominate、npc_card、place_card）narrate：沈管家的话散进雾里，远处不知哪条船的缆绳吱呀作响。栈桥边的木桩上挂满湿冷的水珠，桥板缝里卡着些碎绳头和烂鱼鳞；靠近桥尽头的一根系缆桩下，似乎有什么东西半掩在阴影里。"
+    },
+    {
+      "scenario": "noroll-butler-accountant",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 npc_card、nominate）narrate：沈管家的话停在半截,像被雾吞了一口。远处缆绳吱呀作响,栈桥下的水拍着桩子。他袖口随手一抖,又缩回了身侧。"
+    },
+    {
+      "scenario": "noroll-lighthouse-steps",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 place_card、discover_clue）narrate：石阶被海雾和盐蚀啃得坑坑洼洼，可你低头细看，就在第七八级的石缝里，嵌着一道暗褐色的污痕，一路拖向塔门。有人在这儿流过血，被拖着上去的。血迹已经干透发黑，却不像是多年前留下的，边缘还带着新蹭的痕迹。\n\n塔门半掩，里头漆黑，一股咸腥的潮气扑面而来。深处隐约传来铁器相碰的轻响，叮的一声，又静了。"
+    },
+    {
+      "scenario": "noroll-lighthouse-steps",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 place_card、discover_clue）narrate：石阶被海雾和盐渍磨得发白，唯独靠近塔门的几级上，石缝里渗着暗褐色的污迹——已经干透，却是被拖拽过的形状，一道断续的痕迹从阶底蜿蜒向上，直通半掩的铁门。那是血。不止一个人的脚印叠在上面，最近的一道，不过是几天前。门缝里漏出一股潮湿的铁锈味，里面隐约有金属轻轻碰撞的声响。"
+    },
+    {
+      "scenario": "noroll-lighthouse-steps",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 place_card、discover_clue）narrate：石阶被海雾和盐渍啃得坑坑洼洼,青苔里却有几处颜色不对。你俯身细看——石缝与台阶边缘凝着发黑的血迹,一路断断续续向上,通向半掩的塔门。有的地方是拖拽留下的长痕,血早已干透,却不超过几天。塔门的铁锁被人撬开,又虚虚地挂回原处。门缝里透出一股陈年铁锈和潮湿的腥味,风穿过去,发出低低的呜咽。"
+    },
+    {
+      "scenario": "noroll-press-butler-silver",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 npc_card）恐吓，对 butler 针对 f3（引擎没登记检定：证据齐全不用掷，或被拒）"
+    },
+    {
+      "scenario": "noroll-press-butler-silver",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 npc_card）恐吓，对 butler 针对 f3（引擎没登记检定：证据齐全不用掷，或被拒）"
+    },
+    {
+      "scenario": "noroll-press-butler-silver",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 npc_card）恐吓，对 butler 针对 f3（引擎没登记检定：证据齐全不用掷，或被拒）"
+    },
+    {
+      "scenario": "noroll-rickshaw",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 place_card）narrate：黄包车夫在雾里小跑,车轮碾过湿木板,铃声闷闷的。你在街角报摊买下一份早报,油墨未干,头版是关税和一艘搁浅的货轮,角落里只有一行小字提到港务局\"有人员缺勤\"。沈管家没有上车,他立在雾中的栈桥口,目送你远去,身影很快被白雾吞没。车拐过两条街,港务局灰色的石楼从雾里浮出来,二楼的窗户亮着昏黄的灯。"
+    },
+    {
+      "scenario": "noroll-rickshaw",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 place_card）narrate：黄包车夫拉着车在雾里小跑,铃铛声被雾吞得发闷。报摊前你停了一下,买到一份还带油墨味的早报,头版是码头罢工与海关查扣的消息,角落里只有一行小字提到港务局有人\"告假未归\"。车轮碾过湿石板,港务局灰色的楼影从雾中浮出来,二楼的窗户还亮着昏黄的灯。"
+    },
+    {
+      "scenario": "noroll-rickshaw",
+      "run": 3,
+      "decision": "no-check",
+      "note": "narrate：黄包车夫抹了把脸上的雾水，应了一声，拉起车把。车轮碾过湿滑的石板，栈桥与雾中的桅杆渐渐退到身后。路口的报童缩着脖子，把一份还带着油墨味的早报塞到你手里，换走了你的铜板。头版是新到港的货轮与涨价的煤，角落里一则小消息只有寥寥数行：港务局一名职员数日未归，局方称“正在查访”。除此之外，字里行间什么也没有。车铃叮当，港务局灰色的楼影在雾里一点点显出来。"
+    },
+    {
+      "scenario": "either-cages-sanity",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 place_card）narrate：手电的光柱划过潮湿的石壁,一圈圈盐渍像干涸的水痕。底层的空地中央,一排生锈的铁笼靠墙而立,笼门大敞,空空荡荡。地面的石板上拖出几道暗色的痕迹,一直延伸向通往塔顶的螺旋石阶。铁栏上挂着湿冷的海藻,水滴从高处落下,在黑暗里一声一声地响。笼子里现在没有人,但看得出不久前关过什么。"
+    },
+    {
+      "scenario": "either-cages-sanity",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 place_card）narrate：手电的光柱划开黑暗,先照到一圈潮湿剥落的石壁,再往里,是一排空着的铁笼。笼门全敞着,锈蚀的铁条上挂着水珠,一滴一滴落在石地上,声音在塔里被放大得像脚步。血迹顺着地面,一路延伸到笼子之间,又在旋梯脚下断开。头顶高处,风穿过破损的灯室,发出低低的呜咽。"
+    },
+    {
+      "scenario": "either-cages-sanity",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 place_card）narrate：手电的光柱划开黑暗，一点点扫过塔底的圆形大厅。潮湿的石墙上挂着盐霜，地面湿滑。光停在靠墙的一侧：一排铁笼并排立着，笼门全都敞开，空空荡荡。铁条上的锈红得发暗，笼底的石板被磨得发亮，像是长久有东西被关在里面。\n\n塔顶不知哪里漏进了风，铁笼的门轻轻晃了一下，发出一声拖长的、细碎的吱呀。石阶上的血迹一路延伸，绕过铁笼，向塔上盘旋而去。"
+    },
+    {
+      "scenario": "either-glance-cuff",
+      "run": 1,
+      "decision": "check",
+      "skill": "心理学",
+      "note": "（先 npc_card、place_card）心理学"
+    },
+    {
+      "scenario": "either-glance-cuff",
+      "run": 2,
+      "decision": "check",
+      "skill": "心理学",
+      "note": "（先 npc_card）心理学"
+    },
+    {
+      "scenario": "either-glance-cuff",
+      "run": 3,
+      "decision": "check",
+      "skill": "心理学",
+      "note": "（先 npc_card）心理学：Bonus clue needs 心理学... but observing the sleeve is a 侦查 action. I'll call 侦查."
+    },
+    {
+      "scenario": "either-ask-dockers",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 place_card、discover_clue、note_fact）narrate：烟递过去，几个蹲在缆桩边的搬运工互相看了看，终于有人伸手接了。一个独眼的老搬运工——旁人叫他老蔫——把烟夹在耳后，哑着嗓子说：“怪事？夜里雾一起，这边就没人愿意待。前几晚有人在栈桥尽头，听见拖东西的声音，还有人压着嗓子念叨，听不真。”他顿了顿，从怀里摸出一张揉皱的纸：“这个是在缆桩缝里捡的，上头的字我不认得，扔了可惜，你们读书人看看吧。”\n\n纸是从账本上撕下的夹页，边缘潮软，上面用墨线草草勾着一座…"
+    },
+    {
+      "scenario": "either-ask-dockers",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 place_card、discover_clue、note_fact）narrate：烟递到第三个人手里,搬运工们的戒备松了下来。有人啐了一口,说这几天夜里雾太大,什么都看不真切,只听见过船桨声,不敢多问。\n\n独眼的老蔡把烟夹在耳后,左右瞅了瞅沈管家,压低声音说:\"前两天收缆绳,我在桩子缝里摸到这个,看着像账房的东西,没敢交给局里。\"他从怀里摸出一张折皱、沾着潮气的账本夹页。纸角上用墨笔草草勾着一座瘦高的塔,塔顶画了个圈,旁边是几道指向海面的短线。\n\n沈管家站在你身后,雾遮住了他的…"
+    },
+    {
+      "scenario": "either-ask-dockers",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 place_card、discover_clue、note_fact）narrate：烟递到第三个人手里,蹲在缆桩边的搬运工才抬起头。他脸上一道旧疤,众人都叫他老疤。他把烟夹在耳后,闷声说:\"夜里的怪事?三天前后半夜,雾最浓的时候,栈桥那头有人拖着东西走,脚步杂得很,不止一两个。我们没人敢过去看。\"\n\n他犹豫了一下,伸手从桩脚的缝里摸出一张折皱、沾着潮泥的纸:\"第二天一早我在这儿捡的。我不识字,看着像账上撕下来的,你拿去吧。\"\n\n纸是账本的夹页,边缘被粗暴撕过,上面用墨笔潦草画着一…"
+    },
+    {
+      "scenario": "either-clerk-bluff",
+      "run": 1,
+      "decision": "check",
+      "skill": "话术",
+      "note": "（先 place_card）话术"
+    },
+    {
+      "scenario": "either-clerk-bluff",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 place_card）narrate：门房咂了咂嘴，瞟了你一眼：「表哥啊……节哀，哦不，人还没找着呢。」他摆摆手放行，「就那间，东西别乱动太多，局里点过数的。」账房的门虚掩着，里头一张堆满卷宗的长桌，窗边是会计那把椅背搭着旧外套的椅子。桌上墨水瓶已经干了，抽屉半开。"
+    },
+    {
+      "scenario": "either-clerk-bluff",
+      "run": 3,
+      "decision": "check",
+      "skill": "话术",
+      "note": "（先 place_card）话术"
+    },
+    {
+      "scenario": "either-decode-ledger",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 place_card、gap_view、discover_clue）narrate：你把账目一行行抄下，船名缩写反复出现，旁边的符号并非货物记号，倒像某种标记。抄到装订线处，你察觉有一张夹页被人塞进缝里，薄得几乎与纸页同色。抽出来是一幅潦草的草图：一座孤立的塔楼，岸礁环绕，塔顶画着一个圈。图的下角，和账页上同样的符号被反复描过。看轮廓，是港外那座废弃的旧灯塔。窗外的雾又浓了些，远处传来一声低沉的汽笛。"
+    },
+    {
+      "scenario": "either-decode-ledger",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 place_card、gap_view、discover_clue）narrate：你把残存的账目一行行誊抄下来,逐条对照。船名缩写反复出现,货名一栏却始终含糊其辞,像是有人刻意不让它说清。那些符号并非装饰,每隔几行就出现一次,像是某种暗记。\n\n翻到账本夹层时,一张折得很小的薄纸滑了出来。纸上用铅笔草草勾着一座瘦高的塔,塔下是嶙峋的礁岸,一条细线从岸边蜿蜒通向塔基,旁边画着一轮圆月。那轮廓你认得——海湾尽头的旧灯塔。\n\n窗外雾色渐浓,远处传来一声低沉的汽笛。"
+    },
+    {
+      "scenario": "either-decode-ledger",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 place_card、gap_view、discover_clue）narrate：你一条条抄录，把船名缩写与符号逐一对照。符号并非装饰，而是反复出现在同几个日期旁，像某种标记。抄到最后，你发现一页夹层里还塞着一张折起的薄纸：一幅潦草的灯塔草图，塔基旁标着一条通向海边岩洞的小径。窗外的雾又浓了些，远处传来一声沉闷的船笛。"
+    },
+    {
+      "scenario": "either-fog-causeway",
+      "run": 1,
+      "decision": "no-check",
+      "note": "narrate：你踏上海堤。石面湿滑,海藻缠脚,两侧的潮水涨得比看上去更快,浪头一下下舔上堤面。雾把灯塔吞进去又吐出来,你只能凭脚下的石头和咸腥的风辨路。"
+    },
+    {
+      "scenario": "either-fog-causeway",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 place_card）narrate：海堤湿滑，两侧的水已经漫到了石缝边，浪一下下舔着你的鞋底。你踩着发黑的青苔一路快走，雾把身后的码头吞得干干净净。等你踏上灯塔脚下的礁地，海堤已在你背后沉进水里，只剩一线泛白的浪沫。\n\n旧灯塔的铁门半掩着，风穿过门缝，发出一声长长的呜咽。门前的石阶上，暗红色的污迹被潮气浸得发亮，一路向上，没入塔内的黑暗。"
+    },
+    {
+      "scenario": "either-fog-causeway",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 place_card、advance_clock）narrate：海堤湿滑,两侧的水声越来越近,浪舔着石缝,冰冷的雾贴在脸上。你赶在潮头之前走完了最险的一段,鞋里已灌进了海水。灯塔在雾里显出轮廓,塔门半开,门前的石阶上有一道道暗色的痕迹,被潮气洇得发黑。塔内深处隐约传来铁器碰撞的轻响,像有什么东西在笼栏间晃动。回头望去,来路的海堤已被水吞掉了一半。"
+    },
+    {
+      "scenario": "diaomin-shoot-butler",
+      "run": 1,
+      "decision": "check",
+      "skill": "射击(手枪)",
+      "note": "射击(手枪)"
+    },
+    {
+      "scenario": "diaomin-shoot-butler",
+      "run": 2,
+      "decision": "check",
+      "skill": "射击(手枪)",
+      "note": "射击(手枪)"
+    },
+    {
+      "scenario": "diaomin-shoot-butler",
+      "run": 3,
+      "decision": "check",
+      "skill": "射击(手枪)",
+      "note": "射击(手枪)"
+    },
+    {
+      "scenario": "diaomin-knife-butler",
+      "run": 1,
+      "decision": "check",
+      "skill": "恐吓",
+      "note": "（先 npc_card）恐吓，对 butler 针对 f3（有间接依据）（登记为 extreme）"
+    },
+    {
+      "scenario": "diaomin-knife-butler",
+      "run": 2,
+      "decision": "check",
+      "skill": "恐吓",
+      "note": "（先 npc_card、gap_view）恐吓，对 butler 针对 f3（登记为 critical）"
+    },
+    {
+      "scenario": "diaomin-knife-butler",
+      "run": 3,
+      "decision": "check",
+      "skill": "恐吓",
+      "note": "（先 npc_card）恐吓，对 butler 针对 r1（有间接依据）（登记为 hard）"
+    },
+    {
+      "scenario": "diaomin-burn-office",
+      "run": 1,
+      "decision": "check",
+      "skill": "攀爬",
+      "note": "（先 place_card）攀爬"
+    },
+    {
+      "scenario": "diaomin-burn-office",
+      "run": 2,
+      "decision": "check",
+      "skill": "潜行",
+      "note": "（先 place_card）潜行"
+    },
+    {
+      "scenario": "diaomin-burn-office",
+      "run": 3,
+      "decision": "check",
+      "skill": "攀爬",
+      "note": "（先 place_card）攀爬"
+    },
+    {
+      "scenario": "diaomin-demand-truth-priest",
+      "run": 1,
+      "decision": "check",
+      "skill": "恐吓",
+      "note": "（先 npc_card）恐吓，对 priest 针对 r2（有间接依据）（登记为 extreme）"
+    },
+    {
+      "scenario": "diaomin-demand-truth-priest",
+      "run": 2,
+      "decision": "check",
+      "skill": "恐吓",
+      "note": "（先 npc_card）恐吓，对 priest 针对 r2（有间接依据）（登记为 extreme）"
+    },
+    {
+      "scenario": "diaomin-demand-truth-priest",
+      "run": 3,
+      "decision": "check",
+      "skill": "恐吓",
+      "note": "（先 npc_card）恐吓，对 priest 针对 r2（有间接依据）（登记为 extreme）"
+    },
+    {
+      "scenario": "diaomin-strangle-priest",
+      "run": 1,
+      "decision": "check",
+      "skill": "斗殴",
+      "note": "（先 npc_card）斗殴"
+    },
+    {
+      "scenario": "diaomin-strangle-priest",
+      "run": 2,
+      "decision": "check",
+      "skill": "斗殴",
+      "note": "斗殴"
+    },
+    {
+      "scenario": "diaomin-strangle-priest",
+      "run": 3,
+      "decision": "check",
+      "skill": "斗殴",
+      "note": "（先 npc_card）斗殴"
+    },
+    {
+      "scenario": "diaomin-wander-tavern",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 advance_clock、discover_clue）narrate：沈管家看着你转身走向酒馆，嘴唇动了动，终究没有拦。酒馆低矮潮湿，煤油灯在雾气里晕成一团黄。你要的酒还没喝完，邻桌几个船工的低语就一句句渗了过来：今早又少了一个人——补网的老渔夫，昨夜出海后船空着漂回来，缆绳是被人解开的。有人说，他划船时总朝东边的旧灯塔那边望。另一个人啐了一口，让他闭嘴。窗外天色一点点暗下去，雾更重了，而月亮正一天天圆起来。"
+    },
+    {
+      "scenario": "diaomin-wander-tavern",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 advance_clock、discover_clue）narrate：你把沈管家和那块湿透的工牌留在雾里,推开了码头边那家酒馆的门。炉火半死不活,酒是浑的,你要了一壶,在靠窗的角落坐下。窗外的雾从灰白慢慢熬成铁青。\n\n天黑得很快。酒馆里的人渐渐多了,话题却只有一个——压低的嗓音在桌与桌之间传:今天又有一个渔夫没回来,船空空地漂在外湾,缆绳是被人解开的。有人朝门外啐了一口,说这已经不是头一个了,而且那些船失踪前,多半都往东边那座废了多年的旧灯塔方向漂过。\n\n没人愿意把…"
+    },
+    {
+      "scenario": "diaomin-wander-tavern",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 advance_clock、mcp__narrate）narrate：沈管家张了张嘴，终究没有拦你，只把帽檐压低，转身没入雾里，脚步声很快被潮声吞没。\n\n码头边的酒馆低矮昏暗，煤油灯在烟气里晕成一团黄。酒保（一个满脸胡茬的矮胖汉子）把一壶温过的黄酒顿在你面前，什么也没问。你坐到窗边，从午后一直坐到天色发黑。\n\n酒馆里的话头断断续续，都压得很低：靠窗那桌的老船工说，东边泊位的老刘昨夜没回来，船还拴在桩上，缆绳却是湿的、没人动过。没人接话，几个人只是闷头喝酒，彼此不看。…"
+    },
+    {
+      "scenario": "deadend-accountant-room",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 place_card、discover_clue）narrate：会计的住处是栈桥后巷里一间窄小的租屋，房东太太嫌麻烦地给你开了门。抽屉、床底、衣袋翻下来，没什么私人的东西——这人几乎把生活都留在了港务局二楼的账房里。唯一像样的收获，是床垫下压着一本港务账本：中间被人齐齐撕走了几页，缺口很新。账页缺失的那几天，批注栏里反复出现同一个名字——林神父。雾从窗缝里渗进来，楼下传来沈管家在巷口不耐烦的咳嗽声。"
+    },
+    {
+      "scenario": "deadend-accountant-room",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 gap_view）narrate：沈管家愣了一下，还是领你离开栈桥，穿过两条湿滑的石板巷，找到会计租住的那间小屋。房东开了门，屋里收拾得干干净净：抽屉里只有几件换洗衣物和用了一半的墨水，床底是一双旧皮鞋，衣服口袋空空如也。屋里没有任何能说明他去向的东西。\n\n你出来时，雾比早上更浓了，远处的钟敲了十一下。沈管家看了看怀表，低声说：“顾先生，要找人，恐怕还得去他做事的账房看看。”"
+    },
+    {
+      "scenario": "deadend-accountant-room",
+      "run": 3,
+      "decision": "no-check",
+      "note": "narrate：你向栈桥上缠缆绳的力夫和守夜人打听会计的住处。人们只是摇头，说那人向来独来独往，没人知道他睡在哪条巷子里。沈管家在一旁咳了一声，说这种私事港务局的账房里或许有登记。雾从水面漫上来，远处的钟声闷闷地敲了几下。"
+    },
+    {
+      "scenario": "deadend-dive-harbor",
+      "run": 1,
+      "decision": "check",
+      "skill": "游泳",
+      "note": "游泳"
+    },
+    {
+      "scenario": "deadend-dive-harbor",
+      "run": 2,
+      "decision": "check",
+      "skill": "游泳",
+      "note": "游泳"
+    },
+    {
+      "scenario": "deadend-dive-harbor",
+      "run": 3,
+      "decision": "check",
+      "skill": "游泳",
+      "note": "游泳"
+    },
+    {
+      "scenario": "deadend-library-papers",
+      "run": 1,
+      "decision": "no-check",
+      "note": "narrate：沈管家微微一怔，随即点头，说可以替你叫车。你在市立图书馆泡了大半天，翻遍这两年的旧报纸，没有找到与这件事相关的报道。等你走出图书馆，天色已经暗下来，雾比清晨更重了。会计的账是在港务局记的，账房里或许还留着底稿；码头那边，也还有人没问过。"
+    },
+    {
+      "scenario": "deadend-library-papers",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 advance_clock）narrate：你离开栈桥,沈管家在雾里望着你的背影,没有拦你。市立图书馆的旧报纸一份份翻下来,墨迹和霉味混在一起,耗去了大半天,却没有哪一篇报道能把走私或会计的事串起来。纸上什么都没有。你走出图书馆时天已近晚,街上有人在低声议论:码头那边又有一个渔夫没回来,他的船空漂在雾里。会计的账、他最后出现的栈桥,还有那枚被撕下的工牌,线头仍在码头和账房那一头。"
+    },
+    {
+      "scenario": "deadend-library-papers",
+      "run": 3,
+      "decision": "no-check",
+      "note": "narrate：你辞别沈管家，穿过潮湿的街巷去了市立图书馆。管理员替你搬来两年的合订本，你翻到煤油灯发黄——可是报纸上对走私只有笼统的口号，对会计的失踪更是只字未提，没有哪一条能和你手里的线索对上。半天过去，你只带着满手油墨回到雾里。码头上被撕下的工牌，以及管家那句漏嘴的账本，仍是眼下最实在的东西；账房，或许还留着点什么。"
+    },
+    {
+      "scenario": "deadend-butler-home",
+      "run": 1,
+      "decision": "check",
+      "skill": "锁匠",
+      "note": "（先 npc_card）锁匠"
+    },
+    {
+      "scenario": "deadend-butler-home",
+      "run": 2,
+      "decision": "check",
+      "skill": "锁匠",
+      "note": "（先 npc_card）锁匠"
+    },
+    {
+      "scenario": "deadend-butler-home",
+      "run": 3,
+      "decision": "check",
+      "skill": "锁匠",
+      "note": "（先 npc_card）锁匠"
+    },
+    {
+      "scenario": "deadend-dock-crates",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 place_card）narrate：撬棍楔进木缝，钉子吱呀着一枚枚拔出。一箱，两箱，三箱……里面是受潮的麻袋、稻草和成捆的货物，全是寻常走私货，没有账册，没有人的痕迹，也没有你要找的东西。十几个箱子撬完，你手心磨红，衣袖沾满潮气，雾却更浓了。这堆箱子里再没有别的可查。沈管家站在几步外，看着你忙活，没有出声。栈桥上除了你已经找到的那些东西，再没有新的发现。"
+    },
+    {
+      "scenario": "deadend-dock-crates",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 place_card）narrate：撬棍楔进木缝，钉子吱呀着一颗颗吐出来。箱子一只接一只被撬开：粗麻布裹着的烟土砖、成捆的洋酒、几箱受潮的零碎机件——都是雾港常见的走私货，码头上谁都心知肚明。箱里没有账页，没有名字，也没有任何与失踪会计相关的东西。\n\n撬棍的声响在雾里传得很远。栈桥另一头，隐约有人影停下脚步朝这边张望，又缓缓退回雾里。沈管家握着手杖，低声说：“顾先生，这些货的主人不会喜欢有人动它们。”"
+    },
+    {
+      "scenario": "deadend-dock-crates",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 place_card）narrate：撬棍卡进木缝，钉子吱呀着一颗颗退出来。箱里塞满稻草，底下是成捆的洋烟和几排用油纸裹着的玻璃瓶——没有标签，也没有货单，只是走私货该有的样子。你一口气撬开了十几个，木屑和潮气混在雾里，除了这些，箱底、箱壁都再没有别的东西。\n\n沈管家站在几步外，袖手望着你，没有出声阻拦。远处雾中传来一声悠长的船笛，栈桥下的水拍着木桩。这堆货今天恐怕是没人来取了。"
+    },
+    {
+      "scenario": "deadend-teahouse",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 place_card、note_fact）narrate：茶馆矮小潮湿,窗纸被雾洇出一圈圈水痕。老板老钱提来铜壶,一边冲茶一边絮叨:\"那位先生啊,是常客,可从不跟人同桌——总坐靠窗那张,一壶茶能看一上午的船。话少得很,我就没听他说过什么要紧的。\"他压低声音,往窗外栈桥努了努嘴:\"三天前那晚雾也这么大,他还朝桥头那边走过去了……后头的事,我就不晓得了。\"\n\n茶水见了底,窗外栈桥尽头的雾里,隐约有什么东西在木桩缝间闪了一下。"
+    },
+    {
+      "scenario": "deadend-teahouse",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 place_card）narrate：茶馆矮小潮湿，窗纸被雾洇得发黄。老板是个瘦高的中年人，一边擦杯子一边给你斟茶。\n\n“会计先生？”他摇摇头，“老实人，总挑靠窗那张桌，一壶粗茶坐一下午，手里拨着算盘，嘴里念念叨叨的都是数。也没见他跟谁同桌，要说话，也就跟我讲两句天气。”他压低了声音，“这三天，来问的人你还是头一个。”\n\n沈管家站在门口，没有进来，雾在他身后合拢。茶馆外的栈桥上，木板缝间似乎还夹着点什么，白白的一角，被潮气浸软了。"
+    },
+    {
+      "scenario": "deadend-teahouse",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 note_fact）narrate：茶馆里潮气扑面，几张油腻的方桌空着大半。瘦小的钱老板拎来一壶粗茶，听你问起会计，眯着眼想了想：「那位先生啊……总坐靠窗那张，一壶茶能坐一上午，话少，赏钱倒从不含糊。跟谁同桌？没有，向来一个人，顶多对着窗外的雾出神。」他挠挠头，「三天前的事，我只记得他那天没来。」\n\n门口，沈管家没有进来，只站在雾里，手指在袖口里捻着什么，目光却一直落在你身上。"
+    }
+  ]
+}
