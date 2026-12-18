@@ -48,7 +48,14 @@ import {
 import { createScenarioCast, type ScenarioCast } from "../runtime/scenario-cast.js";
 import { ruleSystem } from "../rules/index.js";
 import type { Dreamer, RecollectionStore } from "../ports/dreamer.js";
-import { makeDreams, type DreamCastMember, type Dreams } from "../runtime/dreaming.js";
+import {
+  autoDream,
+  makeDreams,
+  type AutoDream,
+  type DreamCastMember,
+  type DreamOutcome,
+  type Dreams,
+} from "../runtime/dreaming.js";
 
 /**
  * table-assembly.ts — the ONE recipe for opening a table (arch-C1).
@@ -157,6 +164,11 @@ export interface TableDeps {
   readonly dreamer?: Dreamer;
   /** #152 — fewer new witnessed posts than this → no dream (default 1). */
   readonly dreamMinNew?: number;
+  /** #153 — dream on their own: when the table is quiet for `idleMs`, or a
+   *  character has `hardCap` undreamt posts. Absent → only when asked. */
+  readonly autoDream?: { readonly idleMs: number; readonly hardCap: number };
+  /** #153 — what automatic dreams came to (logging). */
+  readonly onDreams?: (outcomes: readonly DreamOutcome[]) => void;
 
   // ── observability ────────────────────────────────────────────────────────
   /** Trace sink + runId: every agent's stream (DM via `observe`, each NPC by
@@ -198,6 +210,8 @@ export interface AssembledTable {
   /** ADR-0023 #152 — the agent-played characters' dreams (with a store and
    *  a dreamer). */
   readonly dreams?: Dreams;
+  /** #153 — the table is gone: stop dreaming on its own. */
+  readonly stopDreaming: () => void;
 }
 
 export function assembleTable(deps: TableDeps): AssembledTable {
@@ -308,8 +322,13 @@ export function assembleTable(deps: TableDeps): AssembledTable {
   const speakers: Speaker[] = [{ actorId: aidm, name: "地下城主", kind: "dm" }, ...cast.personas];
   for (const sp of speakers) names.set(sp.actorId, sp.name);
   const inner = deps.makeSubstrate(speakers);
+  // #153 — set once the dreams exist (below); every post restarts its wait.
+  let auto: AutoDream | undefined;
   const substrate: SubstratePort = {
-    emit: (post) => inner.emit(post),
+    emit: async (post) => {
+      await inner.emit(post);
+      auto?.onPost();
+    },
     addSpeaker: (sp) => {
       names.set(sp.actorId, sp.name);
       inner.addSpeaker?.(sp);
@@ -442,6 +461,14 @@ export function assembleTable(deps: TableDeps): AssembledTable {
           },
         })
       : undefined;
+  if (dreams && deps.autoDream) {
+    const clock = deps.clock ?? realClock;
+    auto = autoDream(dreams, {
+      ...deps.autoDream,
+      delay: (ms) => clock.delay(ms),
+      ...(deps.onDreams && { onOutcomes: deps.onDreams }),
+    });
+  }
 
   // ADR-0017 #94 — the brief is the scenario's.
   const campaignBrief = deps.scenario
@@ -482,6 +509,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     houseTools: mechanics?.tools ?? [],
     ...(observe && { observe }),
     ...(dreams && { dreams }),
+    stopDreaming: () => auto?.stop(),
     ...(scenarioCast &&
       store && {
         scenario: {

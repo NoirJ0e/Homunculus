@@ -322,3 +322,40 @@ describe("#152 做梦接到牌桌上 (ADR-0023)", () => {
     expect(base({ recollections: new MemoryRecollectionStore() }).dreams).toBeUndefined();
   });
 });
+
+describe("#153 自动做梦接到牌桌上", () => {
+  test("a quiet table dreams on its own; stopDreaming cancels the wait", async () => {
+    const waits: { ms: number; fire: () => void; cancelled: boolean }[] = [];
+    const clock = {
+      now: () => 0,
+      delay: (ms: number) => {
+        let fire: () => void = () => {};
+        const promise = new Promise<void>((r) => (fire = r));
+        const w = { ms, fire, cancelled: false };
+        waits.push(w);
+        return { promise, cancel: () => void (w.cancelled = true) };
+      },
+    };
+    const recollections = new MemoryRecollectionStore();
+    const table = base({
+      recollections,
+      dreamer: {
+        dream: async (input) => [
+          { kind: "memory", text: "记下了。", cites: input.lines.map((l) => l.seq) },
+        ],
+      },
+      autoDream: { idleMs: 1000, hardCap: 1000 },
+      clock,
+    });
+
+    await table.referee.narrate(SCENE, "雨夜。");
+    expect(waits.at(-1)!.ms).toBe(1000);
+    for (const w of waits.filter((w) => !w.cancelled)) w.fire();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(recollections.load(CAMP, ZHOU)?.cursor).toBe(1);
+
+    await table.referee.narrate(SCENE, "天亮了。");
+    table.stopDreaming();
+    expect(waits.at(-1)!.cancelled).toBe(true);
+  });
+});

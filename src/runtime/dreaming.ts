@@ -56,6 +56,10 @@ export interface Dreams {
   dream(actor: ActorId): Promise<DreamOutcome>;
   /** Everyone in the cast, side by side. */
   dreamAll(): Promise<DreamOutcome[]>;
+  /** Who dreams, right now. */
+  actors(): ActorId[];
+  /** How many posts a character witnessed since its last dream (#153). */
+  pending(actor: ActorId): number;
 }
 
 export function makeDreams(deps: DreamsDeps): Dreams {
@@ -108,5 +112,59 @@ export function makeDreams(deps: DreamsDeps): Dreams {
   return {
     dream,
     dreamAll: () => Promise.all(deps.cast().map((m) => dream(m.actor))),
+    actors: () => deps.cast().map((m) => m.actor),
+    pending: (actor) =>
+      deps.record.witnessed(actor, deps.store.load(deps.campaign, actor)?.cursor ?? 0).length,
+  };
+}
+
+/**
+ * #153 — dreaming on its own, without a /pause (ADR-0023).
+ *
+ * A dream costs the same whenever it runs; what its timing decides is the
+ * characters' prompt cache: after a dream a character's prompt changes and its
+ * cache is spent once. So the table dreams when it has gone quiet for about as
+ * long as the cache lives (every post restarts the wait) — the cache was going
+ * cold anyway. Past the hard cap a character dreams at once, warm cache or not:
+ * its raw record has grown too long. Too little new still means no dream
+ * (`minNew`, in makeDreams).
+ */
+export interface AutoDreamOptions {
+  /** Quiet this long → everyone dreams. */
+  readonly idleMs: number;
+  /** A character with this many undreamt posts dreams at once. */
+  readonly hardCap: number;
+  /** A cancelable wait (the wall clock in production). */
+  readonly delay: (ms: number) => { promise: Promise<void>; cancel: () => void };
+  /** What the dreams came to (logging). */
+  readonly onOutcomes?: (outcomes: readonly DreamOutcome[]) => void;
+}
+
+export interface AutoDream {
+  /** A post landed on the table. */
+  onPost(): void;
+  /** The table is gone: cancel the wait. */
+  stop(): void;
+}
+
+export function autoDream(dreams: Dreams, o: AutoDreamOptions): AutoDream {
+  let wait: { cancel: () => void } | undefined;
+  const report = (p: Promise<DreamOutcome[]>) =>
+    void p.then((outcomes) => o.onOutcomes?.(outcomes)).catch(() => {});
+  return {
+    onPost() {
+      wait?.cancel();
+      const w = o.delay(o.idleMs);
+      wait = w;
+      void w.promise.then(() => {
+        if (wait === w) report(dreams.dreamAll());
+      });
+      for (const a of dreams.actors())
+        if (dreams.pending(a) >= o.hardCap) report(dreams.dream(a).then((r) => [r]));
+    },
+    stop() {
+      wait?.cancel();
+      wait = undefined;
+    },
   };
 }

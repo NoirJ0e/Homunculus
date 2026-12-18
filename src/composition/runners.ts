@@ -11,7 +11,7 @@ import type { CheckCall } from "../domain/agent.js";
 import type { SubstratePort } from "../ports/substrate.js";
 import type { TimeoutRetryOptions } from "../adapters/agent-sdk/timeout-npc.js";
 import type { Dreamer, RecollectionStore } from "../ports/dreamer.js";
-import type { Dreams } from "../runtime/dreaming.js";
+import type { DreamOutcome, Dreams } from "../runtime/dreaming.js";
 import type { Referee } from "../engine/referee.js";
 import { dmQueryStream } from "../adapters/agent-sdk/sdk-runner.js";
 import type { CampaignScenarioStore } from "../ports/scenario-store.js";
@@ -175,6 +175,13 @@ export interface RunnerDeps {
    *  dreams them. Both present → every table's characters remember. */
   readonly recollections?: RecollectionStore;
   readonly dreamer?: Dreamer;
+  /** #153 — too little new → no dream; quiet this long → dream; this many
+   *  undreamt posts → dream at once. */
+  readonly dreaming?: {
+    readonly minNew: number;
+    readonly idleMs: number;
+    readonly hardCap: number;
+  };
 }
 
 export interface Runners {
@@ -221,6 +228,12 @@ export function makeRunners(deps: RunnerDeps): Runners {
   const teardowns = new Map<string, () => void>();
   // ADR-0023 #152 — each live table's dreams, by room.
   const dreamsByRoom = new Map<string, Dreams>();
+  const logDreams = (room: string, outcomes: readonly DreamOutcome[]): void => {
+    for (const o of outcomes)
+      if (o.kind === "failed") onError(`dream:${room}:${o.actor}`, new Error(o.why));
+      else if (o.kind === "dreamt")
+        console.log(`[dream] ${room} ${o.actor} 留 ${o.kept} 条，拒 ${o.rejected} 条`);
+  };
 
   /**
    * AIDM runner. Assembles the room's table (the campaign's VERIFIED, BOUND AI
@@ -277,6 +290,11 @@ export function makeRunners(deps: RunnerDeps): Runners {
       ...(deps.npcTimeout !== undefined && { npcTimeout: deps.npcTimeout }),
       ...(deps.recollections && { recollections: deps.recollections }),
       ...(deps.dreamer && { dreamer: deps.dreamer }),
+      ...(deps.dreaming && {
+        dreamMinNew: deps.dreaming.minNew,
+        autoDream: { idleMs: deps.dreaming.idleMs, hardCap: deps.dreaming.hardCap },
+        onDreams: (outcomes: readonly DreamOutcome[]) => logDreams(ctx.room, outcomes),
+      }),
       ...(sink !== undefined && { traceSink: sink, runId }),
       onError,
     });
@@ -299,6 +317,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
     teardowns.set(ctx.room, () => {
       deps.checkSessions?.delete(ctx.room);
       dreamsByRoom.delete(ctx.room);
+      table.stopDreaming();
     });
 
     if (ctx.firstMessage)
@@ -383,12 +402,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
     if (!dreams) return;
     void dreams
       .dreamAll()
-      .then((outcomes) => {
-        for (const o of outcomes)
-          if (o.kind === "failed") onError(`dream:${room}:${o.actor}`, new Error(o.why));
-          else if (o.kind === "dreamt")
-            console.log(`[dream] ${room} ${o.actor} 留 ${o.kept} 条，拒 ${o.rejected} 条`);
-      })
+      .then((outcomes) => logDreams(room, outcomes))
       .catch((e) => onError(`dream:${room}`, e));
   };
 

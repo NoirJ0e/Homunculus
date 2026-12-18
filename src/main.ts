@@ -342,6 +342,8 @@ const runners = makeRunners({
   // ADR-0023 #152 — characters remember: dreamt on /pause, kept per campaign.
   recollections: new SqliteRecollectionStore(db),
   dreamer: agentDreamer({ timeoutMs: 5 * 60_000 }),
+  // #153 — and on their own: when the table goes quiet, or a backlog piles up.
+  dreaming: { minNew: cfg.dreamMinNew, idleMs: cfg.dreamIdleMs, hardCap: cfg.dreamHardCap },
 });
 
 // #34 — open-card sessions are command-bound (card room → session); the

@@ -33,6 +33,15 @@ export interface RuntimeConfig {
   readonly npcGenMaxAttempts: number;
   /** #53 所有尝试合计的墙钟预算 (ms) — caps total wall time. */
   readonly npcGenTotalBudgetMs: number;
+  /** ADR-0023 #153 — fewer new posts than this since a character's last
+   *  dream → no dream. */
+  readonly dreamMinNew: number;
+  /** #153 — the table quiet this long → its characters dream. Just under the
+   *  prompt cache's life: the cache was going cold anyway. */
+  readonly dreamIdleMs: number;
+  /** #153 — this many undreamt posts → a character dreams at once (spends a
+   *  warm cache: keep it high). */
+  readonly dreamHardCap: number;
 }
 
 /** Parse a positive-int env var; fall back to `fallback` on missing/invalid. */
@@ -57,6 +66,9 @@ export function buildRuntimeConfig(env: NodeJS.ProcessEnv): RuntimeConfig {
     npcGenTimeoutMs: intEnv(env, "NPC_GEN_TIMEOUT_MS", 30_000),
     npcGenMaxAttempts: intEnv(env, "NPC_GEN_MAX_ATTEMPTS", 3),
     npcGenTotalBudgetMs: intEnv(env, "NPC_GEN_TOTAL_BUDGET_MS", 90_000),
+    dreamMinNew: intEnv(env, "DREAM_MIN_NEW", 20),
+    dreamIdleMs: intEnv(env, "DREAM_IDLE_MS", 270_000),
+    dreamHardCap: intEnv(env, "DREAM_HARD_CAP", 300),
   };
 }
 

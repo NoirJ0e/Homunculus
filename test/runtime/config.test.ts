@@ -23,6 +23,17 @@ describe("buildRuntimeConfig — process knobs with working defaults (ADR-0014)"
     expect(cfg.humanName).toBe("阿乔");
   });
 
+  test("#153 dreaming knobs: defaults, and from env", () => {
+    const d = buildRuntimeConfig({});
+    expect([d.dreamMinNew, d.dreamIdleMs, d.dreamHardCap]).toEqual([20, 270_000, 300]);
+    const e = buildRuntimeConfig({
+      DREAM_MIN_NEW: "5",
+      DREAM_IDLE_MS: "60000",
+      DREAM_HARD_CAP: "50",
+    });
+    expect([e.dreamMinNew, e.dreamIdleMs, e.dreamHardCap]).toEqual([5, 60_000, 50]);
+  });
+
   test("#73 HOST overrides the bind address (blank → loopback)", () => {
     expect(buildRuntimeConfig({ HOST: "100.64.0.7" }).host).toBe("100.64.0.7");
     expect(buildRuntimeConfig({ HOST: "  " }).host).toBe("127.0.0.1");
