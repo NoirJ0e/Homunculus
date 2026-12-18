@@ -243,6 +243,28 @@ describe("a campaign's 村规", () => {
     expect(h.replies.at(-1)).toBe(RULES_LOCKED);
     expect(c.setup()?.houseRules).toHaveLength(1);
   });
+
+  test("#140 — a 机制村规 is ticked the same way; the panel shows what each seat holds; locked alike", async () => {
+    const h = campaignSetup();
+    await h.runOpen({ book: "s1", houseRules: "pub,stashed-critical" });
+    const id = h.opened[0]!;
+    const c = h.campaigns.get(id)!;
+    expect(c.setup()?.houseRules?.map((r) => [r.id, r.version, r.mechanical])).toEqual([
+      ["pub", 1, undefined],
+      ["stashed-critical", 1, true],
+    ]);
+    expect(c.state("player")?.resources).toEqual([
+      { actorId: "player", name: "player", items: [{ label: "暂存的大成功", count: 0, max: 1 }] },
+    ]);
+    h.campaigns.stores.resources.set(id, { player: { "stashed-critical": 1 } });
+    expect(c.state("player")?.resources?.[0]?.items[0]?.count).toBe(1);
+    c.markStarted();
+    await h.runSet(id, "pub");
+    expect(h.replies.at(-1)).toBe(RULES_LOCKED);
+    // A table with only 文字村规 has nothing to hold: no resources on its panel.
+    await h.runOpen({ book: "s1", houseRules: "pub" });
+    expect(h.campaigns.get(h.opened[1]!)!.state("player")).not.toHaveProperty("resources");
+  });
 });
 
 // ── the prompts ────────────────────────────────────────────────────────────

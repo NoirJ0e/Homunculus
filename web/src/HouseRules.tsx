@@ -64,7 +64,7 @@ export function HouseRules() {
                   <span className="text-subtle">
                     {r.systems.map((s) => s.label).join("、")} · v{r.version} ·{" "}
                     {r.visibility === "public" ? "公共" : "私人"}
-                    {!r.mine && " · 别人写的"}
+                    {r.mechanical ? " · 内置（带机制）" : !r.mine && " · 别人写的"}
                   </span>
                 </p>
                 {editing === r.id ? (

@@ -22,7 +22,8 @@ import {
   createChargenMcpServer,
 } from "../adapters/agent-sdk/chargen-mcp.js";
 import type { CampaignSetup, RuleSystem } from "../domain/campaign.js";
-import { assembleTable } from "./table-assembly.js";
+import { assembleTable, type PendingChoice } from "./table-assembly.js";
+import type { ResourceStore } from "../ports/resource-store.js";
 import { withHouseRules } from "../adapters/agent-sdk/house-rule-prompt.js";
 import type { CampaignStore } from "../ports/campaign-store.js";
 import type { CardStore } from "../ports/card-store.js";
@@ -82,7 +83,12 @@ export interface RunnerDeps {
     actor: ActorId | undefined,
     check?: CheckCall,
     system?: RuleSystem,
+    /** ADR-0022 #140 — the choice X's roll waits on (「用掉它」 / 「不用」). */
+    choice?: PendingChoice,
   ) => void;
+  /** ADR-0022 #140 — what each character holds under a campaign's 机制村规
+   *  (absent: the 机制村规 do nothing beyond their text). */
+  readonly resources?: ResourceStore;
   /** The local human's seat (single-user v1): id + display name. */
   readonly humanSeat?: { readonly id?: ActorId; readonly username?: string };
   /**
@@ -235,9 +241,14 @@ export function makeRunners(deps: RunnerDeps): Runners {
       makeSubstrate: (speakers) => deps.makeSubstrate(campaign, speakers),
       ...(deps.onAwaiting && {
         // The signal lands in the scene the engine is waiting in (#68).
-        onAwaiting: (a: ActorId | undefined, scene: SceneId, check?: CheckCall) =>
-          deps.onAwaiting?.(`${campaign}/${scene}`, a, check, system),
+        onAwaiting: (
+          a: ActorId | undefined,
+          scene: SceneId,
+          check?: CheckCall,
+          choice?: PendingChoice,
+        ) => deps.onAwaiting?.(`${campaign}/${scene}`, a, check, system, choice),
       }),
+      ...(deps.resources && { resources: deps.resources }),
       ...(deps.humanSeat !== undefined && { humanSeat: deps.humanSeat }),
       ...(dice !== undefined && { dice }),
       ...(cards !== undefined && { cards }),
@@ -259,6 +270,8 @@ export function makeRunners(deps: RunnerDeps): Runners {
     // resolve the invoker's pending check by injecting a roll turn into the inbox.
     deps.checkSessions?.bind(ctx.room, {
       hasPending: (actor) => referee.pendingCheckFor(actor) !== undefined,
+      // #140 — their roll waits on their choice (a 机制村规's).
+      hasChoice: (actor) => referee.pendingChoiceFor(actor) !== undefined,
       deliverTurn: (turn, actor) => inbox.deliverTurn(turn, actor),
       // #54 — a player's hard check request → engine intent, forced to the DM.
       requestCheck: (actor, skill) => referee.requestCheck(actor, skill),
@@ -276,6 +289,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
           system,
           ...(deps.skillResolver && { skills: { system, resolver: deps.skillResolver } }),
           scenario: tools,
+          houseTools: table.houseTools,
           ...(resume !== undefined && { resume }),
         }),
       // #55 — the session stops when globally inactive OR this room is paused.

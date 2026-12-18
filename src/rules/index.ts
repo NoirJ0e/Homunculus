@@ -19,6 +19,7 @@ export type {
   StagedChargen,
   StageReply,
   CheckModifier,
+  CheckLadder,
   CheckModule,
   CheckOutcome,
   CheckSpec,

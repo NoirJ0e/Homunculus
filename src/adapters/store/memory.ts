@@ -23,6 +23,7 @@ import {
   type HouseRuleVersion,
 } from "../../ports/house-rule-store.js";
 import type { Visibility } from "../../ports/scenario-store.js";
+import type { CharacterResources, ResourceStore } from "../../ports/resource-store.js";
 
 /** In-memory twins of the SQLite stores (tests, the web fake, the echo fake). */
 
@@ -172,6 +173,17 @@ export class MemoryCampaignScenarioStore implements CampaignScenarioStore {
   }
   setLedger(c: CampaignId, l: Ledger) {
     this.lg.set(c, l);
+  }
+}
+
+/** In-memory {@link ResourceStore} (ADR-0022 #140). */
+export class MemoryResourceStore implements ResourceStore {
+  private readonly docs = new Map<string, CharacterResources>();
+  get(c: CampaignId) {
+    return this.docs.get(c);
+  }
+  set(c: CampaignId, r: CharacterResources) {
+    this.docs.set(c, r);
   }
 }
 

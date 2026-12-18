@@ -4,7 +4,7 @@ import type { TurnContext, CheckCall, CheckMode } from "../domain/agent.js";
 import type { SubstratePort } from "../ports/substrate.js";
 import type { NpcPort } from "../ports/npc.js";
 import type { HumanInboxPort } from "../ports/human-inbox.js";
-import type { DicePort } from "../ports/dice.js";
+import type { DicePort, RollRequest, RollResult } from "../ports/dice.js";
 import type { CardStore, CharacterSheet } from "../ports/card-store.js";
 import { SceneBook } from "./scenes.js";
 import type { Roster, ActorKind } from "./roster.js";
@@ -74,6 +74,38 @@ export interface RefereeDeps {
   readonly mentionsOf?: (prose: string, speaker: ActorId) => readonly ActorId[];
   /** Read-only mechanical sheets — the DM reads via `read_card` (ADR-0001/0002). */
   readonly cards?: CardStore;
+  /**
+   * ADR-0022 #140 — the table's 机制村规, after a roll: a choice its roller
+   * may make before the DM hears the result (spend a 暂存的大成功 for one step
+   * up), or undefined for none. Absent → every roll goes straight to the DM.
+   */
+  readonly afterRoll?: (
+    actor: ActorId,
+    check: RollRequest,
+    result: RollResult,
+  ) => RollChoice | undefined;
+}
+
+/**
+ * ADR-0022 #140 — a choice put to a roller once their roll is made. The result
+ * waits at the roller: a human answers on the page (a `choose` turn), an AI
+ * teammate's agent is asked (its port's `choose`); only the result they settle
+ * on reaches the DM.
+ */
+export interface RollChoice {
+  /** The 村规 it comes from (「暂存的大成功」). */
+  readonly rule: string;
+  /** The take button (「用掉它：失败 → 成功」) and the other (「不用」). */
+  readonly take: string;
+  readonly decline: string;
+  /** The question in a sentence, for an agent. */
+  readonly question: string;
+  /** The roll if taken. */
+  readonly result: RollResult;
+  /** The line the table sees when it is taken. */
+  readonly note: string;
+  /** Taking it: pay what it costs (the rule's resources). */
+  commit(): void;
 }
 
 /** One actor's slot in a beat: they acted, passed, or (a human) went silent. */
@@ -230,6 +262,8 @@ export class Referee {
    * round, and a round never waits for them.
    */
   private readonly guests = new Map<ActorId, SceneId>();
+  /** ADR-0022 #140 — rolls waiting on their roller's choice, by roller. */
+  private readonly choices = new Map<ActorId, RollChoice>();
 
   constructor(private readonly deps: RefereeDeps) {
     const config = deps.scenes ?? {};
@@ -377,6 +411,13 @@ export class Referee {
     return pending ? { ...pending } : undefined;
   }
 
+  /** ADR-0022 #140 — the choice a roller's result waits on (the page's
+   *  buttons), or undefined. */
+  pendingChoiceFor(actor: ActorId): Pick<RollChoice, "rule" | "take" | "decline"> | undefined {
+    const c = this.choices.get(actor);
+    return c && { rule: c.rule, take: c.take, decline: c.decline };
+  }
+
   /**
    * `read_card` — DM-only, READ-ONLY view of an actor's mechanical sheet
    * (ADR-0001/0002). There is deliberately no companion write: the dice
@@ -394,11 +435,16 @@ export class Referee {
    * the system's extra dice the rolling actor declared) — resolve via the dice authority, post the
    * structured detail as that actor, emit `check-resolved`. No own pending (or no
    * dice port) → there is nothing to roll; it stays a pass.
+   *
+   * ADR-0022 #140 — when a 机制村规 offers its roller a choice on this result,
+   * the result waits for `decide` (the human's buttons, the agent's answer)
+   * before it is final; taken, the rule's cost is paid and its line posted.
    */
   private async resolveRoll(
     scene: SceneId,
     actor: ActorId,
     events: AwaitEvent[],
+    decide: (choice: RollChoice, rolled: RollResult) => Promise<boolean>,
     modifier?: string,
   ): Promise<SlotResult> {
     const pending = this.pendingChecks.get(actor);
@@ -407,14 +453,30 @@ export class Referee {
       return { kind: "passed" };
     }
     this.pendingChecks.delete(actor);
-    const result = await this.deps.dice.roll({
+    const request: RollRequest = {
       actorId: actor,
       skill: pending.skill,
       ...(pending.difficulty !== undefined && { difficulty: pending.difficulty }),
       ...(pending.mode !== undefined && { mode: pending.mode }),
       ...(modifier !== undefined && { modifier }),
-    });
-    const post = await this.post(scene, actor, result.detail);
+    };
+    let result = await this.deps.dice.roll(request);
+    let post = await this.post(scene, actor, result.detail);
+    const choice = this.deps.afterRoll?.(actor, request, result);
+    if (choice) {
+      this.choices.set(actor, choice);
+      let take = false;
+      try {
+        take = await decide(choice, result);
+      } finally {
+        this.choices.delete(actor);
+      }
+      if (take) {
+        choice.commit();
+        result = choice.result;
+        post = await this.post(scene, actor, choice.note);
+      }
+    }
     events.push({
       kind: "check-resolved",
       actorId: actor,
@@ -616,7 +678,18 @@ export class Referee {
       return { kind: "passed" };
     }
     if (turn.kind === "roll") {
-      return this.resolveRoll(scene, actor, events, turn.modifier);
+      return this.resolveRoll(
+        scene,
+        actor,
+        events,
+        () => this.humanChoice(scene, actor),
+        turn.modifier,
+      );
+    }
+    if (turn.kind === "choose") {
+      // Nothing waits on a choice here (a stale button): it is no turn.
+      events.push({ kind: "actor-passed", actorId: actor });
+      return { kind: "passed" };
     }
     if (isBlank(turn.prose)) {
       // 空 prose 守卫 (#51, 修 Bug4): a blank human turn is a pass, not a post.
@@ -646,7 +719,13 @@ export class Referee {
     }
     const turn = await npc.takeTurn(this.ctx(scene, actor));
     if (turn.kind === "roll") {
-      return this.resolveRoll(scene, actor, events);
+      // #140 — its agent decides; a port that can't be asked takes it only
+      // when that turns a failure into a success.
+      return this.resolveRoll(scene, actor, events, async (choice, rolled) =>
+        npc.choose
+          ? npc.choose(this.ctx(scene, actor), choice.question).catch(() => false)
+          : choice.result.success && !rolled.success,
+      );
     }
     if (turn.kind === "pass" || isBlank(turn.prose)) {
       // 空 prose 守卫 (#51, 修 Bug4): empty/whitespace prose never reaches the
@@ -657,6 +736,25 @@ export class Referee {
     const post = await this.post(scene, actor, turn.prose);
     events.push({ kind: "actor-acted", actorId: actor });
     return { kind: "acted", post };
+  }
+
+  /**
+   * ADR-0022 #140 — a human's answer to the choice their roll waits on: the
+   * page's buttons send a `choose` turn. Anything else they send counts as
+   * 「不用」 (a line of theirs is still posted), and so does silence — the
+   * roll goes on as rolled.
+   */
+  private async humanChoice(scene: SceneId, actor: ActorId): Promise<boolean> {
+    for (;;) {
+      const turn = await this.deps.humanInbox?.poll(actor, scene);
+      if (turn === undefined || turn.kind === "pass") return false;
+      if (turn.kind === "choose") return turn.take;
+      if (turn.kind === "prose") {
+        if (!isBlank(turn.prose)) await this.post(scene, actor, turn.prose);
+        return false;
+      }
+      // Another roll: nothing is pending — keep waiting for the choice.
+    }
   }
 
   /** How an awaited actor is driven this round. Controllers (ADR-0006) supersede

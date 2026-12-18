@@ -19,6 +19,9 @@ import type { SkillResolution } from "../../ports/skill-resolver.js";
  * ephemeral reply when the invoker has nothing pending (or no session is live),
  * so the player isn't left waiting on a roll the engine would no-op.
  *
+ * ADR-0022 #140 — when the invoker's roll waits on their choice (a 机制村规's
+ * 「用掉它」 / 「不用」), `/check use=yes|no` answers it.
+ *
  * Headless: the session lookup, the actor resolver, and the reply are injected.
  */
 
@@ -84,6 +87,17 @@ export function createCheckHandler(deps: CheckHandlerDeps): CommandHandler {
 
     if (session === undefined) {
       await deps.reply("你当前没有待掷的检定。");
+      return;
+    }
+
+    // ADR-0022 #140 — their roll waits on their choice: `use` answers it.
+    if (session.hasChoice?.(actor)) {
+      const use = event.options["use"]?.trim().toLowerCase();
+      if (use !== "yes" && use !== "no") {
+        await deps.reply("掷骰结果在等你决定：用，还是不用。");
+        return;
+      }
+      session.deliverTurn({ kind: "choose", take: use === "yes" }, actor);
       return;
     }
 

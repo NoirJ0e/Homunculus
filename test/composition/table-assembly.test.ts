@@ -6,6 +6,10 @@ import type { RosterStore } from "../../src/ports/roster-store.js";
 import type { SoulStore } from "../../src/ports/soul-store.js";
 import type { Speaker } from "../../src/domain/post.js";
 import type { TraceEvent } from "../../src/ports/trace-sink.js";
+import { MemoryResourceStore } from "../../src/adapters/store/memory.js";
+import { FakeCardStore } from "../../src/adapters/memory/fake-card-store.js";
+import { FakeDice } from "../../src/adapters/memory/fake-dice.js";
+import { stashedCritical } from "../../src/rules/house/stashed-critical.js";
 
 /** arch-C1 — the one table-opening recipe. These tests are the wiring's test
  *  surface: the exact assembly that used to live untested in runAidmQuery's
@@ -126,6 +130,47 @@ describe("assembleTable — 牌桌装配 deep module", () => {
       [HUMAN, { actor: HUMAN, skill: "感知", difficulty: "13" }],
       [undefined, undefined],
     ]);
+  });
+
+  test("#140 机制村规：启用后 DM 多一个发放工具，掷骰结果停在玩家手里时等待信号带上选择", async () => {
+    const resources = new MemoryResourceStore();
+    resources.set(CAMP, { [HUMAN]: { "stashed-critical": 1 } });
+    const waits: unknown[] = [];
+    const table = base({
+      houseRules: [
+        {
+          id: "stashed-critical",
+          version: 1,
+          label: "暂存的大成功",
+          text: stashedCritical.text,
+          mechanical: true,
+        },
+      ],
+      resources,
+      cards: new FakeCardStore({ [HUMAN]: { system: "coc7", skills: { 侦查: 60 } } }),
+      dice: new FakeDice([
+        { actorId: HUMAN, skill: "侦查", total: 70, success: false, tier: "fail", detail: "70" },
+      ]),
+      onAwaiting: (a, _scene, _check, choice) => void waits.push(a && choice),
+    });
+    expect(table.houseTools.map((t) => t.name)).toEqual(["grant_stashed_critical"]);
+    expect(table.systemPrompt).toContain("grant_stashed_critical");
+    // The tool targets the characters at this table, by their real names.
+    expect(table.houseTools[0]!.run({ actor: ZHOU }).text).toContain("周慎");
+    await table.referee.callCheck(HUMAN, "侦查");
+    const beat = table.referee.nominate(SCENE, HUMAN);
+    await new Promise((r) => setTimeout(r, 0));
+    table.inbox.deliverTurn({ kind: "roll" }, HUMAN);
+    await new Promise((r) => setTimeout(r, 0));
+    table.inbox.deliverTurn({ kind: "choose", take: true }, HUMAN);
+    expect(await beat).toMatchObject({ kind: "checked", success: true });
+    expect(waits).toContainEqual({
+      rule: "暂存的大成功",
+      take: "用掉它：失败 → 成功",
+      decline: "不用",
+    });
+    // No 机制村规 enabled: no tools, the default flow.
+    expect(base({ resources }).houseTools).toEqual([]);
   });
 
   test("#46 检定环身份：真人席 id 从 roster 派生，显式 seat.id 可覆盖", async () => {

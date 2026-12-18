@@ -109,6 +109,29 @@ const TIER_LABEL: Readonly<Record<string, string>> = {
   fumble: "大失败",
 };
 
+/** ADR-0022 #140 — the levels a roll reaches, worst to best. */
+const LADDER = ["fumble", "fail", "regular", "hard", "extreme", "critical"] as const;
+
+/** Which levels meet a band (a `critical:N` chain: no single step does). */
+const MEETS: Readonly<Record<Band, readonly string[]>> = {
+  regular: ["regular", "hard", "extreme", "critical"],
+  hard: ["hard", "extreme", "critical"],
+  extreme: ["extreme", "critical"],
+  critical: ["critical"],
+};
+
+/**
+ * The level a roll reached, whatever the band asked: `interpret` calls a
+ * 40 on a hard check of 60 「失败」 (it missed the band), but the roll itself
+ * came to a regular success — that is the rung it stands on.
+ */
+function reached(tier: string, total: number, value: number): string {
+  if (tier === "critical" || tier === "fumble") return tier;
+  if (total <= Math.floor(value / 5)) return "extreme";
+  if (total <= Math.floor(value / 2)) return "hard";
+  return total <= value ? "regular" : "fail";
+}
+
 function compose(check: CheckSpec, sheet: Coc7Sheet): { command: string; times: number } {
   const n = diceCount(check.modifier);
   const dice = n === 0 ? "" : `(${n})`;
@@ -194,5 +217,20 @@ export const coc7Checks: CheckModule<Coc7Sheet> = {
     const head = times > 1 ? `${command} ×${times}` : command;
     const detail = `${head} → ${each.map((r) => r.shown).join(" / ")} → ${TIER_LABEL[last.tier]}（${check.skill}${need}）`;
     return { total: last.total, success, tier: last.tier, detail };
+  },
+
+  // ADR-0022 #140 — one step up from the level the (last) roll reached; it
+  // succeeds if that level meets the band, else it is still 「失败」. A chain
+  // of criticals (#145) is never completed by one step.
+  ladder: {
+    tiers: LADDER.map((id) => ({ id, label: TIER_LABEL[id]! })),
+    raise(outcome, check, sheet) {
+      const at = reached(outcome.tier, outcome.total, skillValue(check.skill, sheet));
+      const next = LADDER[LADDER.indexOf(at as (typeof LADDER)[number]) + 1];
+      if (next === undefined) return undefined;
+      const { band, times } = level(check.difficulty) ?? { band: "regular", times: 1 };
+      const success = times === 1 && MEETS[band].includes(next);
+      return { ...outcome, success, tier: success ? next : "fail" };
+    },
   },
 };

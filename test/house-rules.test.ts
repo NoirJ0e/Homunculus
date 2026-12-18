@@ -187,7 +187,8 @@ describe("the 村规 page's actions", () => {
       reason: "没有改动，没存新版本。",
     });
     expect(store.versions("hr-1")).toHaveLength(2);
-    expect(rules.list("p2").map((r) => r.id)).toEqual(["hr-1"]);
+    // The 机制村规 (#140) follow the written ones, everyone's.
+    expect(rules.list("p2").map((r) => r.id)).toEqual(["hr-1", "stashed-critical"]);
   });
 });
 
@@ -236,7 +237,7 @@ describe("the 村规 routes", () => {
       status: 400,
       body: { error: "村规要有个名字。" },
     });
-    expect((await them("")).body).toEqual([]);
+    expect((await them("")).body).toMatchObject([{ id: "stashed-critical", mechanical: true }]);
     expect((await them("/hr-1", { label: "x", systems: ["coc7"], dm: "y" })).status).toBe(404);
     expect(
       (await me("/hr-1", { label: "不许 PVP", systems: ["coc7"], dm: "改过" })).body,
@@ -244,7 +245,10 @@ describe("the 村规 routes", () => {
     expect((await me("/hr-1/visibility", { visibility: "public" })).body).toMatchObject({
       visibility: "public",
     });
-    expect((await them("")).body).toMatchObject([{ id: "hr-1", mine: false, version: 2 }]);
+    expect((await them("")).body).toMatchObject([
+      { id: "hr-1", mine: false, version: 2 },
+      { id: "stashed-critical", mine: false },
+    ]);
     expect((await them("/hr-1/visibility", { visibility: "private" })).status).toBe(403);
   });
 });

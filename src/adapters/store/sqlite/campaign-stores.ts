@@ -11,12 +11,22 @@ import type { CardStore, CharacterSheet } from "../../../ports/card-store.js";
 import type { CardWriter } from "../../../ports/card-writer.js";
 import type { ExceptionStore } from "../../../ports/exception-store.js";
 import type { RosterStore } from "../../../ports/roster-store.js";
+import type { CharacterResources, ResourceStore } from "../../../ports/resource-store.js";
 import type { CampaignScenarioStore, PrepStatus } from "../../../ports/scenario-store.js";
 import type { SoulStore } from "../../../ports/soul-store.js";
 import { readSheet } from "../../../rules/index.js";
 import { parsed, type Db } from "./db.js";
 
-type Kind = "setup" | "meta" | "roster" | "exceptions" | "prep" | "scenario" | "ledger" | "pause";
+type Kind =
+  | "setup"
+  | "meta"
+  | "roster"
+  | "exceptions"
+  | "prep"
+  | "scenario"
+  | "ledger"
+  | "pause"
+  | "resources";
 
 /** A campaign's documents (ADR-0021): one JSON row per (campaign, kind). */
 class CampaignDocs {
@@ -142,6 +152,21 @@ export class SqliteCampaignScenarioStore implements CampaignScenarioStore {
   }
   setLedger(campaign: CampaignId, ledger: Ledger): void {
     this.docs.set(campaign, "ledger", ledger);
+  }
+}
+
+/** ADR-0022 #140 — what each character holds under the table's 机制村规: a
+ *  campaign doc of its own (not the card's, not the scenario's ledger). */
+export class SqliteResourceStore implements ResourceStore {
+  private readonly docs: CampaignDocs;
+  constructor(db: Db) {
+    this.docs = new CampaignDocs(db);
+  }
+  get(campaign: CampaignId): CharacterResources | undefined {
+    return this.docs.get(campaign, "resources");
+  }
+  set(campaign: CampaignId, resources: CharacterResources): void {
+    this.docs.set(campaign, "resources", resources);
   }
 }
 

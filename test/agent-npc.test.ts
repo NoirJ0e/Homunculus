@@ -102,3 +102,22 @@ test("#108 spokenLine and dropNoteToSelf share one rule", async () => {
   expect(dropNoteToSelf("Good evening.")).toBe("Good evening.");
   expect(spokenLine("Good evening.")).toBe("");
 });
+
+// ADR-0022 #140 — the character decides whether to spend its 暂存的大成功.
+test("choose: one turn of the same agent, the scene and the question; only a clear 「用」 is yes", async () => {
+  const seen: NpcRequest[] = [];
+  const answers = ["用。", "不用", "「用掉它」", "嗯……再说吧"];
+  const sut = new AgentNpc({
+    system: "coc7",
+    persona: "你是老赵。",
+    generate: async (req) => (seen.push(req), answers.shift()!),
+  });
+  const q = "你存着一个暂存的大成功。用不用？";
+  expect(await sut.choose(ctx(), q)).toBe(true);
+  expect(await sut.choose(ctx(), q)).toBe(false);
+  expect(await sut.choose(ctx(), q)).toBe(true);
+  expect(await sut.choose(ctx(), q)).toBe(false);
+  expect(seen[0]!.system).toContain("你是老赵。");
+  expect(seen[0]!.prompt).toContain("酒馆的门被一脚踹开。");
+  expect(seen[0]!.prompt).toContain(q);
+});

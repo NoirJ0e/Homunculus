@@ -24,8 +24,9 @@ export interface CampaignSetup {
   readonly levelBand?: readonly [number, number];
   /** Residual bucket for bespoke mechanics — essentially empty in v1. */
   readonly bespokeRules?: Record<string, unknown>;
-  /** ADR-0022 #147 — the 文字村规 this table enabled, each as it stood when
-   *  enabled (later edits to the rule don't reach it). Absent: none. */
+  /** ADR-0022 #147 — the 村规 this table enabled, each as it stood when
+   *  enabled (later edits to the rule don't reach it); #140 — 机制村规 too.
+   *  Absent: none. */
   readonly houseRules?: readonly CampaignHouseRule[];
 }
 
@@ -40,4 +41,7 @@ export interface CampaignHouseRule {
   readonly version: number;
   readonly label: string;
   readonly text: { readonly dm: string; readonly npc?: string; readonly chargen?: string };
+  /** ADR-0022 #140 — a 机制村规 (written in code, `src/rules/house/`): what it
+   *  does beyond its text comes from the module of this id. */
+  readonly mechanical?: true;
 }
