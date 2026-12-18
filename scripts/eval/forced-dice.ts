@@ -21,6 +21,14 @@ export class ForcedDice implements DicePort {
   ) {}
 
   async roll(req: RollRequest): Promise<RollResult> {
+    // `face:30` — that exact d100 (a tier alone can't say 「reached regular but
+    // not the hard the check asked for」: both read as fail).
+    const face = /^face:(\d+)$/.exec(this.tier)?.[1];
+    if (face !== undefined) {
+      const r = await new NativeDice(this.cards, () => (Number(face) - 1) / 100 + 1e-6).roll(req);
+      this.onRoll?.(r);
+      return r;
+    }
     const hits: RollResult[] = [];
     for (let face = 1; face <= 100; face++) {
       // NativeEvaluator's d100 is floor(rng × 100) + 1: this rng rolls `face`.

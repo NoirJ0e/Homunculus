@@ -18,6 +18,8 @@
  *
  * Nothing here touches `data/`: stores, substrate and trace are in memory.
  */
+import type { CampaignHouseRule } from "../../src/domain/campaign.js";
+import type { ResourceStore } from "../../src/ports/resource-store.js";
 import { campaignId, sceneId } from "../../src/domain/ids.js";
 import { dmQueryStream, useAgentModel } from "../../src/adapters/agent-sdk/sdk-runner.js";
 import { assembleTable, type AssembledTable } from "../../src/composition/table-assembly.js";
@@ -52,6 +54,14 @@ export interface HarnessOptions {
   readonly timeoutMs?: number;
   /** Every DM stream message (for a trace / live log). */
   readonly onMessage?: (message: unknown) => void;
+  /** ADR-0022 — the table's enabled 村规 (mechanical ones bring tools and
+   *  after-roll offers; they need `resources`). */
+  readonly houseRules?: readonly CampaignHouseRule[];
+  readonly resources?: ResourceStore;
+  /** #140 — when the roll waits on a choice, the human takes it (true) or not. */
+  readonly choose?: boolean;
+  /** Every post at the table (the roll line, a rule's note…). */
+  readonly onPost?: (post: Post) => void;
 }
 
 export interface FirstDecision {
@@ -75,6 +85,7 @@ async function seat(
   s: EvalScenario,
   dice: (cards: FakeCardStore) => DicePort,
   onPost: (post: Post) => void,
+  opts: HarnessOptions = {},
 ): Promise<AssembledTable> {
   const campaign = campaignId(`eval-${s.id}-${++seq}`);
   const store = new MemoryCampaignScenarioStore();
@@ -99,6 +110,8 @@ async function seat(
     system: "coc7",
     scenario: BOOK,
     scenarioStore: store,
+    ...(opts.houseRules && { houseRules: opts.houseRules }),
+    ...(opts.resources && { resources: opts.resources }),
     npcTimeout: {
       timeoutMs: cfg.npcGenTimeoutMs,
       maxAttempts: cfg.npcGenMaxAttempts,
@@ -165,6 +178,7 @@ async function drive(
       system: "coc7",
       skills: { system: "coc7", resolver },
       scenario: table.scenario!,
+      houseTools: table.houseTools,
       kickoff,
       abortController: abort,
     })) {
@@ -285,7 +299,8 @@ export async function carryOn(
       new ForcedDice(cards, roll.tier, () => {
         rolled = true;
       }),
-    () => {},
+    (post) => opts.onPost?.(post),
+    opts,
   );
   // The human's action goes on the record as theirs (the key characters see
   // it), the check is called, and the roll waits in the inbox.
@@ -293,6 +308,17 @@ export async function carryOn(
   await table.referee.nominate(SCENE, HUMAN);
   await table.referee.callCheck(HUMAN, roll.skill, s.outcome?.difficulty);
   table.inbox.deliverTurn({ kind: "roll" }, HUMAN);
+  // #140 — the answer is given once the choice is actually put to the roller
+  // (the inbox keeps one turn per actor: queued now, it would replace the roll).
+  if (opts.choose !== undefined) {
+    const take = opts.choose;
+    const ask = setInterval(() => {
+      if (!table.referee.pendingChoiceFor(HUMAN)) return;
+      clearInterval(ask);
+      table.inbox.deliverTurn({ kind: "choose", take }, HUMAN);
+    }, 200);
+    ask.unref?.();
+  }
 
   const toolCalls: { name: string; args: unknown }[] = [];
   let narration = "";
