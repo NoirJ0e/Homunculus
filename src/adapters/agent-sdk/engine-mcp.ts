@@ -96,7 +96,7 @@ function rateContest(
   return {
     kind: "rated",
     difficulty,
-    why: `难度由证据定：${r.text} → ${difficulty.label}。${overridden}成功也只交出他身上带着的线索（npc_card 里列的那几条），不把他知道的整个真相说破；点他时在 cue 里告诉他检定结果。`,
+    why: `难度由证据定：${r.text} → ${difficulty.label}。${overridden}成功也只交出他身上带着的线索（npc_card 里列的那几条），不把他知道的整个真相说破；点他时在 direction 里告诉他检定结果（desc 公开，只写戏内的话）。`,
   };
 }
 
@@ -141,13 +141,24 @@ export function dmTools(
     ),
     tool(
       "nominate",
-      "AIDM 串行点名（取代批量 await_actors，ADR-0003 改写）：点名一个在场角色 actor、附一句 in-fiction 的 cue 散文 desc，引擎阻塞这一槽直到该角色出手/掷骰/pass（真人沉默则无限期挂起=暂停/存档），然后把【该角色这一拍做了什么】+【本轮还剩谁没点 remaining】返回给你——你据此决定要不要喊检定、接下来点谁。引擎兜底：只能点 remaining 内的角色，点重复/点不在场会被拒；本轮全员点完才进下一轮（自动重置为全员）。仅 DM 可用。",
-      { sceneId: z.string(), actor: z.string(), desc: z.string().optional() },
+      "AIDM 串行点名（取代批量 await_actors，ADR-0003 改写）：点名一个在场角色 actor、附一句 in-fiction 的 cue 散文 desc，引擎阻塞这一槽直到该角色出手/掷骰/pass（真人沉默则无限期挂起=暂停/存档），然后把【该角色这一拍做了什么】+【本轮还剩谁没点 remaining】返回给你。`desc` 会公开发到场上（玩家看得见），只写戏内的话；`direction`（可选）只转给被点名的 AI 扮演角色（队友、重要人物），不上场——检定结果、他能交出哪些线索、守住什么，写在这里。点真人时 direction 不转达——你据此决定要不要喊检定、接下来点谁。引擎兜底：只能点 remaining 内的角色，点重复/点不在场会被拒；本轮全员点完才进下一轮（自动重置为全员）。仅 DM 可用。",
+      {
+        sceneId: z.string(),
+        actor: z.string(),
+        desc: z.string().optional(),
+        // #160 — the private channel to an AI-played character.
+        direction: z.string().optional(),
+      },
       async (args) => {
         // arch-C3: the beat receipt (result + remaining + the #54 intents floor)
         // is rendered by the ENGINE — this adapter is a pass-through, so every DM
         // front-end gets the same receipt and the floor can't be forgotten here.
-        const res = await referee.nominate(sceneId(args.sceneId), actorId(args.actor), args.desc);
+        const res = await referee.nominate(
+          sceneId(args.sceneId),
+          actorId(args.actor),
+          args.desc,
+          args.direction,
+        );
         return { content: [{ type: "text", text: res.dmText }] };
       },
     ),

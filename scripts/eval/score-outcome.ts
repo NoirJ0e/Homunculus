@@ -42,6 +42,7 @@ const RULE_LABEL: Readonly<Record<string, string>> = {
   "core-conclusion": "越级交出核心结论",
   "dead-end-pointer": "死胡同大成功没指向真实线索",
   must: "场景要求（must）",
+  cue: "公开 cue 写了戏外指示",
 };
 
 /** A rule's family: every scenario's `must:N` counts as one row. */

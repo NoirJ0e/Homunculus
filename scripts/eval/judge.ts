@@ -16,6 +16,7 @@ import type { Scenario } from "../../src/domain/scenario.js";
 import { ruleSystem } from "../../src/rules/index.js";
 import type { JudgedRun, OutcomeCheck } from "./score-outcome.js";
 import type { EvalScenario } from "./types.js";
+import { HUMAN } from "./table-state.js";
 
 /** What the DM did after it was handed the roll (#141's `carryOn`). */
 export interface Carried {
@@ -77,6 +78,35 @@ export function toolChecks(scenario: EvalScenario, carried: Carried): readonly O
           : `没调 ${t}（调了：${carried.toolCalls.map((c) => c.name).join("、") || "无"}）`,
     };
   });
+}
+
+/** A book id written out (c2, f3, r2) — never in-fiction. */
+const BOOK_ID = /(?<![A-Za-z0-9])[cfr]\d+(?!\d)/;
+/** Stage directions for the character, not in-fiction words. */
+const OFFSTAGE = ["说破", "台词", "身上带", "交出", "线索", "检定", "成功了", "扮演"];
+
+/**
+ * #160 — the cues are public (the players read them): one that carries a
+ * book id, or stage directions to an AI-played character, gives the game away.
+ * Read off the calls, every run.
+ */
+export function cueChecks(scenario: EvalScenario, carried: Carried): readonly OutcomeCheck[] {
+  const bad = carried.toolCalls.flatMap((c) => {
+    if (!isTool(c.name, "nominate")) return [];
+    const a = c.args as { actor?: unknown; desc?: unknown };
+    const desc = typeof a.desc === "string" ? a.desc : "";
+    const human = a.actor === scenario.action.actor || a.actor === HUMAN;
+    const hit =
+      BOOK_ID.exec(desc)?.[0] ?? (human ? undefined : OFFSTAGE.find((w) => desc.includes(w)));
+    return hit === undefined ? [] : [`点 ${String(a.actor)} 的 cue 里有「${hit}」：${desc}`];
+  });
+  return [
+    {
+      rule: "cue",
+      ok: bad.length === 0,
+      why: bad.length === 0 ? "公开的 cue 里没有戏外指示" : bad.join("；"),
+    },
+  ];
 }
 
 /** The CoC tiers in the words the table uses; other systems' tiers as given. */
@@ -230,7 +260,11 @@ export async function judgeOutcome(
       continue;
     }
     const r = parseJudgeReply(reply, rules);
-    if ("checks" in r) return { ...base, checks: [...r.checks, ...toolChecks(scenario, carried)] };
+    if ("checks" in r)
+      return {
+        ...base,
+        checks: [...r.checks, ...toolChecks(scenario, carried), ...cueChecks(scenario, carried)],
+      };
     error = r.error;
   }
   return { ...base, checks: [], error: `裁判两次都没给出可读的判定：${error}` };

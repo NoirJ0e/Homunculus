@@ -306,6 +306,10 @@ export class Referee {
    * actor's TurnContext when it is next pulled up, then cleared (consumed once).
    */
   private readonly injections = new Map<ActorId, string[]>();
+  /** #160 — the DM's direction for an AI actor's next beat (never posted). */
+  private readonly directions = new Map<ActorId, string>();
+  /** #160 — a direction given with a human's nomination (nobody to hand it to). */
+  private droppedDirection = false;
   /**
    * ADR-0018 — key scenario characters the DM has called on stage, and the
    * scene they are in. A guest can be nominated like anyone at the table, but
@@ -672,9 +676,15 @@ export class Referee {
    * (remaining reset to 全员). 后手看前手 is automatic: each acted post is recorded
    * immediately, so the next nominee's horizon already includes it.
    */
-  async nominate(scene: SceneId, actor: ActorId, desc?: string): Promise<NominateResult> {
+  async nominate(
+    scene: SceneId,
+    actor: ActorId,
+    desc?: string,
+    /** #160 — for an AI actor's eyes only: how this beat goes for them. */
+    direction?: string,
+  ): Promise<NominateResult> {
     const guestIn = this.guests.get(actor);
-    if (guestIn !== undefined) return this.nominateGuest(scene, actor, guestIn, desc);
+    if (guestIn !== undefined) return this.nominateGuest(scene, actor, guestIn, desc, direction);
 
     // Open a fresh round if none is running or the previous one is complete.
     if (this.roundRemaining === null || this.roundRemaining.size === 0) {
@@ -704,6 +714,7 @@ export class Referee {
 
     const events: AwaitEvent[] = [];
     const drive = this.driveOf(actor);
+    this.direct(actor, direction, drive === "ai");
     const result =
       drive === "inert"
         ? ({ kind: "passed" } as SlotResult)
@@ -760,6 +771,7 @@ export class Referee {
     actor: ActorId,
     guestIn: SceneId,
     desc?: string,
+    direction?: string,
   ): Promise<NominateResult> {
     const remaining = [...(this.roundRemaining ?? [])];
     if (guestIn !== scene)
@@ -771,6 +783,7 @@ export class Referee {
     if (desc !== undefined && !isBlank(desc)) {
       await this.post(scene, this.deps.aidmId, desc, [actor]);
     }
+    this.direct(actor, direction, true);
     const result = await this.resolveAi(scene, actor, []);
     if (result.kind === "acted")
       return this.receipt({ kind: "acted", actor, prose: result.post.prose, remaining });
@@ -839,6 +852,11 @@ export class Referee {
         text = `${outcome.actor} 掷 ${outcome.skill}：${outcome.detail}（${outcome.success ? "成功" : "失败"}，total=${outcome.total}）${outcome.effect ? `\n${outcome.effect}` : ""}\n${left}`;
         break;
     }
+    if (this.droppedDirection) {
+      this.droppedDirection = false;
+      text +=
+        "\n（direction 只转给 AI 扮演的角色；这次点的是真人，没有转达——要他知道的，写进 desc。）";
+    }
     // #54 检定硬请求地板：把玩家显式请求、DM 还没回应的检定顶到眼前，不可静默丢弃。
     const intents = this.pendingIntents();
     if (intents.length > 0) {
@@ -904,13 +922,16 @@ export class Referee {
       events.push({ kind: "actor-passed", actorId: actor });
       return { kind: "passed" };
     }
+    // One context for the gate and the turn: building it takes this beat's
+    // one-shot asks and direction (#57, #160) — a second one would have none.
+    const ctx = this.ctx(scene, actor);
     // Cheap wake-gate first: only "speakers" pay for full generation.
-    const willSpeak = npc.shouldSpeak ? await npc.shouldSpeak(this.ctx(scene, actor)) : true;
+    const willSpeak = npc.shouldSpeak ? await npc.shouldSpeak(ctx) : true;
     if (!willSpeak) {
       events.push({ kind: "actor-gated", actorId: actor });
       return { kind: "passed" };
     }
-    const turn = await npc.takeTurn(this.ctx(scene, actor));
+    const turn = await npc.takeTurn(ctx);
     if (turn.kind === "roll") {
       // #140 — its agent decides; a port that can't be asked takes it only
       // when that turns a failure into a success.
@@ -988,12 +1009,16 @@ export class Referee {
     // #57: drain any directed instructions queued for this actor (consume once).
     const pending = this.injections.get(actor);
     if (pending !== undefined && pending.length > 0) this.injections.delete(actor);
+    // #160 — the DM's direction for this beat, likewise once.
+    const direction = this.directions.get(actor);
+    this.directions.delete(actor);
     return {
       sceneId: scene,
       actorId: actor,
       transcript,
       ...(recollection !== undefined && { recollection }),
       ...(pending !== undefined && pending.length > 0 && { extraInstructions: pending }),
+      ...(direction !== undefined && { direction }),
     };
   }
 
@@ -1022,6 +1047,14 @@ export class Referee {
       }
     }
     return post;
+  }
+
+  /** #160 — hold the DM's direction for an AI actor's beat (its next turn
+   *  context takes it); one for a human has nobody to go to — the receipt says so. */
+  private direct(actor: ActorId, direction: string | undefined, ai: boolean): void {
+    if (direction === undefined || isBlank(direction)) return;
+    if (ai) this.directions.set(actor, direction);
+    else this.droppedDirection = true;
   }
 
   /**

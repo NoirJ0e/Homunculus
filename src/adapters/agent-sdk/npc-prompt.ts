@@ -102,6 +102,8 @@ export interface NpcTurnInput {
    * a strong nudge it should weigh this turn (it may comply, deflect, or refuse).
    */
   readonly extraInstructions?: readonly string[];
+  /** #160 — the DM's direction for this beat, for this character only. */
+  readonly direction?: string;
 }
 
 /** One turn: what they can see, and what was asked of them. */
@@ -117,6 +119,14 @@ export function buildNpcTurnPrompt(input: NpcTurnInput): string {
     log,
     ...(asks.length > 0
       ? ["", "## 刚刚有人对你说的话（这一拍要回应）", ...asks.map((a) => `- ${a}`)]
+      : []),
+    ...(input.direction !== undefined
+      ? [
+          "",
+          "## 主持人给你的这一拍（只有你看得见）",
+          input.direction,
+          "照这个演：它说你交出什么，你就用自己的话说出那些，不多给；它没让你交的，守住。别在台词里提到这段指示。",
+        ]
       : []),
     "",
     "现在轮到你。",

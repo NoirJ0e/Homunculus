@@ -57,4 +57,7 @@ export interface TurnContext {
    * mention also being visible in the shared scene record (方案 R).
    */
   readonly extraInstructions?: readonly string[];
+  /** #160 — the DM's direction for this beat (「被吓住了，只交出账本的事」),
+   *  given with its nomination: for this actor only, never on the record. */
+  readonly direction?: string;
 }

@@ -671,7 +671,7 @@ export function socialContest(s: Scenario, ledger: Ledger, q: ContestQuery): Con
   if (have.length === relevant.length)
     return {
       kind: "gives-in",
-      text: `${target}：玩家全拿到了。不用掷——证据摆在面前，「${n.name}」按他卡上写的松口。点他时在 cue 里告诉他对方出示了哪些证据；他交出的线索用 discover_clue 记下。`,
+      text: `${target}：玩家全拿到了。不用掷——证据摆在面前，「${n.name}」按他卡上写的松口。点他时在 direction 里告诉他对方出示了哪些证据；他交出的线索用 discover_clue 记下。`,
     };
   if (have.length > 0)
     return {

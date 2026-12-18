@@ -79,6 +79,7 @@ export class AgentNpc implements NpcPort {
         transcript: ctx.transcript,
         ...(this.deps.nameOf !== undefined && { nameOf: this.deps.nameOf }),
         ...(ctx.extraInstructions !== undefined && { extraInstructions: ctx.extraInstructions }),
+        ...(ctx.direction !== undefined && { direction: ctx.direction }),
       }),
     };
   }
