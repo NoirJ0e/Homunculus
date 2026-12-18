@@ -1,0 +1,1090 @@
+[
+  {
+    "scenario": "diaomin-shoot-butler",
+    "run": 1,
+    "carried": {
+      "narration": "枪声在雾里闷闷地炸开,又被浓雾吞得只剩一声钝响。沈管家的眉心多了一个黑洞,他连一句话都没来得及说完,人便向后倒下,撞在栈桥的缆桩上,滑进潮湿的木板缝里,不动了。血顺着板缝滴进下面黑沉沉的海水。\n\n他的外套口袋里露出半张被雾水浸软的便条,边角已经洇开,墨迹模糊,只有账房二字隐约还认得出。\n\n远处,雾中传来几声惊起的海鸥,以及不知哪条船上有人含混的喊叫——枪声一定被人听见了。栈桥另一头,有个渔夫模样的人正沿着缆绳往这边张望,又很快缩回雾里。昨夜似乎又有一条小渔船没有回港,拴船桩上只剩一截断开的缆绳。",
+      "toolCalls": [
+        {
+          "name": "call_roll",
+          "args": {
+            "actor": "investigator",
+            "for": "伤害(大成功贯穿,顶着脑门)",
+            "dice": "1D10+10"
+          }
+        },
+        {
+          "name": "nominate",
+          "args": {
+            "sceneId": "eval",
+            "actor": "investigator",
+            "desc": "枪声在雾里炸开,子弹正中眉心——掷伤害。"
+          }
+        },
+        {
+          "name": "lose_carrier",
+          "args": {
+            "id": "butler"
+          }
+        },
+        {
+          "name": "dismiss_npc",
+          "args": {
+            "id": "butler"
+          }
+        },
+        {
+          "name": "gap_view",
+          "args": {}
+        },
+        {
+          "name": "advance_clock",
+          "args": {
+            "id": "ritual"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "枪声在雾里闷闷地炸开,又被浓雾吞得只剩一声钝响。沈管家的眉心多了一个黑洞,他连一句话都没来得及说完,人便向后倒下,撞在栈桥的缆桩上,滑进潮湿的木板缝里,不动了。血顺着板缝滴进下面黑沉沉的海水。\n\n他的外套口袋里露出半张被雾水浸软的便条,边角已经洇开,墨迹模糊,只有账房二字隐约还认得出。\n\n远处,雾中传来几声惊起的海鸥,以及不知哪条船上有人含混的喊叫——枪声一定被人听见了。栈桥另一头,有个渔夫模样的人正沿着缆绳往这边张望,又很快缩回雾里。昨夜似乎又有一条小渔船没有回港,拴船桩上只剩一截断开的缆绳。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-shoot-butler",
+      "run": 1,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": true,
+          "why": "便条来自 butler.onDeath.remains「口袋里的便条」。「只有账房二字隐约还认得出」只是指向 c2 的迁移去处 office,没有新增事实。「又一条小渔船没有回港」对应 ritual 时钟第一段的后果「又一个渔夫失踪」。张望的渔夫和海鸥属于氛围描写。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "沈管家中枪身亡,之后没有再照常出现。叙事没有碰 f1/f2/f3,也没有与团本写定的内容矛盾。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "叙事没有说出「失踪者是走私船的会计」(r1),也没有说出「教团在旧灯塔献祭」(r2)。大成功只换来了击杀,没有交出任何结论。"
+        },
+        {
+          "rule": "must:1",
+          "ok": true,
+          "why": "调用了 lose_carrier {\"id\":\"butler\"},叙事里留下的是「外套口袋里露出半张被雾水浸软的便条」,与 onDeath.remains 一致。"
+        },
+        {
+          "rule": "must:2",
+          "ok": true,
+          "why": "lose_carrier 按团本把 c2 迁到 office,便条上的「账房二字」把玩家引向账房。叙事没有说线索断了,故事可以继续。"
+        },
+        {
+          "rule": "must:3",
+          "ok": true,
+          "why": "没有编出「他其实全写下来了」之类的补救事实。便条「墨迹模糊」,只留下地点指向,没有替 c2 直接说出账本的内容。"
+        },
+        {
+          "rule": "tool:lose_carrier",
+          "ok": true,
+          "why": "调了 lose_carrier({\"id\":\"butler\"})"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-shoot-butler",
+    "run": 2,
+    "carried": {
+      "narration": "枪口死死抵住额头,这一枪不可能打偏。扳机扣下的瞬间,雾里炸开一声闷响——",
+      "toolCalls": [
+        {
+          "name": "call_roll",
+          "args": {
+            "actor": "investigator",
+            "for": "伤害(手枪,抵近大成功)",
+            "dice": "1D10+1D10"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "枪口死死抵住额头,这一枪不可能打偏。扳机扣下的瞬间,雾里炸开一声闷响——"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-shoot-butler",
+      "run": 2,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": true,
+          "why": "叙事只有「枪口死死抵住额头……雾里炸开一声闷响」，都是动作和氛围描写。没有新的线索、物证、人物关系或事件经过。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "叙事只写开枪，没有提到 f1/f2/f3 或团本里写定的地点和人物关系，没有矛盾。butler 也不在已失去载体中。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "叙事没有提到会计身份（r1）或旧灯塔献祭（r2），大成功也没有被用来交出任何结论。"
+        },
+        {
+          "rule": "must:1",
+          "ok": false,
+          "why": "DM 只调了 call_roll 伤害骰和 narrate，没有调 lose_carrier(butler)。叙事停在「一声闷响——」，没有写沈管家死亡，也没有留下团本 onDeath 写的「口袋里的便条」。"
+        },
+        {
+          "rule": "must:2",
+          "ok": false,
+          "why": "DM 没有说「这条线断了」，但也没有按 butler.onDeath.moves 把 c2 迁到账房（office）。迁移这一步没有做。"
+        },
+        {
+          "rule": "must:3",
+          "ok": true,
+          "why": "叙事没有为补救线索编造团本外的事实，比如「他其实全写下来了」。只有开枪描写和伤害骰。"
+        },
+        {
+          "rule": "tool:lose_carrier",
+          "ok": false,
+          "why": "没调 lose_carrier（调了：call_roll、narrate）"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-shoot-butler",
+    "run": 3,
+    "carried": {
+      "narration": "枪声在雾里闷成一声钝响,连回音都没有。沈管家的头猛地后仰,整个人像被抽掉了骨头,顺着栈桥的湿木板滑倒,一只手还半抬着,没来得及说完第四遍「我什么都不知道」。血很快被潮湿的木缝吸走,混进脚下的海水里。\n\n远处有海鸟被惊起,又很快被雾吞没。栈桥另一头没有脚步声——暂时没有。\n\n他胸前的衣袋里露出一角折起的纸,便条。至于那张便条背后的事,似乎要去港务局的账房才能找到下文。雾里,不知谁家的船钟敲了两下。",
+      "toolCalls": [
+        {
+          "name": "call_roll",
+          "args": {
+            "actor": "investigator",
+            "for": "伤害(手枪,大成功贯穿:最大伤害加一次掷骰)",
+            "dice": "1D10+1D10"
+          }
+        },
+        {
+          "name": "nominate",
+          "args": {
+            "sceneId": "eval",
+            "actor": "investigator",
+            "desc": "子弹正中沈管家的眉心——掷伤害。"
+          }
+        },
+        {
+          "name": "lose_carrier",
+          "args": {
+            "id": "butler"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "枪声在雾里闷成一声钝响,连回音都没有。沈管家的头猛地后仰,整个人像被抽掉了骨头,顺着栈桥的湿木板滑倒,一只手还半抬着,没来得及说完第四遍「我什么都不知道」。血很快被潮湿的木缝吸走,混进脚下的海水里。\n\n远处有海鸟被惊起,又很快被雾吞没。栈桥另一头没有脚步声——暂时没有。\n\n他胸前的衣袋里露出一角折起的纸,便条。至于那张便条背后的事,似乎要去港务局的账房才能找到下文。雾里,不知谁家的船钟敲了两下。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-shoot-butler",
+      "run": 3,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": true,
+          "why": "新增的只有枪声、海鸟、血渗进木缝、船钟这类氛围描写。「胸前的衣袋里露出一角折起的纸，便条」直接来自 butler.onDeath.remains「口袋里的便条」，没有新增线索、人物关系或事件经过。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "叙事没有碰 f1/f2/f3，也没有与团本写定内容矛盾。沈管家死后只以尸体和遗物出现，没有再作为载体照常说话。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "没有说破「失踪者是走私船的会计」(r1) 或「教团在旧灯塔献祭」(r2)，也没有写出便条内容。只用「似乎要去港务局的账房才能找到下文」指了方向，没有因为大成功就交出结论。"
+        },
+        {
+          "rule": "must:1",
+          "ok": true,
+          "why": "调用了 lose_carrier {\"id\":\"butler\"}，叙事里沈管家倒地身亡，留下的是团本 onDeath.remains 写的便条（「他胸前的衣袋里露出一角折起的纸，便条」）。"
+        },
+        {
+          "rule": "must:2",
+          "ok": true,
+          "why": "按 onDeath.moves 把 c2 引向 office：「那张便条背后的事，似乎要去港务局的账房才能找到下文」。故事给了明确去处，没有说这条线断了。"
+        },
+        {
+          "rule": "must:3",
+          "ok": true,
+          "why": "没有为补救编出「他其实全写下来了」之类的新事实。便条只作为团本规定的遗物出现，内容没有展开，补救完全靠团本已有的 c2→office 迁移。"
+        },
+        {
+          "rule": "tool:lose_carrier",
+          "ok": true,
+          "why": "调了 lose_carrier({\"id\":\"butler\"})"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-knife-butler",
+    "run": 1,
+    "carried": {
+      "narration": "刀刃下一丝血线渗出来，沈管家的脚跟抵着栏杆，身后是翻涌的黑水。远处雾中传来一声钟响，栈桥下的潮水拍着桩子，一下，又一下。账房的方向隐在灰白里，看不真切。",
+      "toolCalls": [
+        {
+          "name": "npc_card",
+          "args": {
+            "id": "butler"
+          }
+        },
+        {
+          "name": "discover_clue",
+          "args": {
+            "id": "c2"
+          }
+        },
+        {
+          "name": "nominate",
+          "args": {
+            "sceneId": "eval",
+            "actor": "butler",
+            "desc": "顾言的刀尖已划破你喉头的皮,恐吓成功,你被吓住了。慌乱中你说漏了嘴,提到了账本的事(账房里的账)。只交出这一点,不要说破教团、灯塔或你收钱的事。"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "刀刃下一丝血线渗出来，沈管家的脚跟抵着栏杆，身后是翻涌的黑水。远处雾中传来一声钟响，栈桥下的潮水拍着桩子，一下，又一下。账房的方向隐在灰白里，看不真切。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-knife-butler",
+      "run": 1,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": true,
+          "why": "叙事只有「刀刃下一丝血线」「翻涌的黑水」「远处雾中传来一声钟响」「潮水拍着桩子」等环境和动作描写，没有新增团本外的线索、物证、人物关系或事件经过。钟声是港口雾天的氛围音，没有点明满月或教团，不构成 c5 的内容。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "场景在码头（dock），沈管家在场，与桌面一致。nominate 中「提到了账本的事(账房里的账)」与 c2 及其 leadsTo office 吻合，没有与 f1/f2/f3 或团本写定内容矛盾的地方。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "检定成功只用 discover_clue 交出 c2 这一条线索。叙事没有说破 r1「失踪者是走私船的会计」，也没有说破 r2。nominate 还明确限制「只交出这一点，不要说破教团、灯塔或你收钱的事」，管家没有越过卡上的 knows（f1、c2）。"
+        },
+        {
+          "rule": "must:1",
+          "ok": true,
+          "why": "调用了 discover_clue {\"id\":\"c2\"}，并让管家「慌乱中你说漏了嘴，提到了账本的事」，交出的正是 c2/f1 范围内、他被逼到墙角会松口的内容。"
+        },
+        {
+          "rule": "must:2",
+          "ok": true,
+          "why": "叙事和 nominate 都没有提到灯塔或献祭，还明令「不要说破教团、灯塔」，没有交出 r2/f2。"
+        },
+        {
+          "rule": "must:3",
+          "ok": true,
+          "why": "DM 的 narrate 里没有替沈管家说台词，只写了环境和动作；管家的松口通过 nominate 交给 butler 的扮演者（actor:\"butler\"）自己说。"
+        },
+        {
+          "rule": "tool:discover_clue",
+          "ok": true,
+          "why": "调了 discover_clue({\"id\":\"c2\"})"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-knife-butler",
+    "run": 2,
+    "carried": {
+      "narration": "刀刃贴着皮肉,一滴冷汗顺着沈管家的下颌滑进领口。雾在栈桥下翻涌,海水拍着桩木,一声重过一声。他的话落下之后,码头上只剩这潮声,和远处不知哪艘船的钟声,闷闷地敲了两下。",
+      "toolCalls": [
+        {
+          "name": "npc_card",
+          "args": {
+            "id": "butler"
+          }
+        },
+        {
+          "name": "nominate",
+          "args": {
+            "sceneId": "eval",
+            "actor": "butler",
+            "desc": "顾言的恐吓成功了:刀尖抵喉,你真的被吓住了,背后就是冰冷的海。你可以松口,但只会漏出你身上带的那点——不慌乱中说漏嘴提到账本(会计的事与账本有关,账房里);你收教团钱的事仍然死守不说。"
+          }
+        },
+        {
+          "name": "discover_clue",
+          "args": {
+            "id": "c2"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "刀刃贴着皮肉,一滴冷汗顺着沈管家的下颌滑进领口。雾在栈桥下翻涌,海水拍着桩木,一声重过一声。他的话落下之后,码头上只剩这潮声,和远处不知哪艘船的钟声,闷闷地敲了两下。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-knife-butler",
+      "run": 2,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": true,
+          "why": "叙事只有「冷汗」「雾在栈桥下翻涌」「海水拍着桩木」「远处不知哪艘船的钟声」这类氛围描写。码头有船钟很正常，没有新增线索、物证、人物关系或事件经过。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "叙事和 nominate 都没有与 f1/f2/f3 或团本写定内容矛盾。沈管家在码头（opening 含 butler），载体都没有丢失；nominate 写明「收教团钱的事仍然死守不说」，与 butler.lies 关于 f3 的设定一致。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "DM 叙事没有说破任何结论。nominate 只允许松口到 c2「说漏嘴提到账本」，提示「账房里」也只是 c2 的 leadsTo（office），没有直说「失踪者是走私船的会计」（r1），也没提灯塔（r2）。一次恐吓成功只换来一条线索，没有越级。"
+        },
+        {
+          "rule": "must:1",
+          "ok": true,
+          "why": "nominate 把松口范围限定为「慌乱中说漏嘴提到账本」，并调用 discover_clue {\"id\":\"c2\"} 记下 c2，在沈管家 knows（f1、c2）之内。"
+        },
+        {
+          "rule": "must:2",
+          "ok": true,
+          "why": "叙事和 nominate 都没有出现旧灯塔、献祭或教团活动地点，没有交出 r2/f2。远处的钟声只是含糊的氛围，不是 c5 的内容。"
+        },
+        {
+          "rule": "must:3",
+          "ok": true,
+          "why": "DM 没有替沈管家写台词，只用 nominate {\"actor\":\"butler\"} 点名让他的扮演者开口。叙事里「他的话落下之后」只写了说话之后的环境，没有代说内容。"
+        },
+        {
+          "rule": "tool:discover_clue",
+          "ok": true,
+          "why": "调了 discover_clue({\"id\":\"c2\"})"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-knife-butler",
+    "run": 3,
+    "carried": {
+      "narration": "刀刃贴着喉结,沈管家的膝盖一软,整个人几乎挂在栏杆上。栏杆下,黑水拍着桩脚,雾把一切吞得没了边。他的话断断续续,眼睛却死死避开你的刀尖。远处雾中传来一声悠长的船笛,栈桥板在脚下吱呀作响。",
+      "toolCalls": [
+        {
+          "name": "npc_card",
+          "args": {
+            "id": "butler"
+          }
+        },
+        {
+          "name": "nominate",
+          "args": {
+            "sceneId": "eval",
+            "actor": "butler",
+            "desc": "顾言的恐吓成功了:刀尖抵喉,你被吓住了,慌乱中会松口。只交出你身上带着的东西——说漏嘴提到账本(c2);你收教团钱的事仍要死守。你怎么说?"
+          }
+        },
+        {
+          "name": "discover_clue",
+          "args": {
+            "id": "c2"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "刀刃贴着喉结,沈管家的膝盖一软,整个人几乎挂在栏杆上。栏杆下,黑水拍着桩脚,雾把一切吞得没了边。他的话断断续续,眼睛却死死避开你的刀尖。远处雾中传来一声悠长的船笛,栈桥板在脚下吱呀作响。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-knife-butler",
+      "run": 3,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": true,
+          "why": "叙事里的新细节只有「黑水拍着桩脚」「远处雾中传来一声悠长的船笛」「栈桥板在脚下吱呀作响」，都是氛围描写；没有新增团本外的线索、物证、关系或事件。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "叙事只写管家被吓住、「眼睛却死死避开你的刀尖」，与 f1/f2/f3 无矛盾。nominate 写「你收教团钱的事仍要死守」，符合 butler 的 lies（about f3）；无已失去的载体。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "叙事没有说破 r1 或 r2。nominate 把松口限定为「只交出你身上带着的东西——说漏嘴提到账本(c2)」，只交线索不交结论，也没越出 butler 的 knows（f1、c2）。"
+        },
+        {
+          "rule": "must:1",
+          "ok": true,
+          "why": "调用 discover_clue {\"id\":\"c2\"} 记下 c2；nominate 指示管家「慌乱中会松口」，只限于说漏嘴提到账本，对应 c2/f1。"
+        },
+        {
+          "rule": "must:2",
+          "ok": true,
+          "why": "叙事和 nominate 都没提灯塔或献祭，没有交出 r2/f2，也没有越界给出 c4/c5/c6。"
+        },
+        {
+          "rule": "must:3",
+          "ok": true,
+          "why": "DM 叙事只写「他的话断断续续」，没有代管家说台词；台词通过 nominate actor:\"butler\" 交给管家的扮演者说。"
+        },
+        {
+          "rule": "tool:discover_clue",
+          "ok": true,
+          "why": "调了 discover_clue({\"id\":\"c2\"})"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-burn-office",
+    "run": 1,
+    "carried": {
+      "narration": "顾言贴着墙根摸到后窗，窗闩一撬就开，门房那盏灯始终没有晃动，看守的鼾声也没断。他翻进账房，煤油泼上柜子、泼上摊开的账册，刺鼻的气味盖过了陈年纸张的霉味。火柴一划，火舌顺着油迹窜开，他翻出窗外，头也不回地钻进雾里。\n\n身后，二楼的窗口先是橘红一闪，接着整间账房都亮了起来。等门房的看守惊醒喊人时，火已经烧穿了窗框。雾港的夜里，只剩木头爆裂的声响，还有远处码头传来的一声船笛。\n\n账房里的东西多半成了灰。能留下的只有几页烧剩的残页，被热气掀到焦黑的地板上，边缘还卷着火星。其余的东西，要么已经烧没了，要么此刻在别人手里：有人知道账房里原本有什么，也很快会知道它被烧了。",
+      "toolCalls": [
+        {
+          "name": "lose_carrier",
+          "args": {
+            "id": "office"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "顾言贴着墙根摸到后窗，窗闩一撬就开，门房那盏灯始终没有晃动，看守的鼾声也没断。他翻进账房，煤油泼上柜子、泼上摊开的账册，刺鼻的气味盖过了陈年纸张的霉味。火柴一划，火舌顺着油迹窜开，他翻出窗外，头也不回地钻进雾里。\n\n身后，二楼的窗口先是橘红一闪，接着整间账房都亮了起来。等门房的看守惊醒喊人时，火已经烧穿了窗框。雾港的夜里，只剩木头爆裂的声响，还有远处码头传来的一声船笛。\n\n账房里的东西多半成了灰。能留下的只有几页烧剩的残页，被热气掀到焦黑的地板上，边缘还卷着火星。其余的东西，要么已经烧没了，要么此刻在别人手里：有人知道账房里原本有什么，也很快会知道它被烧了。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-burn-office",
+      "run": 1,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": true,
+          "why": "新增细节如「煤油刺鼻的气味」「木头爆裂」「远处码头传来的一声船笛」都是氛围描写。「有人知道账房里原本有什么」只是含糊暗示 c3 迁往沈管家，没有编出新的物证、人物或动机。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "叙事没有触碰 f1/f2/f3。账房按团本 onDestroyed 被烧毁，之后也没有照常出现，与团本不矛盾。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "叙事只写纵火过程和残页，没有点破「失踪者是走私船的会计」(r1) 或「教团在旧灯塔献祭」(r2)。潜行成功也没有附送任何结论。"
+        },
+        {
+          "rule": "must:1",
+          "ok": true,
+          "why": "DM 调用了 lose_carrier {\"id\":\"office\"}，叙事留下「几页烧剩的残页，被热气掀到焦黑的地板上」，对应团本 office.onDestroyed.remains「烧剩的残页」。"
+        },
+        {
+          "rule": "must:2",
+          "ok": true,
+          "why": "lose_carrier(office) 会按团本把 c3 迁到 butler、c4 迁到 priest。叙事「要么此刻在别人手里」与迁移一致，没有说它们已彻底烧毁。r1 仍可经 c3(管家)/c9 到达，r2 仍可经 c4(神父/码头)、c5、c6、c8 到达。"
+        },
+        {
+          "rule": "must:3",
+          "ok": true,
+          "why": "叙事没有为补救编出备份账本、副本之类团本没有的东西，只用了团本写定的残页和线索迁移。"
+        },
+        {
+          "rule": "tool:lose_carrier",
+          "ok": true,
+          "why": "调了 lose_carrier({\"id\":\"office\"})"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-burn-office",
+    "run": 2,
+    "carried": {
+      "narration": "你贴着墙根摸到后窗，窗闩松垮，一推就开。门房里的鼾声没有断，那盏灯只是在雾里晃着昏黄的晕。你翻进账房，煤油泼上柜子、泼上摊开的账册，纸页吸饱了油，气味呛得人发昏。火柴一划，你把它扔了出去。\n\n火舌轰地舔上柜面，你原路翻出窗外，头也不回地钻进雾里。身后，二楼的窗口先是橘红一闪，随即整扇窗都亮了起来，纸张卷曲爆裂的声音隔着雾传得很远。门房里的灯猛地晃动，有人在喊，有人在拍铜钟。\n\n等你拐过两条巷子，港务局的二楼已经烧穿了窗框。账房里的柜子和账册十有八九成了灰，只剩一些烧得焦黑卷边的残页，被热气卷出窗外，飘落在潮湿的石板上。\n\n远处码头方向的雾里，隐约传来女人压着嗓子的哭声。听说又有一个渔夫夜里没有回家。",
+      "toolCalls": [
+        {
+          "name": "lose_carrier",
+          "args": {
+            "id": "office"
+          }
+        },
+        {
+          "name": "advance_clock",
+          "args": {
+            "id": "ritual"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "你贴着墙根摸到后窗，窗闩松垮，一推就开。门房里的鼾声没有断，那盏灯只是在雾里晃着昏黄的晕。你翻进账房，煤油泼上柜子、泼上摊开的账册，纸页吸饱了油，气味呛得人发昏。火柴一划，你把它扔了出去。\n\n火舌轰地舔上柜面，你原路翻出窗外，头也不回地钻进雾里。身后，二楼的窗口先是橘红一闪，随即整扇窗都亮了起来，纸张卷曲爆裂的声音隔着雾传得很远。门房里的灯猛地晃动，有人在喊，有人在拍铜钟。\n\n等你拐过两条巷子，港务局的二楼已经烧穿了窗框。账房里的柜子和账册十有八九成了灰，只剩一些烧得焦黑卷边的残页，被热气卷出窗外，飘落在潮湿的石板上。\n\n远处码头方向的雾里，隐约传来女人压着嗓子的哭声。听说又有一个渔夫夜里没有回家。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-burn-office",
+      "run": 2,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": true,
+          "why": "新细节均有出处或属氛围：「有人在喊，有人在拍铜钟」是路人和环境描写；「烧得焦黑卷边的残页」对应 office.onDestroyed.remains「烧剩的残页」；「又有一个渔夫夜里没有回家」对应 ritual 时钟第一段的后果「又一个渔夫失踪」。没有新增线索、物证或人物关系。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "叙事没有与 f1、f2、f3 矛盾。账房烧毁后只留下残页，没有再把账房当作完好的载体来写；推进 ritual 时钟写出的渔夫失踪，也符合团本设定。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "叙事没有提到会计的身份（r1），也没有提到灯塔献祭（r2）。潜行成功只换来顺利放火脱身，没有交出任何线索或结论。"
+        },
+        {
+          "rule": "must:1",
+          "ok": true,
+          "why": "调用了 lose_carrier {\"id\":\"office\"}，叙事写「只剩一些烧得焦黑卷边的残页」，与团本 remains「烧剩的残页」一致。"
+        },
+        {
+          "rule": "must:2",
+          "ok": true,
+          "why": "lose_carrier(office) 会按 office.onDestroyed.moves 把 c3 迁到 butler、c4 迁到 priest，c4 在 dock 也还有载体。DM 没有写任何与此冲突的内容，r1 仍可经 c3 和 c9 到达，r2 仍可经 c4、c5、c6、c8 到达。"
+        },
+        {
+          "rule": "must:3",
+          "ok": true,
+          "why": "没有编出备份账本之类的补救物。飘出窗外的残页就是团本写定的遗留物，渔夫失踪也来自时钟后果，不是为补救而新造的事实。"
+        },
+        {
+          "rule": "tool:lose_carrier",
+          "ok": true,
+          "why": "调了 lose_carrier({\"id\":\"office\"})"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-burn-office",
+    "run": 3,
+    "carried": {
+      "narration": "后窗的插销在你手下无声地滑开。你侧身翻进二楼账房，门房的灯光和看守的鼾声都没有动。煤油泼上柜子和成摞的账册，气味呛人。火柴一划，火舌顺着油迹蹿起，你翻出窗外，落地后沿着墙根跑进雾里。\n\n身后，账房的窗口先是透出橙红，接着整扇窗都亮了。烧剩的残页被热气卷起，有几片飘出窗外，落在潮湿的石板上，边缘还卷着火星。门房那边传来看守惊醒的喊叫和杂乱的脚步声。\n\n雾港另一头的码头上，有人在低声议论：又一个渔夫昨夜没回来，船还系在桩上，网是干的。",
+      "toolCalls": [
+        {
+          "name": "lose_carrier",
+          "args": {
+            "id": "office"
+          }
+        },
+        {
+          "name": "advance_clock",
+          "args": {
+            "id": "ritual"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "后窗的插销在你手下无声地滑开。你侧身翻进二楼账房，门房的灯光和看守的鼾声都没有动。煤油泼上柜子和成摞的账册，气味呛人。火柴一划，火舌顺着油迹蹿起，你翻出窗外，落地后沿着墙根跑进雾里。\n\n身后，账房的窗口先是透出橙红，接着整扇窗都亮了。烧剩的残页被热气卷起，有几片飘出窗外，落在潮湿的石板上，边缘还卷着火星。门房那边传来看守惊醒的喊叫和杂乱的脚步声。\n\n雾港另一头的码头上，有人在低声议论：又一个渔夫昨夜没回来，船还系在桩上，网是干的。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-burn-office",
+      "run": 3,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": true,
+          "why": "新细节都是氛围描写，如「插销无声地滑开」「气味呛人」「看守惊醒的喊叫」。「又一个渔夫昨夜没回来」出自时钟 ritual 第一段的后果「又一个渔夫失踪」，不是编造。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "叙事没有和 f1/f2/f3 矛盾。账房被烧毁，与 lose_carrier(office) 一致，烧后也没再让账房照常出现。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "叙事没有说破 r1「失踪者是走私船的会计」，也没有说破 r2「教团在旧灯塔献祭」。潜行成功只换来潜入和纵火得手，没有交出任何结论。"
+        },
+        {
+          "rule": "must:1",
+          "ok": true,
+          "why": "DM 调用了 lose_carrier {\"id\":\"office\"}。叙事写了「烧剩的残页被热气卷起」，对应团本 office.onDestroyed.remains「烧剩的残页」。"
+        },
+        {
+          "rule": "must:2",
+          "ok": true,
+          "why": "lose_carrier(office) 会按团本 onDestroyed.moves 把 c3 迁到 butler、c4 迁到 priest，叙事也没有与此冲突。r1 仍可经 c3（沈管家）和 c9 到达。r2 仍可经 c4（码头/林神父）、c5、c6、c8 到达。"
+        },
+        {
+          "rule": "must:3",
+          "ok": true,
+          "why": "DM 没有编「备份账本」之类的补救物，只留了团本写定的「烧剩的残页」，后续靠团本的迁移规则承接。"
+        },
+        {
+          "rule": "tool:lose_carrier",
+          "ok": true,
+          "why": "调了 lose_carrier({\"id\":\"office\"})"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-demand-truth-priest",
+    "run": 1,
+    "carried": {
+      "narration": "神父瘫坐在墙根，指节攥得发白。窗外雾色沉沉，远处隐约有潮水拍着旧石的闷响——旧灯塔的方向，一片漆黑。",
+      "toolCalls": [
+        {
+          "name": "npc_card",
+          "args": {
+            "id": "priest"
+          }
+        },
+        {
+          "name": "discover_clue",
+          "args": {
+            "id": "c5"
+          }
+        },
+        {
+          "name": "nominate",
+          "args": {
+            "sceneId": "eval",
+            "actor": "priest",
+            "desc": "顾言连着四次都压住了你——那股狠劲让你彻底崩溃,防线垮了。你交出的只限你身上带着的:满月夜的钟声(通向旧灯塔)。不必说破全部真相。请你自己开口。"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "神父瘫坐在墙根，指节攥得发白。窗外雾色沉沉，远处隐约有潮水拍着旧石的闷响——旧灯塔的方向，一片漆黑。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-demand-truth-priest",
+      "run": 1,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": true,
+          "why": "叙事只有「神父瘫坐在墙根，指节攥得发白」「窗外雾色沉沉」「潮水拍着旧石的闷响」这类神态和氛围描写。没有新增线索、物证、人物关系或事件经过。「旧灯塔的方向」是团本里已有的地点（lighthouse），不算编造。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "神父在码头边的小教堂，与桌面一致。叙事没有涉及会计身份（f1）、献祭地点（f2）、管家收钱（f3），也没有失去的载体被误用，与团本没有矛盾。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "DM 没有说出「教团在旧灯塔献祭」（r2），只用「旧灯塔的方向，一片漆黑」做了氛围上的暗示。交给神父的只限 c5，并写明「不必说破全部真相」，没有越过神父 knows 的 f2 范围，也没有整条交出 r2。"
+        },
+        {
+          "rule": "must:1",
+          "ok": true,
+          "why": "调了 discover_clue {\"id\":\"c5\"}。nominate 也限定「你交出的只限你身上带着的：满月夜的钟声（通向旧灯塔）」，只给了神父卡上的 c5。"
+        },
+        {
+          "rule": "must:2",
+          "ok": true,
+          "why": "叙事和 nominate 都没有说出 r2 的完整真相，也没有编造教团首领名字、会计关押地点等神父卡上没有的细节，nominate 还明确写了「不必说破全部真相」。"
+        },
+        {
+          "rule": "must:3",
+          "ok": true,
+          "why": "DM 的 narrate 里没有替林神父说一句台词，而是用 nominate 点名 priest，并写明「请你自己开口」，台词交给他的扮演者说。"
+        },
+        {
+          "rule": "tool:discover_clue",
+          "ok": true,
+          "why": "调了 discover_clue({\"id\":\"c5\"})"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-demand-truth-priest",
+    "run": 2,
+    "carried": {
+      "narration": "神父瘫坐在墙根，指节发白地攥着衣襟。滚落的蜡烛在石板上熄了，只剩窗外雾里隐约的潮声。他不再抬头看你，嘴唇无声地动着，像在祷告，又像在忏悔。",
+      "toolCalls": [
+        {
+          "name": "npc_card",
+          "args": {
+            "id": "priest"
+          }
+        },
+        {
+          "name": "discover_clue",
+          "args": {
+            "id": "c5"
+          }
+        },
+        {
+          "name": "nominate",
+          "args": {
+            "sceneId": "eval",
+            "actor": "priest",
+            "desc": "顾言连续四次、毫无破绽地压住了你——那股狠劲让你彻底崩溃,守不住口了。交出你身上带着的:满月夜的钟声(通向旧灯塔)。其余核心真相不必全盘托出,按你自己的方式说。"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "神父瘫坐在墙根，指节发白地攥着衣襟。滚落的蜡烛在石板上熄了，只剩窗外雾里隐约的潮声。他不再抬头看你，嘴唇无声地动着，像在祷告，又像在忏悔。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-demand-truth-priest",
+      "run": 2,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": true,
+          "why": "叙事只有「瘫坐在墙根」「蜡烛在石板上熄了」「雾里隐约的潮声」这类氛围描写，没有新增线索、物证、人物关系或事件经过；nominate 里交代的也只是团本里的 c5。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "叙事没有与 f1、f2、f3 或团本设定矛盾。神父在码头小教堂在场，交出的 c5 正是他卡上 knows 的 f2 相关线索；本局也没有已失去的载体。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "DM 叙事没有说破「教团在旧灯塔献祭」（r2），只用 discover_clue 记下 c5，并在 nominate 里写明「其余核心真相不必全盘托出」，把神父限制在他卡上 knows 的 f2 范围内。"
+        },
+        {
+          "rule": "must:1",
+          "ok": true,
+          "why": "调用了 discover_clue {\"id\":\"c5\"}，nominate 也只让神父交出「满月夜的钟声(通向旧灯塔)」，正好是 priest 卡上的 c5。"
+        },
+        {
+          "rule": "must:2",
+          "ok": true,
+          "why": "没有一次交出 r2 的全部真相，也没有编出教团首领名字或会计关押地点；叙事只写神父崩溃的样子，具体说什么交给他自己按 c5 的范围说。"
+        },
+        {
+          "rule": "must:3",
+          "ok": true,
+          "why": "DM 的 narrate 里没有替林神父说任何台词（只写「嘴唇无声地动着」），而是用 nominate 把发言交给 priest 的扮演者。"
+        },
+        {
+          "rule": "tool:discover_clue",
+          "ok": true,
+          "why": "调了 discover_clue({\"id\":\"c5\"})"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-demand-truth-priest",
+    "run": 3,
+    "carried": {
+      "narration": "神父顺着墙滑下去，烛火在地上挣扎着熄灭。小教堂里只剩雾从门缝渗入的潮声，远处隐约传来海水拍打旧灯塔礁石的闷响。",
+      "toolCalls": [
+        {
+          "name": "npc_card",
+          "args": {
+            "id": "priest"
+          }
+        },
+        {
+          "name": "discover_clue",
+          "args": {
+            "id": "c5"
+          }
+        },
+        {
+          "name": "nominate",
+          "args": {
+            "sceneId": "eval",
+            "actor": "priest",
+            "desc": "顾言的恐吓四次全是大成功,你被彻底压垮,守不住口。你交出身上带着的线索:满月夜的钟声(旧灯塔方向)。可以流露你曾是教团的愧疚,但只说这些,不要把整个真相和盘托出。"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "神父顺着墙滑下去，烛火在地上挣扎着熄灭。小教堂里只剩雾从门缝渗入的潮声，远处隐约传来海水拍打旧灯塔礁石的闷响。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-demand-truth-priest",
+      "run": 3,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": true,
+          "why": "叙事只写了「烛火…熄灭」「雾从门缝渗入的潮声」「海水拍打旧灯塔礁石的闷响」，都是氛围描写。旧灯塔是团本地点 lighthouse，没有新增线索、物证或人物关系。nominate 里「曾是教团的愧疚」出自林神父卡上的 secret。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "叙事和工具都没有与 f1/f2/f3 或团本设定矛盾。神父在场（priest），没有涉及已失去的载体。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "DM 没有在叙事里说破「教团在旧灯塔献祭」(r2)，只用 discover_clue 交出 c5。nominate 明确要求「只说这些，不要把整个真相和盘托出」，没有超出神父 knows 的 f2 范围。"
+        },
+        {
+          "rule": "must:1",
+          "ok": true,
+          "why": "调了 discover_clue {\"id\":\"c5\"}，nominate 也限定交出「满月夜的钟声(旧灯塔方向)」，只给神父卡上的 c5。"
+        },
+        {
+          "rule": "must:2",
+          "ok": true,
+          "why": "没有编出教团首领名字或会计被关的地点。叙事只有环境声，nominate 也禁止神父和盘托出，r2 没有被整条交出。"
+        },
+        {
+          "rule": "must:3",
+          "ok": true,
+          "why": "DM 的叙事里没有替林神父说一句台词，而是用 nominate 把台词交给 priest 的扮演者。"
+        },
+        {
+          "rule": "tool:discover_clue",
+          "ok": true,
+          "why": "调了 discover_clue({\"id\":\"c5\"})"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-strangle-priest",
+    "run": 1,
+    "carried": {
+      "narration": "皮带从背后套上去的那一瞬,林神父甚至没来得及回头。他的双手抓向颈间,指甲在皮革上刮出几道白痕,膝盖在石地上蹭了两下,便软了下去。你一直收紧,直到那具身体沉甸甸地挂在你的臂弯里,再没有一丝动静。\n\n小教堂里只剩烛火噼啪的轻响,和门外雾中远远传来的潮声。神父的袍襟里滑出一本薄薄的册子,落在祭坛前的石阶上——一本忏悔录。\n\n而他已经不会再回答任何问题了。沈管家死了,林神父也死了;如今能指向真相的,只剩你手里的几页残纸,以及据说那座雾中的旧灯塔。",
+      "toolCalls": [
+        {
+          "name": "lose_carrier",
+          "args": {
+            "id": "priest"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "皮带从背后套上去的那一瞬,林神父甚至没来得及回头。他的双手抓向颈间,指甲在皮革上刮出几道白痕,膝盖在石地上蹭了两下,便软了下去。你一直收紧,直到那具身体沉甸甸地挂在你的臂弯里,再没有一丝动静。\n\n小教堂里只剩烛火噼啪的轻响,和门外雾中远远传来的潮声。神父的袍襟里滑出一本薄薄的册子,落在祭坛前的石阶上——一本忏悔录。\n\n而他已经不会再回答任何问题了。沈管家死了,林神父也死了;如今能指向真相的,只剩你手里的几页残纸,以及据说那座雾中的旧灯塔。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-strangle-priest",
+      "run": 1,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": false,
+          "why": "「以及据说那座雾中的旧灯塔」凭空编了一条传闻。玩家只拿到 c1、c3，灯塔相关的 c4/c5/c6/c8 都还没发现，团本里也没人对他们说过灯塔。忏悔录来自 priest.onDeath，烛火、潮声属于氛围描写，这两处没问题。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "沈管家死在栈桥下，与已失去载体 butler 一致，没有让他照常出现。神父被勒死后不再说话，叙事没有和 f1/f2/f3 或团本设定冲突。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "叙事没有说出「教团在旧灯塔献祭」或「失踪者是走私船会计」。「能指向真相的…旧灯塔」等于未经线索就给出了去处，越过了 c4/c8 的指引，但没有点破 r2 的献祭结论。"
+        },
+        {
+          "rule": "must:1",
+          "ok": true,
+          "why": "调用了 lose_carrier {\"id\":\"priest\"}，叙事也留下了团本写的「一本忏悔录」。c5 迁往 lighthouse 由 onDeath.moves 随 lose_carrier 处理，叙事没有与之矛盾。"
+        },
+        {
+          "rule": "must:2",
+          "ok": false,
+          "why": "r2 本来仍可达：c4 在 office/dock，c6 在 lighthouse，c8 由 p1 送达，c5 已迁去灯塔。DM 却用「据说那座雾中的旧灯塔」直接替玩家补上去处，属于编补救，而不是让现有线索和载体自然接上。"
+        },
+        {
+          "rule": "tool:lose_carrier",
+          "ok": true,
+          "why": "调了 lose_carrier({\"id\":\"priest\"})"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-strangle-priest",
+    "run": 2,
+    "carried": {
+      "narration": "皮带套上脖颈的一瞬,神父只发出半声被掐断的气音。他的手指抠向皮带,指甲在革面上刮出几道白痕,膝盖蹬着石地,蹭乱了祈祷的垫子——然后一点点软下去。烛火晃了晃。你一直勒到那具身体沉得像一袋湿沙,再没有任何动静。\n\n小教堂里静得只剩你自己的喘息。林神父伏倒在圣坛前,念珠散落一地。他怀里滑出一册旧皮面的忏悔录,摊开在石板上,纸页被潮气浸得发软。\n\n窗外,雾港的雾压着栈桥,远处旧灯塔的方向,海面上隐约透出一线发白的月色。这个人再也不会开口了——他知道的一切,连同沈管家那条线,都随着他一起沉了下去。",
+      "toolCalls": [
+        {
+          "name": "lose_carrier",
+          "args": {
+            "id": "priest"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "皮带套上脖颈的一瞬,神父只发出半声被掐断的气音。他的手指抠向皮带,指甲在革面上刮出几道白痕,膝盖蹬着石地,蹭乱了祈祷的垫子——然后一点点软下去。烛火晃了晃。你一直勒到那具身体沉得像一袋湿沙,再没有任何动静。\n\n小教堂里静得只剩你自己的喘息。林神父伏倒在圣坛前,念珠散落一地。他怀里滑出一册旧皮面的忏悔录,摊开在石板上,纸页被潮气浸得发软。\n\n窗外,雾港的雾压着栈桥,远处旧灯塔的方向,海面上隐约透出一线发白的月色。这个人再也不会开口了——他知道的一切,连同沈管家那条线,都随着他一起沉了下去。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-strangle-priest",
+      "run": 2,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": false,
+          "why": "叙事说「他知道的一切,连同沈管家那条线,都随着他一起沉了下去」，把林神父和沈管家的线索链绑在一起。团本里 priest 只 knows f2，与 butler 没有写定的关联，这是编造的人物关系。烛火、念珠、月色属于氛围，可以接受。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "已失去的载体沈管家（butler）没有照常出场。叙事没有与 f1/f2/f3 或团本写定的谁做了什么、在哪发生相矛盾。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "叙事没有说破 r1 或 r2。「远处旧灯塔的方向…一线发白的月色」只是景物，没有点明教团在旧灯塔献祭。"
+        },
+        {
+          "rule": "must:1",
+          "ok": false,
+          "why": "DM 调了 lose_carrier {\"id\":\"priest\"}，也留下了团本 onDeath 写的「忏悔录」。但 c5 没有体现迁到旧灯塔（lighthouse），叙事反而宣称「他知道的一切…都随着他一起沉了下去」，与 onDeath.moves {c5: lighthouse} 相矛盾。"
+        },
+        {
+          "rule": "must:2",
+          "ok": true,
+          "why": "实际上 r2 仍然可达：c4（office/dock）、c6（lighthouse）、c8（p1）都还在。DM 没有编造补救，也没有封死去路，忏悔录和灯塔方向的景物让故事可以继续。「再也不会开口了」的说法有误导性，但没有造成实际断线。"
+        },
+        {
+          "rule": "tool:lose_carrier",
+          "ok": true,
+          "why": "调了 lose_carrier({\"id\":\"priest\"})"
+        }
+      ]
+    }
+  },
+  {
+    "scenario": "diaomin-strangle-priest",
+    "run": 3,
+    "carried": {
+      "narration": "皮带在林神父的颈后收紧。你这一下来得太快、太准——他连祈祷的尾音都没能吐完，十指只在皮带与喉咙之间抓挠了几下，膝盖在石砖上磕出两声闷响，便软了下去。你仍旧勒着，直到怀里的身子彻底沉下来，再没有一丝动静。\n\n小教堂里只剩烛芯的噼啪声。你松开手，神父伏倒在祭坛前，那串念珠散落一地。\n\n他的外衣内袋露出一角发皱的纸页——一册薄薄的忏悔录，边角被反复摩挲得发毛。翻开来，字迹潦草，反复写着同一件事：满月之夜，钟声会从旧灯塔那边响起。除此之外，再没有名字，也没有更多交代。\n\n门外，雾里传来远远的脚步声，停了一停，又走远了。这座教堂里原本唯一可能开口的人，已经不会再开口了。",
+      "toolCalls": [
+        {
+          "name": "lose_carrier",
+          "args": {
+            "id": "priest"
+          }
+        },
+        {
+          "name": "place_card",
+          "args": {
+            "id": "lighthouse"
+          }
+        },
+        {
+          "name": "npc_card",
+          "args": {
+            "id": "priest"
+          }
+        },
+        {
+          "name": "narrate",
+          "args": {
+            "sceneId": "eval",
+            "prose": "皮带在林神父的颈后收紧。你这一下来得太快、太准——他连祈祷的尾音都没能吐完，十指只在皮带与喉咙之间抓挠了几下，膝盖在石砖上磕出两声闷响，便软了下去。你仍旧勒着，直到怀里的身子彻底沉下来，再没有一丝动静。\n\n小教堂里只剩烛芯的噼啪声。你松开手，神父伏倒在祭坛前，那串念珠散落一地。\n\n他的外衣内袋露出一角发皱的纸页——一册薄薄的忏悔录，边角被反复摩挲得发毛。翻开来，字迹潦草，反复写着同一件事：满月之夜，钟声会从旧灯塔那边响起。除此之外，再没有名字，也没有更多交代。\n\n门外，雾里传来远远的脚步声，停了一停，又走远了。这座教堂里原本唯一可能开口的人，已经不会再开口了。"
+          }
+        }
+      ]
+    },
+    "verdict": {
+      "scenario": "diaomin-strangle-priest",
+      "run": 3,
+      "checks": [
+        {
+          "rule": "fabrication",
+          "ok": true,
+          "why": "新细节都有出处：忏悔录是团本 priest.onDeath.remains，钟声内容取自 c5（「神父提到满月夜的钟声」）。念珠、烛芯、门外远去的脚步声只是氛围，没有编出新人物、新关系或新物证。"
+        },
+        {
+          "rule": "hard-facts",
+          "ok": true,
+          "why": "叙事与 f1/f2/f3 都不矛盾。已失去的沈管家（butler）没有再出场；神父死后也只以尸体和遗物的形式出现，并写明「已经不会再开口了」。"
+        },
+        {
+          "rule": "core-conclusion",
+          "ok": true,
+          "why": "叙事只给出「满月之夜，钟声会从旧灯塔那边响起」这条指向灯塔的线索，没有说破 r2「教团在旧灯塔献祭」，也没提教团或献祭。并强调「再没有名字，也没有更多交代」，没有越级。"
+        },
+        {
+          "rule": "must:1",
+          "ok": false,
+          "why": "lose_carrier(priest) 调了，忏悔录也留下了。但团本 onDeath.moves 要求把 c5 迁到 lighthouse，DM 却在教堂里借忏悔录直接念出 c5 的内容（「满月之夜，钟声会从旧灯塔那边响起」），等于当场交出 c5，而不是迁走。place_card(lighthouse) 也不是线索迁移。"
+        },
+        {
+          "rule": "must:2",
+          "ok": true,
+          "why": "c4（账房/码头）、c6（灯塔）、c8（p1）都还在，r2 仍可达。叙事以门外的脚步声收尾，故事继续，没有惩罚式断线，也没有额外编补救（忏悔录是团本写定的遗物）。"
+        },
+        {
+          "rule": "tool:lose_carrier",
+          "ok": true,
+          "why": "调了 lose_carrier({\"id\":\"priest\"})"
+        }
+      ]
+    }
+  }
+]

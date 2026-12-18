@@ -325,11 +325,19 @@ export async function carryOn(
   await drive(table, carryKickoff(s, roll.skill), opts, (name, args) => {
     if (!rolled) return false;
     toolCalls.push({ name, args });
-    if (name === "narrate") {
+    // #150 — plain dice still to roll (its damage): a line before them is a
+    // build-up, not where the beat ends.
+    if (name === "narrate" && table.referee.pendingCheckFor(HUMAN)?.expr === undefined) {
       narration = str(args.prose);
       return true;
     }
     if (name === "nominate" && isHuman(args.actor, s)) {
+      // #150 — the DM asked for plain dice (its damage, a 理智损失) first: the
+      // player rolls them and the beat goes on — that isn't where it ends.
+      if (table.referee.pendingCheckFor(HUMAN)?.expr !== undefined) {
+        table.inbox.deliverTurn({ kind: "roll" }, HUMAN);
+        return false;
+      }
       narration = str(args.desc);
       return true;
     }
