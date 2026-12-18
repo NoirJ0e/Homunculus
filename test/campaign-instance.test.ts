@@ -235,6 +235,13 @@ describe("#155 NPC 回忆——团主可看", () => {
         entries: [{ kind: "memory", text: "有人来过。", cites: [{ seq: 4 }] }],
       },
     ]);
+    // #158 — a sealed one says so.
+    new SqliteRecollectionStore(db).save(c.id, actorId(npc.id), {
+      entries: [],
+      cursor: 5,
+      sealed: { at: 5 },
+    });
+    expect(c.memoriesView("alice")).toMatchObject([{ sealed: true }]);
   });
 });
 

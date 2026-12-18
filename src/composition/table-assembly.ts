@@ -440,7 +440,12 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     }),
     // ADR-0023 #157 — 体力 and death: the engine keeps them by the system's rules.
     ...(rules.vitals && deps.cards && { vitals: rules.vitals }),
-    ...(deps.onDeath && { onDeath: deps.onDeath }),
+    onDeath: (a: ActorId) => {
+      // #158 — a teammate who dies: a last dream, then sealed (never deleted).
+      if (dreamingTeammates.some((m) => m.actor === a))
+        void dreams?.seal(a).catch((e) => onError(`seal:${a}`, e));
+      deps.onDeath?.(a);
+    },
   });
   hold.ref = referee;
 

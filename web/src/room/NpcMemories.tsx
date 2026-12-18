@@ -38,7 +38,10 @@ export function NpcMemories({ campaign }: { campaign: string }) {
         <ul aria-label="NPC 的回忆" className="mt-2 space-y-3">
           {memories.map((m) => (
             <li key={m.actorId}>
-              <p className="font-medium">{m.name}</p>
+              <p className="font-medium">
+                {m.name}
+                {m.sealed && <span className="ml-2 text-subtle">已故 · 回忆已封存</span>}
+              </p>
               <ul className="mt-1 space-y-1">
                 {m.entries.map((e, i) => (
                   <li key={i}>

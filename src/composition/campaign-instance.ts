@@ -253,6 +253,7 @@ export function createCampaignInstances(deps: CampaignInstanceDeps) {
         return stores.recollections.list(id).map(({ actor, recollection }) => ({
           actorId: actor,
           name: nameOf(actor),
+          ...(recollection.sealed && { sealed: true as const }),
           entries: recollection.entries.map((e) => ({
             kind: e.kind,
             text: e.text,

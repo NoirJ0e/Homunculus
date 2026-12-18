@@ -25,6 +25,8 @@ export interface ScenarioView {
 export interface MemoryView {
   readonly actorId: string;
   readonly name: string;
+  /** #158 — they died: what they remember is sealed. */
+  readonly sealed?: true;
   readonly entries: readonly {
     readonly kind: "memory" | "belief";
     readonly text: string;

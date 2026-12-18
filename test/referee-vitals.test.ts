@@ -162,3 +162,15 @@ describe("#157 the DM's tools for hurt", () => {
     expect(textOf(r)).toContain("稳住");
   });
 });
+
+describe("#158 the dead take no more turns", () => {
+  test("a dead teammate can't be nominated, and the round no longer waits on them", async () => {
+    const { referee } = table();
+    referee.damage(zhou, 13);
+    const r = await referee.nominate(scene, zhou);
+    expect(r.kind).toBe("rejected");
+    expect(r.dmText).toContain("死亡");
+    const z = await referee.nominate(scene, zhao);
+    expect(z.remaining).not.toContain(zhou);
+  });
+});

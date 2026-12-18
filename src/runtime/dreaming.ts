@@ -63,6 +63,8 @@ export type DreamOutcome =
 
 export interface DreamOptions {
   readonly ending?: boolean;
+  /** #158 — dream whatever there is (the last dream before a seal). */
+  readonly force?: boolean;
 }
 
 export interface Dreams {
@@ -75,6 +77,8 @@ export interface Dreams {
   actors(): ActorId[];
   /** How many posts a character witnessed since its last dream (#153). */
   pending(actor: ActorId): number;
+  /** #158 — they died: a last dream, then their recollection is read-only. */
+  seal(actor: ActorId): Promise<void>;
 }
 
 export function makeDreams(deps: DreamsDeps): Dreams {
@@ -88,9 +92,10 @@ export function makeDreams(deps: DreamsDeps): Dreams {
     if (dreaming.has(actor)) return { actor, kind: "busy" };
 
     const before = deps.store.load(deps.campaign, actor);
+    if (before?.sealed) return { actor, kind: "skipped" };
     const end = deps.record.logLength();
     const fresh = deps.record.witnessed(actor, before?.cursor ?? 0).filter((w) => w.seq < end);
-    if (fresh.length < (o.ending ? 1 : minNew)) return { actor, kind: "skipped" };
+    if (fresh.length < (o.ending || o.force ? 1 : minNew)) return { actor, kind: "skipped" };
 
     dreaming.add(actor);
     try {
@@ -165,6 +170,15 @@ export function makeDreams(deps: DreamsDeps): Dreams {
     dream,
     dreamAll: (o) => Promise.all(deps.cast().map((m) => dream(m.actor, o))),
     actors: () => deps.cast().map((m) => m.actor),
+    seal: async (actor) => {
+      await dream(actor, { force: true });
+      const r = deps.store.load(deps.campaign, actor);
+      if (r?.sealed) return;
+      deps.store.save(deps.campaign, actor, {
+        ...(r ?? { entries: [], cursor: 0 }),
+        sealed: { at: deps.record.logLength() },
+      });
+    },
     pending: (actor) =>
       deps.record.witnessed(actor, deps.store.load(deps.campaign, actor)?.cursor ?? 0).length,
   };

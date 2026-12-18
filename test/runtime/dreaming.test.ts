@@ -287,3 +287,27 @@ describe("#156 人格演化 — a dream may change who a teammate is, only on wh
     expect(dreamer.inputs[0]!.core).toBeUndefined();
   });
 });
+
+describe("#158 死亡封存 — the dead keep what they lived, and live no more of it", () => {
+  test("sealing dreams one last time (whatever the minimum), then the recollection is read-only", async () => {
+    const dreamer = new ScriptedDreamer(citeAll);
+    const { referee, store, dreams } = setup(dreamer, 50);
+    await referee.narrate(tavern, "刀刺进了他的胸口。");
+
+    await dreams.seal(ally);
+
+    const sealed = store.load(campaign, ally)!;
+    expect(sealed.entries).toHaveLength(1);
+    expect(sealed.sealed).toEqual({ at: 1 });
+
+    await referee.narrate(tavern, "他们把他埋在了码头边。");
+    expect(await dreams.dream(ally)).toEqual({ actor: ally, kind: "skipped" });
+    expect(store.load(campaign, ally)).toEqual(sealed);
+  });
+
+  test("someone with nothing to dream is sealed all the same", async () => {
+    const { store, dreams } = setup(new ScriptedDreamer(citeAll));
+    await dreams.seal(ally);
+    expect(store.load(campaign, ally)).toEqual({ entries: [], cursor: 0, sealed: { at: 0 } });
+  });
+});

@@ -408,3 +408,29 @@ describe("#157 体力 on a CoC table", () => {
     expect(base({ system: "coc7" }).referee.vitalsOf(ZHOU)).toBeUndefined();
   });
 });
+
+describe("#158 a teammate's death seals its recollection", () => {
+  test("the engine's death → a last dream → sealed", async () => {
+    const recollections = new MemoryRecollectionStore();
+    const cards = new FakeCardStore({
+      [ZHOU]: { system: "coc7", skills: {}, attributes: { 体质: 50, 体型: 50 } },
+    });
+    const table = base({
+      cards,
+      system: "coc7",
+      recollections,
+      dreamer: {
+        dream: async (input) => ({
+          entries: [{ kind: "memory", text: "最后的事。", cites: input.lines.map((l) => l.seq) }],
+        }),
+      },
+    });
+    await table.referee.narrate(SCENE, "刀光一闪。");
+    table.referee.damage(ZHOU, 11);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(recollections.load(CAMP, ZHOU)).toMatchObject({
+      entries: [{ text: "最后的事。" }],
+      sealed: { at: 1 },
+    });
+  });
+});

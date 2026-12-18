@@ -30,6 +30,9 @@ export interface Recollection {
   /** #156 — how dreams changed who they are (teammates): each change, what it
    *  was before, the posts it rests on, and the cursor it was made at. */
   readonly changelog?: readonly PersonaChange[];
+  /** #158 — they died: read-only from here (sealed, never deleted — a D&D
+   *  resurrection would unseal it). `at` = the record's length then. */
+  readonly sealed?: { readonly at: number };
 }
 
 export interface PersonaChange {

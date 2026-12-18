@@ -510,7 +510,11 @@ export class Referee {
 
   private setVitals(actor: ActorId, before: Vitals, after: Vitals): void {
     this.vitals.set(actor, after);
-    if (after.status === "dead" && before.status !== "dead") this.deps.onDeath?.(actor);
+    if (after.status === "dead" && before.status !== "dead") {
+      // #158 — the round stops waiting on them.
+      this.roundRemaining?.delete(actor);
+      this.deps.onDeath?.(actor);
+    }
   }
 
   /**
@@ -677,6 +681,13 @@ export class Referee {
       this.roundRemaining = new Set(this.roundRoster(scene));
     }
 
+    // ADR-0023 #158 — the dead take no more turns.
+    if (this.vitals.get(actor)?.status === "dead")
+      return this.receipt({
+        kind: "rejected",
+        reason: `${actor} 已死亡，不能再点名`,
+        remaining: [...this.roundRemaining],
+      });
     if (!this.roundRemaining.has(actor)) {
       const reason = this.roundRoster(scene).includes(actor)
         ? `${actor} 本轮已行动，不能重复点名`
@@ -840,8 +851,9 @@ export class Referee {
   /** The full set of non-DM actors a `nominate` round covers: the configured
    *  present roster (#52), falling back to scene membership when unset. */
   private roundRoster(scene: SceneId): readonly ActorId[] {
-    if (this.deps.presentActors) return this.deps.presentActors;
-    return [...this.scenes.membersOf(scene)].filter((a) => a !== this.deps.aidmId);
+    const alive = (a: ActorId) => this.vitals.get(a)?.status !== "dead";
+    if (this.deps.presentActors) return this.deps.presentActors.filter(alive);
+    return [...this.scenes.membersOf(scene)].filter((a) => a !== this.deps.aidmId && alive(a));
   }
 
   private async resolveHuman(
