@@ -391,3 +391,20 @@ describe("#156 a teammate's persona is read fresh, relationships and all", () =>
     expect(prompts.at(-1)).toContain("赵铁：欠他一条命");
   });
 });
+
+describe("#157 体力 on a CoC table", () => {
+  test("the table's referee keeps HP from the cards and reports deaths", () => {
+    const dead: string[] = [];
+    const cards = new FakeCardStore({
+      [ZHOU]: { system: "coc7", skills: {}, attributes: { 体质: 50, 体型: 50 } },
+    });
+    const table = base({ cards, system: "coc7", onDeath: (a) => void dead.push(a) });
+    expect(table.referee.vitalsOf(ZHOU)).toEqual({ hp: 10, max: 10, status: "ok" });
+    table.referee.damage(ZHOU, 11);
+    expect(dead).toEqual([ZHOU]);
+  });
+
+  test("without cards there is nothing to keep", () => {
+    expect(base({ system: "coc7" }).referee.vitalsOf(ZHOU)).toBeUndefined();
+  });
+});

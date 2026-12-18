@@ -1,6 +1,8 @@
 import { actorId as brandActor, type ActorId, type SceneId } from "../domain/ids.js";
 import type { Post, ThrownDice } from "../domain/post.js";
 import type { Recollection } from "../domain/recollection.js";
+import { STATUS_LABEL, type Vitals } from "../domain/vitals.js";
+import type { VitalsModule } from "../rules/types.js";
 import type { TurnContext, CheckCall, CheckMode } from "../domain/agent.js";
 import type { SubstratePort } from "../ports/substrate.js";
 import type { NpcPort } from "../ports/npc.js";
@@ -92,6 +94,14 @@ export interface RefereeDeps {
    * whole witnessed record, as before.
    */
   readonly recollectionOf?: (actor: ActorId) => Recollection | undefined;
+  /**
+   * ADR-0023 #157 — the campaign's 体力 rules. With them (and `cards`), the
+   * engine keeps each character's HP and judges wounds and death; absent, the
+   * DM narrates hurt.
+   */
+  readonly vitals?: VitalsModule;
+  /** #157 — someone died (the engine's judgement): the table hears of it. */
+  readonly onDeath?: (actor: ActorId) => void;
 }
 
 /**
@@ -145,6 +155,8 @@ export type AwaitEvent =
       readonly total: number;
       readonly success: boolean;
       readonly detail: string;
+      /** #157 — what it did to them (a dying 体质 check). */
+      readonly effect?: string;
     }
   /** #150 — a plain roll the DM asked for (`call_roll`), rolled. */
   | {
@@ -153,6 +165,8 @@ export type AwaitEvent =
       readonly for: string;
       readonly total: number;
       readonly detail: string;
+      /** #157 — what it did (damage landed on its target). */
+      readonly effect?: string;
     };
 
 /**
@@ -200,6 +214,7 @@ export type NominateResult =
       readonly for: string;
       readonly total: number;
       readonly detail: string;
+      readonly effect?: string;
       readonly remaining: readonly ActorId[];
       readonly dmText: string;
     }
@@ -211,6 +226,7 @@ export type NominateResult =
       readonly total: number;
       readonly success: boolean;
       readonly detail: string;
+      readonly effect?: string;
       readonly remaining: readonly ActorId[];
       readonly dmText: string;
     };
@@ -249,6 +265,8 @@ export interface RefereeSnapshot {
   readonly sceneLog: readonly WitnessedPost[];
   readonly pendingChecks: readonly CheckCall[];
   readonly pauseState: PauseState | null;
+  /** #157 — the hurt (anyone not listed is at full HP). */
+  readonly vitals?: Readonly<Record<string, Vitals>>;
 }
 
 /** A post as saved in a snapshot: with who witnessed it (#151). */
@@ -256,6 +274,8 @@ export type WitnessedPost = Post & { readonly witnesses?: readonly ActorId[] };
 
 export class Referee {
   private readonly scenes = new SceneBook();
+  /** #157 — the hurt; anyone missing is at full HP. */
+  private readonly vitals = new Map<ActorId, Vitals>();
   /** Scene-scoped visibility is active once any membership is configured. Until
    *  then the engine is single-scene / all-visible (the walking-skeleton mode). */
   private scoped: boolean;
@@ -315,6 +335,7 @@ export class Referee {
     return {
       aidmId: this.deps.aidmId,
       sceneMembership: this.scenes.membershipSnapshot(),
+      ...(this.vitals.size > 0 && { vitals: Object.fromEntries(this.vitals) }),
       sceneLog: this.scenes
         .fullLog()
         .map((p, i) => ({ ...p, witnesses: [...this.scenes.witnessesOf(i)] })),
@@ -356,6 +377,9 @@ export class Referee {
     for (const { witnesses, ...post } of snap.sceneLog) {
       ref.scenes.record(post, witnesses ?? ref.stamp(post));
     }
+
+    // #157 — the hurt.
+    for (const [a, v] of Object.entries(snap.vitals ?? {})) ref.vitals.set(a as ActorId, v);
 
     // Restore pending checks.
     for (const c of snap.pendingChecks) {
@@ -434,8 +458,59 @@ export class Referee {
    * registers; the actor rolls when next nominated, and the DM is told the
    * total. It takes the actor's pending slot (a check called before is replaced).
    */
-  callRoll(actor: ActorId, purpose: string, expr: string): void {
-    this.pendingChecks.set(actor, { actor, skill: purpose, expr });
+  callRoll(actor: ActorId, purpose: string, expr: string, damageTo?: ActorId): void {
+    this.pendingChecks.set(actor, {
+      actor,
+      skill: purpose,
+      expr,
+      ...(damageTo !== undefined && { damageTo }),
+    });
+  }
+
+  // ── ADR-0023 #157: 体力 and death, the engine's call ─────────────────────
+
+  /** How hurt someone is; undefined when there is nothing to keep (no rules,
+   *  no sheet, or a sheet that doesn't say). Unhurt = full HP. */
+  vitalsOf(actor: ActorId): Vitals | undefined {
+    const kept = this.vitals.get(actor);
+    if (kept) return kept;
+    const sheet = this.deps.cards?.read(actor);
+    const max = sheet && this.deps.vitals?.maxHp(sheet);
+    return max === undefined ? undefined : { hp: max, max, status: "ok" };
+  }
+
+  /** `deal_damage` / a damage roll's target: `amount` lands on them; the
+   *  rules judge it. Returns what the DM is told. */
+  damage(actor: ActorId, amount: number): string {
+    const before = this.vitalsOf(actor);
+    if (!before || !this.deps.vitals)
+      return `${actor} 没有体力记录（没有卡，或这个规则系统还不记体力）：伤害由你叙述。`;
+    const r = this.deps.vitals.hurt(before, amount);
+    this.setVitals(actor, before, r.vitals);
+    return `${actor} ${r.note}（体力 ${r.vitals.hp}/${r.vitals.max}${statusTag(r.vitals)}）`;
+  }
+
+  /** `stabilize` — first aid / medicine kept the dying alive. */
+  stabilize(actor: ActorId): string {
+    const before = this.vitalsOf(actor);
+    if (!before || !this.deps.vitals) return `${actor} 没有体力记录。`;
+    if (before.status !== "dying") return `${actor} 没有濒死，不需要稳住。`;
+    const after = this.deps.vitals.stabilize(before);
+    this.setVitals(actor, before, after);
+    return `${actor} 被稳住了（体力 ${after.hp}/${after.max}${statusTag(after)}）。`;
+  }
+
+  /** `deal_damage` — the world's dice (a monster, a fall, a fire), rolled by
+   *  the engine onto someone: no character pulls this trigger. */
+  async dealDamage(actor: ActorId, expr: string, why: string): Promise<string> {
+    if (!this.deps.dice?.rollDice) return "没有骰子。";
+    const r = await this.deps.dice.rollDice(actor, expr);
+    return `${why}：${r.detail}。${this.damage(actor, r.total)}`;
+  }
+
+  private setVitals(actor: ActorId, before: Vitals, after: Vitals): void {
+    this.vitals.set(actor, after);
+    if (after.status === "dead" && before.status !== "dead") this.deps.onDeath?.(actor);
   }
 
   /**
@@ -521,12 +596,15 @@ export class Referee {
         undefined,
         r.dice,
       );
+      const effect =
+        pending.damageTo !== undefined ? this.damage(pending.damageTo, r.total) : undefined;
       events.push({
         kind: "dice-rolled",
         actorId: actor,
         for: pending.skill,
         total: r.total,
         detail: r.detail,
+        ...(effect !== undefined && { effect }),
       });
       return { kind: "acted", post };
     }
@@ -554,6 +632,15 @@ export class Referee {
         post = await this.post(scene, actor, choice.note);
       }
     }
+    // #157 — a dying character's 体质 check: failing it kills (the engine's call).
+    let effect: string | undefined;
+    const v = this.vitals.get(actor);
+    if (v?.status === "dying" && this.deps.vitals && result.skill === this.deps.vitals.dyingCheck)
+      if (result.success) effect = `${actor} 撑住了，仍然濒死。`;
+      else {
+        this.setVitals(actor, v, { ...v, status: "dead" });
+        effect = `${actor} 濒死时${result.skill}失败：死亡。`;
+      }
     events.push({
       kind: "check-resolved",
       actorId: actor,
@@ -561,6 +648,7 @@ export class Referee {
       total: result.total,
       success: result.success,
       detail: result.detail,
+      ...(effect !== undefined && { effect }),
     });
     return { kind: "acted", post };
   }
@@ -632,6 +720,7 @@ export class Referee {
         for: rolled.for,
         total: rolled.total,
         detail: rolled.detail,
+        ...(rolled.effect !== undefined && { effect: rolled.effect }),
         remaining,
       });
     }
@@ -644,6 +733,7 @@ export class Referee {
         total: resolved.total,
         success: resolved.success,
         detail: resolved.detail,
+        ...(resolved.effect !== undefined && { effect: resolved.effect }),
         remaining,
       });
     }
@@ -732,10 +822,10 @@ export class Referee {
         text = `${outcome.actor} 过（没有要说/做的）。${left}`;
         break;
       case "rolled":
-        text = `${outcome.actor} 掷 ${outcome.for}：${outcome.detail}（total=${outcome.total}）\n${left}`;
+        text = `${outcome.actor} 掷 ${outcome.for}：${outcome.detail}（total=${outcome.total}）${outcome.effect ? `\n${outcome.effect}` : ""}\n${left}`;
         break;
       case "checked":
-        text = `${outcome.actor} 掷 ${outcome.skill}：${outcome.detail}（${outcome.success ? "成功" : "失败"}，total=${outcome.total}）\n${left}`;
+        text = `${outcome.actor} 掷 ${outcome.skill}：${outcome.detail}（${outcome.success ? "成功" : "失败"}，total=${outcome.total}）${outcome.effect ? `\n${outcome.effect}` : ""}\n${left}`;
         break;
     }
     // #54 检定硬请求地板：把玩家显式请求、DM 还没回应的检定顶到眼前，不可静默丢弃。
@@ -944,3 +1034,6 @@ export class Referee {
     return [...this.scenes.membersOf(scene)];
   }
 }
+
+/** 「，重伤」 — a status after the HP, when there is one. */
+const statusTag = (v: Vitals): string => (v.status === "ok" ? "" : `，${STATUS_LABEL[v.status]}`);

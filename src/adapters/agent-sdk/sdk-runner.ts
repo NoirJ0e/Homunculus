@@ -100,6 +100,9 @@ export function dmQueryStream(o: DmQueryOptions): AsyncIterable<unknown> {
         // auto-rolls (ADR-0013); a silent human holds the barrier (ADR-0003).
         "mcp__engine__call_check",
         "mcp__engine__call_roll",
+        // ADR-0023 #157 — the world's damage, and saving the dying.
+        "mcp__engine__deal_damage",
+        "mcp__engine__stabilize",
         // ADR-0017 — the scenario: cards, clues, its clocks and proactive nodes.
         ...SCENARIO_TOOLS,
         // ADR-0022 #140 — the table's 机制村规 (「暂存的大成功」 grants one).

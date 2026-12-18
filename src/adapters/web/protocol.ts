@@ -173,6 +173,8 @@ export interface CampaignState {
     readonly name: string;
     readonly kind: "human" | "ai";
     readonly approved: boolean;
+    /** ADR-0023 #157 — how hurt they are, once the engine keeps it. */
+    readonly vitals?: { readonly hp: number; readonly max: number; readonly status: string };
   }[];
   readonly exceptions: readonly { readonly item: string; readonly note?: string }[];
   /** ADR-0022 #147 — the 村规 this table enabled, at the version it copied. */

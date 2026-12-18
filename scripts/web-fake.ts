@@ -364,7 +364,14 @@ const server = await startWebServer(
             started,
             paused,
             scenes: ["main", "cellar"],
-            roster,
+            // #157 — once open, the engine keeps 体力: 老赵 took a bad hit.
+            roster: started
+              ? roster.map((e) =>
+                  e.actorId === "ai:老赵"
+                    ? { ...e, vitals: { hp: 4, max: 12, status: "重伤" } }
+                    : e,
+                )
+              : roster,
             exceptions: [],
             houseRules: ruleViews(camp),
             rulesLocked: started,

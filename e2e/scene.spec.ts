@@ -270,6 +270,8 @@ test("card room: 开卡 → roll my own characteristics → chat → live draft 
     await page.locator("summary", { hasText: "战役" }).click();
     await expect(rules.getByRole("list", { name: "本团村规" })).toBeVisible();
     await expect(rules.getByRole("button", { name: "改村规" })).toHaveCount(0);
+    // #157 — once open, the roster shows the engine's 体力.
+    await expect(page.getByLabel("老赵的体力")).toHaveText("体力 4/12 重伤");
     // #155 — once open, the owner may look at what the NPCs remember: folded until asked.
     const memories = page.getByRole("list", { name: "NPC 的回忆" });
     await expect(memories).toBeHidden();

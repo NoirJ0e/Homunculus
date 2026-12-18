@@ -237,3 +237,16 @@ describe("#155 NPC 回忆——团主可看", () => {
     ]);
   });
 });
+
+describe("#157 the roster shows 体力 once the engine keeps it", () => {
+  test("hurt and status by the running table; nothing before it runs", () => {
+    const h = setup();
+    const c = h.campaigns.open("alice", h.book);
+    expect(c.state("alice")!.roster[0]!.vitals).toBeUndefined();
+    c.referee = {
+      vitalsOf: () => ({ hp: 4, max: 12, status: "major-wound" }),
+      snapshot: () => ({ sceneMembership: {} }),
+    } as unknown as Referee;
+    expect(c.state("alice")!.roster[0]!.vitals).toEqual({ hp: 4, max: 12, status: "重伤" });
+  });
+});

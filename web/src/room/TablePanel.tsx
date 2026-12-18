@@ -123,6 +123,16 @@ export function TablePanel({
               <span className={`ml-1 ${e.approved ? "text-success" : "text-warning"}`}>
                 {e.approved ? "已过审" : "待审卡"}
               </span>
+              {e.vitals && (
+                // ADR-0023 #157 — the engine's 体力 and what it means.
+                <span
+                  className={`ml-1 ${e.vitals.status ? "text-danger" : "text-subtle"}`}
+                  aria-label={`${e.name}的体力`}
+                >
+                  体力 {e.vitals.hp}/{e.vitals.max}
+                  {e.vitals.status && ` ${e.vitals.status}`}
+                </span>
+              )}
             </li>
           ))}
           {roster.length === 0 && <li className="text-subtle">名单是空的。</li>}

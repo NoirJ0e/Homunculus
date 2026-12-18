@@ -224,10 +224,34 @@ export function dmTools(
         };
       },
     ),
+    // ADR-0023 #157 — 体力 and death are the engine's call.
+    tool(
+      "deal_damage",
+      "世界的伤害（怪物的爪子、摔下楼、火、爆炸）落到一个角色身上：`dice` 写伤害骰（如 1D6、2D6+2），引擎来掷，扣到他的体力上，按规则判定重伤、昏迷、濒死、死亡，并告诉你接下来要做什么。调查员打人用 call_roll 的 target，不用这个。仅 DM 可用。",
+      { actor: z.string(), dice: z.string(), why: z.string() },
+      async (args) => {
+        const need = parseDiceSum(args.dice);
+        if (!need)
+          return {
+            content: [{ type: "text", text: `「${args.dice}」不是能掷的骰子。` }],
+            isError: true,
+          };
+        const text = await referee.dealDamage(actorId(args.actor), diceSumText(need), args.why);
+        return { content: [{ type: "text", text }] };
+      },
+    ),
+    tool(
+      "stabilize",
+      "濒死的角色被急救或医学检定成功救下之后调用：引擎把他稳住（体力回到 1，仍是重伤）。是不是救下了由检定定，你只在检定成功后调。仅 DM 可用。",
+      { actor: z.string() },
+      async (args) => ({
+        content: [{ type: "text", text: referee.stabilize(actorId(args.actor)) }],
+      }),
+    ),
     tool(
       "call_roll",
-      "AIDM 叫一个角色掷骰（#150）——不是检定，是该由他亲手掷的骰子：理智损失、伤害之类。`for` 写掷来做什么（「理智损失」「伤害」），`dice` 写骰子：若干 NdM 与常数相加，如 1D4、1D6+1D4、2D6+3。只登记不掷：喊完 nominate 他，他掷完你拿到总点数。会替换他还没掷的检定。仅 DM 可用。",
-      { actor: z.string(), for: z.string(), dice: z.string() },
+      "AIDM 叫一个角色掷骰（#150）——不是检定，是该由他亲手掷的骰子：理智损失、伤害之类。`for` 写掷来做什么（「理智损失」「伤害」），`dice` 写骰子：若干 NdM 与常数相加，如 1D4、1D6+1D4、2D6+3。伤害骰填 `target`（挨打的人）：掷出的点数由引擎扣到他的体力上，并告诉你他伤得怎样。只登记不掷：喊完 nominate 他，他掷完你拿到总点数。会替换他还没掷的检定。仅 DM 可用。",
+      { actor: z.string(), for: z.string(), dice: z.string(), target: z.string().optional() },
       async (args) => {
         const need = parseDiceSum(args.dice);
         if (!need)
@@ -241,7 +265,12 @@ export function dmTools(
             isError: true,
           };
         const expr = diceSumText(need);
-        referee.callRoll(actorId(args.actor), args.for, expr);
+        referee.callRoll(
+          actorId(args.actor),
+          args.for,
+          expr,
+          args.target !== undefined ? actorId(args.target) : undefined,
+        );
         return {
           content: [{ type: "text", text: `roll called on ${args.actor}: ${args.for} ${expr}` }],
         };

@@ -1,6 +1,7 @@
 import type { CampaignHouseRule, CampaignSetup } from "../domain/campaign.js";
 import { actorId, campaignId, sceneId, type CampaignId } from "../domain/ids.js";
 import { EMPTY_LEDGER } from "../domain/scenario-ledger.js";
+import { STATUS_LABEL } from "../domain/vitals.js";
 import type { Referee } from "../engine/referee.js";
 import type { CampaignMeta } from "../ports/campaign-meta-store.js";
 import type { RosterEntry } from "../domain/card-lifecycle.js";
@@ -216,12 +217,17 @@ export function createCampaignInstances(deps: CampaignInstanceDeps) {
           started: deps.isStarted(main),
           paused: deps.isPaused(main),
           scenes: self.scenes(player),
-          roster: roster.map((e, i) => ({
-            actorId: e.actorId,
-            name: seats[i]!.name,
-            kind: e.kind === "ai" ? "ai" : "human",
-            approved: e.approved,
-          })),
+          roster: roster.map((e, i) => {
+            // #157 — the running table's 体力 (STATUS_LABEL: 重伤 / 濒死 / 死亡 …).
+            const v = self.referee?.vitalsOf(e.actorId);
+            return {
+              actorId: e.actorId,
+              name: seats[i]!.name,
+              kind: e.kind === "ai" ? ("ai" as const) : ("human" as const),
+              approved: e.approved,
+              ...(v && { vitals: { hp: v.hp, max: v.max, status: STATUS_LABEL[v.status] } }),
+            };
+          }),
           exceptions: self.exceptions(),
           houseRules: (setup.houseRules ?? []).map((r) => ({
             id: r.id,

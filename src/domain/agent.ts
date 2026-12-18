@@ -35,6 +35,8 @@ export interface CheckCall {
    * is for. No difficulty, no success — the total goes back to the DM.
    */
   readonly expr?: string;
+  /** ADR-0023 #157 — a damage roll: its total lands on this actor's 体力. */
+  readonly damageTo?: ActorId;
 }
 
 /** The slice of the world an actor sees when asked to act. */

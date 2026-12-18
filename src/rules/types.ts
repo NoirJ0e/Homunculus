@@ -2,6 +2,7 @@ import type { CheckMode } from "../domain/agent.js";
 import type { RuleSystem } from "../domain/campaign.js";
 import type { SystemSectionName } from "../domain/scenario.js";
 import type { CharacterSheet } from "../domain/sheet.js";
+import type { Hurt, Vitals } from "../domain/vitals.js";
 import type { SkillEntry } from "../domain/skills.js";
 import type { ThrownDice } from "../domain/post.js";
 import type { DiceNeed } from "../domain/dice-sum.js";
@@ -42,6 +43,9 @@ export interface RuleSystemModule {
    *  yet (ADR-0020: a campaign is opened from a book, so it can't be played
    *  yet either). */
   readonly books?: BookModule;
+  /** 体力 and death, judged by the engine (ADR-0023 #157). Absent = this
+   *  system's characters aren't hurt by the engine yet: the DM narrates. */
+  readonly vitals?: VitalsModule;
   /** What this system supports (the page shows only what works). */
   readonly capabilities: {
     /** Cards can be made in the vault, outside any campaign (ADR-0016). */
@@ -49,6 +53,19 @@ export interface RuleSystemModule {
     /** A vault card can be brought to a campaign's seat. */
     readonly seat: boolean;
   };
+}
+
+// ── 体力与死亡 (ADR-0023 #157) ──────────────────────────────────────────────
+
+export interface VitalsModule {
+  /** Max HP from the sheet; undefined = the sheet doesn't say. */
+  maxHp(sheet: CharacterSheet): number | undefined;
+  /** One blow of `amount`: where it leaves them, and what the DM does now. */
+  hurt(v: Vitals, amount: number): Hurt;
+  /** First aid / medicine kept the dying alive; anyone else is unchanged. */
+  stabilize(v: Vitals): Vitals;
+  /** The check a dying character makes; failing it kills. */
+  readonly dyingCheck: string;
 }
 
 // ── staged card creation (ADR-0019 开卡, #132) ─────────────────────────────

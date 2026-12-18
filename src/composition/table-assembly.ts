@@ -167,6 +167,8 @@ export interface TableDeps {
   /** #153 — dream on their own: when the table is quiet for `idleMs`, or a
    *  character has `hardCap` undreamt posts. Absent → only when asked. */
   readonly autoDream?: { readonly idleMs: number; readonly hardCap: number };
+  /** ADR-0023 #157 — someone died, by the engine's judgement of 体力. */
+  readonly onDeath?: (actor: ActorId) => void;
   /** #153 — what automatic dreams came to (logging). */
   readonly onDreams?: (outcomes: readonly DreamOutcome[]) => void;
 
@@ -436,6 +438,9 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     ...(deps.recollections && {
       recollectionOf: (a: ActorId) => deps.recollections!.load(deps.campaign, a),
     }),
+    // ADR-0023 #157 — 体力 and death: the engine keeps them by the system's rules.
+    ...(rules.vitals && deps.cards && { vitals: rules.vitals }),
+    ...(deps.onDeath && { onDeath: deps.onDeath }),
   });
   hold.ref = referee;
 

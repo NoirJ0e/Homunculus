@@ -4,6 +4,7 @@ import { COC7_ONBOARDING, coc7ChargenPrompt } from "./chargen-prompt.js";
 import { coc7Checks } from "./checks.js";
 import { coc7Books, coc7Vocabulary } from "./books.js";
 import { coc7Sheet } from "./sheet.js";
+import { coc7Vitals } from "./vitals.js";
 
 /** Call of Cthulhu 7th edition (ADR-0019). */
 export const coc7: RuleSystemModule = {
@@ -26,5 +27,6 @@ export const coc7: RuleSystemModule = {
   checks: coc7Checks,
   vocabulary: coc7Vocabulary,
   books: coc7Books,
+  vitals: coc7Vitals,
   capabilities: { vault: true, seat: true },
 };
