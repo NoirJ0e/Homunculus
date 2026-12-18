@@ -3,7 +3,7 @@ import type { SystemView, VaultCardView } from "../../../src/adapters/web/protoc
 import type { RunCommand } from "./types.ts";
 
 /** The rule systems, from the server (ADR-0019) — the page doesn't hardcode them. */
-function useSystems(): readonly SystemView[] {
+export function useSystems(): readonly SystemView[] {
   const [systems, setSystems] = useState<readonly SystemView[]>([]);
   useEffect(() => {
     void fetch("/api/systems")
@@ -24,7 +24,7 @@ export function NewCard({ run }: { run: RunCommand }) {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="w-full rounded border border-line px-4 py-2 font-medium hover:bg-hover"
+        className="w-full rounded border border-line px-2 py-2 font-medium hover:bg-hover"
       >
         开一张卡
       </button>

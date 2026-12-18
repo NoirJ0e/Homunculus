@@ -15,7 +15,8 @@
  * with a fake assistant that names the persona after what you say and, once
  * the characteristics are chosen, writes a fixed 记者 skill allocation. The
  * home page's 「开一张卡」 opens the same kind of room in the (in-memory) card
- * vault (ADR-0016).
+ * vault (ADR-0016). The 村规 page (ADR-0022 #146) runs on the real actions
+ * over an in-memory store holding one public rule of someone else's.
  */
 import { fileURLToPath } from "node:url";
 import { actorId, campaignId, sceneId } from "../src/domain/ids.js";
@@ -37,7 +38,9 @@ import {
   createSaveCardHandler,
   createVaultOnPass,
 } from "../src/runtime/commands/vault-card-handlers.js";
-import { MemoryCardVault } from "../src/adapters/store/memory.js";
+import { MemoryCardVault, MemoryHouseRuleStore } from "../src/adapters/store/memory.js";
+import { createHouseRules } from "../src/runtime/house-rules.js";
+import { houseRulesApi } from "../src/adapters/web/house-rule-view.js";
 import { createSeatCardHandler } from "../src/runtime/commands/seat-card-handler.js";
 import { VAULT } from "../src/adapters/web/protocol.js";
 import { SCENARIO } from "../test/fixtures/scenario.js";
@@ -130,6 +133,25 @@ const saveCard = createSaveCardHandler({
   closeAssistant: () => {},
   goHome: (room) => void hub.publish(room, { kind: "goto", ...LOBBY }),
   reply: async (prose) => void cardSay(prose, cmdRoom),
+});
+// ADR-0022 #146 — someone else's public rule, on everyone's 村规 page.
+const houseRuleStore = new MemoryHouseRuleStore();
+houseRuleStore.add(
+  {
+    id: "hr-sample",
+    label: "理智检定失败要描述幻觉",
+    systems: ["coc7"],
+    ownerId: "keeper",
+    visibility: "public",
+    createdAt: "2026-12-17T00:00:00.000Z",
+  },
+  { text: { dm: "调查员理智检定失败时，用一两句话描述他看见或听见的幻觉。" } },
+);
+let houseRuleIds = 0;
+const houseRules = createHouseRules({
+  store: houseRuleStore,
+  newId: () => `hr-${++houseRuleIds}`,
+  now: () => new Date(),
 });
 let started = false;
 let paused = false;
@@ -248,6 +270,7 @@ const server = await startWebServer(
           }
         : undefined,
     listCards: () => vault.list().map(vaultCardView),
+    houseRules: houseRulesApi(houseRules),
     campaignState: (c) =>
       c === camp
         ? {

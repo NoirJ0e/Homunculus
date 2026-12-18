@@ -83,6 +83,19 @@ const MIGRATIONS: readonly string[] = [
     PRIMARY KEY (room, id)
   );
   `,
+  // ADR-0022 #146 — 文字村规, kept like books: the rule, and its versions.
+  `
+  CREATE TABLE house_rules (
+    id   TEXT PRIMARY KEY,
+    body TEXT NOT NULL
+  );
+  CREATE TABLE house_rule_versions (
+    rule_id TEXT NOT NULL REFERENCES house_rules (id),
+    version INTEGER NOT NULL,
+    body    TEXT NOT NULL,
+    PRIMARY KEY (rule_id, version)
+  );
+  `,
 ];
 
 /** Open (creating if need be) the library at `path` — `:memory:` for tests —

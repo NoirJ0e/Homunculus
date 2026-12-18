@@ -1,5 +1,6 @@
 import { LOBBY } from "../../src/adapters/web/protocol.ts";
 import { Home } from "./Home.tsx";
+import { HouseRules } from "./HouseRules.tsx";
 import { Scene } from "./Scene.tsx";
 import { ScenarioPage } from "./ScenarioPage.tsx";
 import { Shelf } from "./Shelf.tsx";
@@ -46,6 +47,8 @@ export default function App() {
         <Scene campaign={decodeURIComponent(m![1]!)} scene={decodeURIComponent(m![2]!)} />
       ) : location.pathname === "/new" ? (
         <Shelf />
+      ) : location.pathname === "/rules" ? (
+        <HouseRules />
       ) : location.pathname === "/write" || location.pathname === "/find" ? (
         <Scene campaign={LOBBY.campaign} scene={LOBBY.scene} lobby />
       ) : (

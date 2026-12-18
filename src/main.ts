@@ -44,6 +44,9 @@ import {
   SqliteWritingJobStore,
 } from "./adapters/store/sqlite/player-stores.js";
 import { SqliteScenarioLibrary } from "./adapters/store/sqlite/shelf.js";
+import { SqliteHouseRuleStore } from "./adapters/store/sqlite/house-rules.js";
+import { createHouseRules } from "./runtime/house-rules.js";
+import { houseRulesApi } from "./adapters/web/house-rule-view.js";
 import { SqliteRoomStore } from "./adapters/store/sqlite/room-store.js";
 import { createReplyScope } from "./runtime/reply-scope.js";
 import { createOpenCampaignHandler } from "./runtime/commands/open-campaign-handler.js";
@@ -198,6 +201,12 @@ const cardWriter = new SqliteCardWriter(db);
 const vaultOf = (player: string) => new SqliteCardVault(db, player);
 // ADR-0017 — 母本 library + each campaign's own scenario copy and prep status.
 const library = new SqliteScenarioLibrary(db);
+// ADR-0022 #146 — the table's own 文字村规, kept like books.
+const houseRules = createHouseRules({
+  store: new SqliteHouseRuleStore(db),
+  newId: () => `hr-${randomUUID().slice(0, 8)}`,
+  now: () => new Date(),
+});
 
 // ADR-0020 #113 — one campaign, one instance: its stores, its views, its rules.
 const campaigns = createCampaignInstances({
@@ -703,6 +712,7 @@ const server = await startWebServer(
         visibility: b.visibility,
         mine: b.ownerId === player,
       })),
+    houseRules: houseRulesApi(houseRules),
     staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),
   },
   cfg.port,

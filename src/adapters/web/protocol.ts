@@ -155,6 +155,29 @@ export interface ShelfBookView {
   readonly mine: boolean;
 }
 
+/** ADR-0022 #146 — a 文字村规 the player can see (GET /api/house-rules): its
+ *  latest version, whole — a public rule's text is what enabling it adds. */
+export interface HouseRuleView {
+  readonly id: string;
+  readonly label: string;
+  /** The systems it applies to, with their short names (「CoC7」). */
+  readonly systems: readonly { readonly id: string; readonly label: string }[];
+  readonly version: number;
+  readonly updatedAt: string;
+  readonly visibility: "public" | "private";
+  /** The player wrote it: theirs to edit and to make public / private. */
+  readonly mine: boolean;
+  readonly text: { readonly dm: string; readonly npc?: string; readonly chargen?: string };
+  /** What changed in this version. */
+  readonly note?: string;
+}
+
+/** The answer to a 村规 change (POST /api/house-rules…): the rule as it now
+ *  stands, or why not — `error` in words the page shows as is. */
+export type HouseRuleReply =
+  | { readonly ok: true; readonly rule: HouseRuleView }
+  | { readonly ok: false; readonly status: 400 | 403 | 404; readonly error: string };
+
 /** ADR-0020 #137 — a book being written for the player (GET /api/writing). */
 export interface WritingJobView {
   readonly id: string;

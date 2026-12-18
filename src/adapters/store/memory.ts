@@ -14,6 +14,15 @@ import {
   type ScenarioLibrary,
 } from "../../ports/scenario-store.js";
 import type { WritingJob, WritingJobStore } from "../../ports/writing-job-store.js";
+import {
+  visibleTo,
+  type HouseRule,
+  type HouseRuleRevision,
+  type HouseRuleStore,
+  type HouseRuleText,
+  type HouseRuleVersion,
+} from "../../ports/house-rule-store.js";
+import type { Visibility } from "../../ports/scenario-store.js";
 
 /** In-memory twins of the SQLite stores (tests, the web fake, the echo fake). */
 
@@ -90,6 +99,55 @@ export class MemoryScenarioLibrary implements ScenarioLibrary {
     const latest = { ...book, title: next.scenario.title };
     this.books.set(id, latest);
     return { ...latest, ...v };
+  }
+}
+
+/** ADR-0022 — 文字村规, in memory. */
+export class MemoryHouseRuleStore implements HouseRuleStore {
+  private readonly rules = new Map<string, HouseRule>();
+  private readonly vs = new Map<string, HouseRuleVersion[]>();
+  constructor(private readonly now: () => Date = () => new Date()) {}
+  list(viewer?: string) {
+    return [...this.rules.keys()]
+      .map((id) => this.get(id)!)
+      .filter((e) => visibleTo(e, viewer))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+  get(id: string, version?: number) {
+    const rule = this.rules.get(id);
+    const all = this.vs.get(id) ?? [];
+    const v = version === undefined ? all.at(-1) : all.find((x) => x.version === version);
+    return rule && v ? { ...rule, ...v } : undefined;
+  }
+  versions(id: string) {
+    return (this.vs.get(id) ?? []).map(({ text: _t, ...head }) => head);
+  }
+  add(rule: HouseRule, first: { text: HouseRuleText }) {
+    const v: HouseRuleVersion = { version: 1, updatedAt: rule.createdAt, text: first.text };
+    this.rules.set(rule.id, rule);
+    this.vs.set(rule.id, [v]);
+    return { ...rule, ...v };
+  }
+  revise(id: string, next: HouseRuleRevision) {
+    const rule = this.rules.get(id);
+    if (!rule) throw new Error(`no house rule ${id}`);
+    const all = this.vs.get(id)!;
+    const v: HouseRuleVersion = {
+      version: all.at(-1)!.version + 1,
+      updatedAt: this.now().toISOString(),
+      text: next.text,
+      ...(next.note !== undefined && { note: next.note }),
+    };
+    all.push(v);
+    const latest = { ...rule, label: next.label, systems: next.systems };
+    this.rules.set(id, latest);
+    return { ...latest, ...v };
+  }
+  setVisibility(id: string, visibility: Visibility) {
+    const rule = this.rules.get(id);
+    if (!rule) throw new Error(`no house rule ${id}`);
+    this.rules.set(id, { ...rule, visibility });
+    return this.get(id)!;
   }
 }
 

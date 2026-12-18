@@ -7,6 +7,8 @@ import { roomOf, type Envelope, type SceneHub } from "./scene-hub.js";
 import type {
   CampaignState,
   CampaignSummary,
+  HouseRuleReply,
+  HouseRuleView,
   ShelfBookView,
   WritingJobView,
   Inbound,
@@ -30,6 +32,10 @@ export type { Inbound } from "./protocol.js";
  *   GET  /api/campaigns                      the player's campaigns
  *   GET  /api/shelf                          the books on the player's shelf (ADR-0020)
  *   GET  /api/writing                        books being written for the player (#137)
+ *   GET  /api/house-rules                    the 村规 the player can see (ADR-0022)
+ *   POST /api/house-rules                    { label, systems, dm, npc?, chargen? } — a new one
+ *   POST /api/house-rules/:id                the same (+ note?) — its next version
+ *   POST /api/house-rules/:id/visibility     { visibility: "public"|"private" }
  *   GET  /api/campaigns/:id                  one campaign's table state (404 if unknown)
  *   GET  /api/cards                          the player's card vault (ADR-0016)
  *   GET  /api/campaigns/:id/scenario         the whole scenario — spoiler owners only (#100)
@@ -45,6 +51,15 @@ export type { Inbound } from "./protocol.js";
  * Everything behind the routes is injected, so the whole surface is testable
  * with a real socket and fake collaborators.
  */
+
+/** ADR-0022 #146 — the 村规 page's routes. A change answers with the rule as
+ *  it now stands, or a status and why not. */
+export interface HouseRulesApi {
+  list(player: string): readonly HouseRuleView[];
+  create(player: string, body: unknown): HouseRuleReply;
+  revise(player: string, id: string, body: unknown): HouseRuleReply;
+  setVisibility(player: string, id: string, body: unknown): HouseRuleReply;
+}
 
 export interface Route {
   readonly campaign: CampaignId;
@@ -67,6 +82,8 @@ export interface WebServerDeps {
   readonly listShelf?: (player: string) => readonly ShelfBookView[];
   /** ADR-0020 #137 — books being written for this player (GET /api/writing). */
   readonly listWriting?: (player: string) => readonly WritingJobView[];
+  /** ADR-0022 #146 — 村规. Absent → an empty list, and changes 404. */
+  readonly houseRules?: HouseRulesApi;
   /** One campaign's table state; undefined → 404. */
   readonly campaignState?: (campaign: CampaignId, player: string) => CampaignState | undefined;
   /** #100 — the whole scenario for a spoiler owner; "blind" = not theirs to
@@ -96,6 +113,8 @@ export interface RunningServer {
 
 const MAX_TEXT = 4000;
 const MAX_BODY = 16 * 1024;
+/** A 村规's texts may run to 8000 characters (3 bytes each in UTF-8). */
+const MAX_RULE_BODY = 64 * 1024;
 const ROUTE = /^\/api\/c\/([^/]+)\/s\/([^/]+)\/(events|inbound|command)$/;
 
 /** A control action from the page (start game, roll, pause, …). */
@@ -190,6 +209,7 @@ export function startWebServer(
       res.writeHead(200, { "content-type": "application/json" });
       return void res.end(JSON.stringify(deps.listWriting?.(player) ?? []));
     }
+    if (rawPath.startsWith("/api/house-rules")) return houseRules(req, res, rawPath, player);
     if (rawPath === "/api/systems" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json" });
       return void res.end(JSON.stringify(deps.listSystems?.() ?? []));
@@ -277,6 +297,40 @@ export function startWebServer(
       return json(200, r.player);
     }
     return void res.writeHead(404).end();
+  }
+
+  /** /api/house-rules — list, and the owner's changes (ADR-0022 #146). */
+  async function houseRules(
+    req: IncomingMessage,
+    res: ServerResponse,
+    path: string,
+    player: string,
+  ): Promise<void> {
+    const json = (status: number, body: unknown) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+    const api = deps.houseRules;
+    if (path === "/api/house-rules" && req.method === "GET")
+      return json(200, api?.list(player) ?? []);
+    const m = /^\/api\/house-rules(?:\/([^/]+)(\/visibility)?)?$/.exec(path);
+    const id = m?.[1] === undefined ? undefined : decodeURIComponentSafe(m[1]);
+    if (!m || req.method !== "POST" || (m[1] !== undefined && id === undefined))
+      return void res.writeHead(404).end();
+    if (!api) return void res.writeHead(404).end();
+    let body: unknown;
+    try {
+      body = JSON.parse(await readBody(req, MAX_RULE_BODY));
+    } catch {
+      return void res.writeHead(400).end();
+    }
+    const r =
+      id === undefined
+        ? api.create(player, body)
+        : m[2]
+          ? api.setVisibility(player, id, body)
+          : api.revise(player, id, body);
+    return r.ok ? json(200, r.rule) : json(r.status, { error: r.error });
   }
 
   function events(req: IncomingMessage, res: ServerResponse, route: Route): void {
@@ -385,13 +439,13 @@ function decodeURIComponentSafe(s: string): string | undefined {
   }
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
+function readBody(req: IncomingMessage, max = MAX_BODY): Promise<string> {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => {
       size += c.length;
-      if (size > MAX_BODY) {
+      if (size > max) {
         reject(new Error("body too large"));
         req.destroy();
         return;
