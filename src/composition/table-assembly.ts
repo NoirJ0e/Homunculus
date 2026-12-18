@@ -169,6 +169,8 @@ export interface TableDeps {
   readonly autoDream?: { readonly idleMs: number; readonly hardCap: number };
   /** ADR-0023 #157 — someone died, by the engine's judgement of 体力. */
   readonly onDeath?: (actor: ActorId) => void;
+  /** #159 — the ending is reached and dreamt over (write the campaign back). */
+  readonly afterEnding?: () => void;
   /** #153 — what automatic dreams came to (logging). */
   readonly onDreams?: (outcomes: readonly DreamOutcome[]) => void;
 
@@ -533,10 +535,13 @@ export function assembleTable(deps: TableDeps): AssembledTable {
         scenario: {
           server: createScenarioMcpServer(store, deps.campaign, scenarioCast, {
             // #154 — 结团: everyone dreams the campaign down, in the background.
+            // #159 — then what they kept goes back onto their cards.
             onEnding: () =>
-              void dreams
-                ?.dreamAll({ ending: true })
-                .then((o) => deps.onDreams?.(o))
+              void (dreams ? dreams.dreamAll({ ending: true }) : Promise.resolve([]))
+                .then((o) => {
+                  if (o.length > 0) deps.onDreams?.(o);
+                  deps.afterEnding?.();
+                })
                 .catch((e) => onError(`dream:${deps.scene}`, e)),
           }),
           onNarrate: scenarioBeat(store, deps.campaign),

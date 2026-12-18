@@ -44,6 +44,7 @@ import {
   SqliteRecollectionStore,
 } from "./adapters/store/sqlite/campaign-stores.js";
 import { agentDreamer } from "./adapters/agent-sdk/dream-agent.js";
+import { aiTeammates, backfillAiCards, sealCard, writeBackCampaign } from "./runtime/ai-cards.js";
 import {
   SqliteCardVault,
   SqlitePlayerStore,
@@ -294,6 +295,32 @@ const bookWriter = createBookWriter({
 // Nothing survives a restart mid-write: settle it as a retryable failure.
 bookWriter.recover();
 
+// ADR-0023 — what each agent-played character remembers, per campaign.
+const recollections = new SqliteRecollectionStore(db);
+
+// #159 — AI teammates made before they had cards of their own get one.
+{
+  const made = backfillAiCards({
+    vaultOf,
+    campaigns: campaignStore.list().flatMap((c) => {
+      const inst = campaigns.get(c);
+      const meta = inst?.meta();
+      if (!inst || !meta) return [];
+      return [
+        {
+          campaign: c,
+          owner: meta.ownerId,
+          createdAt: meta.startedAt ?? new Date().toISOString(),
+          roster: inst.roster(),
+          soulOf: (a: ActorId) => campaigns.stores.souls(c).load(a),
+          sheetOf: (a: ActorId) => campaigns.stores.cards(c).read(a),
+        },
+      ];
+    }),
+  });
+  if (made > 0) console.log(`[ai-cards] 补建了 ${made} 张 AI 队友卡`);
+}
+
 const runners = makeRunners({
   houseRules,
   writeBook: (owner, seed, mode) => {
@@ -340,8 +367,34 @@ const runners = makeRunners({
     totalBudgetMs: cfg.npcGenTotalBudgetMs,
   },
   // ADR-0023 #152 — characters remember: dreamt on /pause, kept per campaign.
-  recollections: new SqliteRecollectionStore(db),
+  recollections,
   dreamer: agentDreamer({ timeoutMs: 5 * 60_000 }),
+  // #159 — an ending goes back onto each AI teammate's card; a death seals it.
+  afterEnding: (c) => {
+    const inst = campaigns.get(c);
+    const meta = inst?.meta();
+    if (!inst || !meta) return;
+    const ledger = campaigns.stores.scenarios.ledger(c);
+    const ending = ledger?.ending
+      ? campaigns.stores.scenarios.scenario(c)?.endings.find((e) => e.id === ledger.ending)?.text
+      : undefined;
+    const n = writeBackCampaign({
+      vault: vaultOf(meta.ownerId),
+      campaign: c,
+      title: meta.title ?? c,
+      ...(ending !== undefined && { ending }),
+      endedAt: new Date().toISOString(),
+      roster: inst.roster(),
+      soulOf: (a) => campaigns.stores.souls(c).load(a),
+      sheetOf: (a) => campaigns.stores.cards(c).read(a),
+      recollections,
+    });
+    console.log(`[ai-cards] ${c} 结团，写回 ${n} 个 AI 队友`);
+  },
+  onDeath: (c, a) => {
+    const owner = campaigns.get(c)?.meta()?.ownerId;
+    if (owner !== undefined) sealCard(vaultOf(owner), a, c, new Date().toISOString());
+  },
   // #153 — and on their own: when the table goes quiet, or a backlog piles up.
   dreaming: { minNew: cfg.dreamMinNew, idleMs: cfg.dreamIdleMs, hardCap: cfg.dreamHardCap },
 });
@@ -388,6 +441,7 @@ const replyScope = createReplyScope();
 // #114 — the vault a command reads and writes is its invoker's.
 const vault: CardVault = {
   list: () => vaultOf(replyScope.player()).list(),
+  listAi: () => vaultOf(replyScope.player()).listAi(),
   get: (id) => vaultOf(replyScope.player()).get(id),
   save: (card) => vaultOf(replyScope.player()).save(card),
 };
@@ -547,6 +601,17 @@ const commandSet = createCommandSet({
     cardWriter,
     rosterStore,
     reply,
+    // #159 — the adder's own AI teammates: a new one gets a card, an old one
+    // comes back with the campaigns it came through.
+    aiCards: {
+      vaultFor: (event) => vaultOf(event.invokerId),
+      now: () => new Date(),
+      seedPast: (c, a, past) =>
+        recollections.save(c, a, {
+          ...(recollections.load(c, a) ?? { entries: [], cursor: 0 }),
+          past,
+        }),
+    },
   }),
   // #44 — inject the invoker's roll turn into the room's live AIDM inbox.
   check: createCheckHandler({
@@ -719,6 +784,18 @@ const server = await startWebServer(
     // #100 — blindbox by default: only an owner who chose spoilers sees it.
     scenarioView: (campaign, player) => campaigns.get(campaign)?.scenarioView(player),
     memoriesView: (campaign, player) => campaigns.get(campaign)?.memoriesView(player),
+    // #159 — one's own AI teammates one may bring to this table.
+    aiTeammates: (campaign, player) => {
+      const inst = campaigns.get(campaign);
+      const system = inst?.setup()?.system;
+      if (!inst || system === undefined) return undefined;
+      return aiTeammates({
+        vault: vaultOf(player),
+        system,
+        seated: new Set(inst.roster().map((e) => e.actorId)),
+        titleOf: (c) => campaigns.get(campaignId(c))?.meta()?.title,
+      });
+    },
     listCards: (player) => vaultOf(player).list().map(vaultCardView),
     // #116 — what a player may follow: their own card rooms, the open table,
     // and the scenes they are a member of (ADR-0005: a scene is who sees it).

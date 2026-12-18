@@ -74,6 +74,29 @@ describe("SqliteCardVault", () => {
     new SqliteCardVault(reopen(), "p1").save(card("a", "2026-12-14T10:00:00.000Z"));
     expect(new SqliteCardVault(reopen(), "p2").list()).toEqual([]);
   });
+
+  test("#159 an AI teammate's card is kept the same way but never listed as the vault", () => {
+    const v = new SqliteCardVault(reopen(), "player");
+    v.save(card("mine", "2026-12-14T10:00:00.000Z"));
+    v.save({
+      ...card("ai-zhou", "2026-12-14T11:00:00.000Z"),
+      kind: "ai",
+      past: [
+        {
+          campaign: "c1",
+          title: "雾港账本",
+          ending: "救下会计",
+          endedAt: "2026-12-15T00:00:00.000Z",
+          entries: [{ kind: "memory", text: "赵铁替我挡过一刀。" }],
+        },
+      ],
+    });
+    const again = new SqliteCardVault(reopen(), "player");
+    expect(again.list().map((c) => c.id)).toEqual(["mine"]);
+    expect(again.listAi().map((c) => c.id)).toEqual(["ai-zhou"]);
+    expect(again.get("ai-zhou")?.past?.[0]?.title).toBe("雾港账本");
+    expect(new SqliteCardVault(reopen(), "someone-else").listAi()).toEqual([]);
+  });
 });
 
 const PERSONA = {

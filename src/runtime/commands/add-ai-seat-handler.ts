@@ -9,6 +9,9 @@ import { addAiSeat, type AiReviser } from "../../runtime/ai-seat.js";
 import type { VerifiableCard } from "../../runtime/card-verifier.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
 import { findPresetArchetype } from "../../genesis/soul-genesis.js";
+import { actorId as brandActor } from "../../domain/ids.js";
+import type { CardVault } from "../../ports/card-vault.js";
+import type { PastCampaign } from "../../domain/recollection.js";
 import { ruleSystem } from "../../rules/index.js";
 
 /**
@@ -64,6 +67,21 @@ export interface AddAiSeatDeps {
     actor: ActorId,
     request: string | undefined,
   ) => Promise<VerifiableCard | undefined> | undefined;
+  /**
+   * #159 — AI teammates keep a card of their own, in the adder's vault but
+   * never shown as the vault: a new seat saves one (id = its seat id), and
+   * `card` (option) brings an existing one to the table — reviewed again like
+   * any seat, its past campaigns seeded into its recollection here.
+   */
+  readonly aiCards?: {
+    readonly vaultFor: (event: CommandEvent) => CardVault;
+    readonly now: () => Date;
+    readonly seedPast: (
+      campaign: CampaignId,
+      actor: ActorId,
+      past: readonly PastCampaign[],
+    ) => void;
+  };
 }
 
 /** #48 — at most this many seats from one command (no runaway batch). */
@@ -112,6 +130,19 @@ export function createAddAiSeatHandler(deps: AddAiSeatDeps): CommandHandler {
     // Not bound: the seat is intentionally NOT added to the roster.
     if (!result.bound) return { bound: false, revisions: result.revisions };
 
+    // #159 — and a card of its own, hidden from the vault: the same teammate,
+    // campaign after campaign.
+    if (deps.aiCards && result.card)
+      deps.aiCards.vaultFor(event).save({
+        id: actor,
+        kind: "ai",
+        system: result.card.sheet.system,
+        createdAt: deps.aiCards.now().toISOString(),
+        origin: campaign,
+        soul: result.card.soul,
+        sheet: result.card.sheet,
+      });
+
     // Bound: append (or upsert) an APPROVED ai seat so the open-gate guard counts
     // it and the AIDM runner loads its persisted soul. (Read and write happen in
     // one tick, so seats finishing together don't overwrite each other.)
@@ -122,7 +153,50 @@ export function createAddAiSeatHandler(deps: AddAiSeatDeps): CommandHandler {
     return { bound: true, name, revisions: result.revisions };
   };
 
+  /** #159 — bring one of the invoker's AI teammates to this table. */
+  const seatCard = async (event: CommandEvent, id: string): Promise<void> => {
+    const ai = deps.aiCards;
+    const card = ai?.vaultFor(event).get(id);
+    const campaign = deps.resolveCampaign(event);
+    const system = deps.systemFor(event);
+    if (!ai || !card || card.kind !== "ai") return deps.reply("没有这个 AI 队友。");
+    const name = card.soul.personaCore.name;
+    if (card.sealed) return deps.reply(`「${name}」已经不在了。`);
+    if (card.system !== system)
+      return deps.reply(`「${name}」是 ${card.system} 的队友，这个团用的是 ${system}。`);
+    const actor = brandActor(card.id);
+    if ((deps.rosterStore.get(campaign) ?? []).some((e) => e.actorId === actor))
+      return deps.reply(`「${name}」已经在这一桌了。`);
+
+    const result = await addAiSeat({
+      campaignId: campaign,
+      actorId: actor,
+      archetype: ruleSystem(system).sheet.defaultArchetype,
+      sheet: card.sheet,
+      legality: deps.legality(event),
+      verifierLlm: deps.verifierLlm(event),
+      reviser: deps.reviser,
+      soulStore: deps.soulStoreFor(campaign),
+      cardWriter: deps.cardWriter,
+      rosterStore: deps.rosterStore,
+      notifyOwner: deps.reply,
+      ...(deps.maxRevisions !== undefined ? { maxRevisions: deps.maxRevisions } : {}),
+      // The card as it is (a copy, ADR-0016), under its own id.
+      draft: async () => ({ soul: { ...card.soul, id: actor }, sheet: card.sheet }),
+    });
+    if (!result.bound) return;
+    const existing = deps.rosterStore.get(campaign) ?? [];
+    deps.rosterStore.set(campaign, [
+      ...existing.filter((e) => e.actorId !== actor),
+      { actorId: actor, kind: "ai", approved: true },
+    ]);
+    if (card.past && card.past.length > 0) ai.seedPast(campaign, actor, card.past);
+    await deps.reply(`AI 队友「${name}」回来了，已过审并加入名单。`);
+  };
+
   return async (event: CommandEvent): Promise<void> => {
+    const fromCard = event.options["card"]?.trim();
+    if (fromCard) return seatCard(event, fromCard);
     // #83 — a free-text wish ("我想要个多金的侦探"); `archetype` is the older
     // name for the same option. The chargen reads it whole; the preset path can
     // only use a preset name found inside it.

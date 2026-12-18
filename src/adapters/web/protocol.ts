@@ -36,6 +36,7 @@ export interface MemoryView {
   }[];
 }
 
+export type { AiTeammateView } from "../../runtime/ai-cards.js";
 export type { Speaker, ShownDie, ThrownDice } from "../../domain/post.js";
 export type { DiceNeed } from "../../domain/dice-sum.js";
 

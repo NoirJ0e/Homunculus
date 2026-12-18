@@ -264,6 +264,13 @@ test("card room: 开卡 → roll my own characteristics → chat → live draft 
       "理智检定失败要描述幻觉v1",
     );
     await expect(rules.getByRole("button", { name: "改村规" })).toBeVisible();
+    // #159 — the owner's own AI teammates: the one from 《鬼屋》 first, labelled; bring her back.
+    const mine = page.getByRole("list", { name: "你的 AI 队友" });
+    await expect(mine.getByRole("listitem").first()).toContainText("白秋医生");
+    await expect(page.getByLabel("和白秋上次")).toHaveText("《鬼屋》· 3 天前");
+    await mine.getByRole("listitem").first().getByRole("button", { name: "带上" }).click();
+    await expect(page.getByRole("list", { name: "名单" })).toContainText("白秋");
+    await expect(mine).not.toContainText("白秋");
     await page.getByRole("button", { name: "开场" }).click();
     await expect(page.getByText("已开场")).toBeVisible();
     // Locked: still listed (unfold the panel, which folds once open), no longer changeable.

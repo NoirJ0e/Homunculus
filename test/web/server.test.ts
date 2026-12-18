@@ -358,6 +358,24 @@ describe("Web substrate — lobby (#65)", () => {
     expect((await get("nope")).status).toBe(404);
   });
 
+  test("#159 one's own AI teammates for a campaign; no such campaign 404", async () => {
+    const list = [{ id: "ai-zhou", name: "周慎", occupation: "医生" }];
+    let asked: [string, string] | undefined;
+    server = await startWebServer({
+      hub: new SceneHub(),
+      humanFor: () => me,
+      onInbound: () => {},
+      aiTeammates: (c, p) => {
+        asked = [c, p];
+        return c === "mine" ? list : undefined;
+      },
+    });
+    const get = (c: string) => fetch(`${server!.url}/api/campaigns/${c}/ai-teammates`);
+    expect(await (await get("mine")).json()).toEqual(list);
+    expect(asked?.[0]).toBe("mine");
+    expect((await get("nope")).status).toBe(404);
+  });
+
   test("#155 NPC memories: owner 200, anyone else 403, none 404", async () => {
     const view = [{ actorId: "ai-zhou", name: "周慎", entries: [] }] as never;
     server = await startWebServer({

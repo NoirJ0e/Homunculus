@@ -311,3 +311,22 @@ describe("#158 死亡封存 — the dead keep what they lived, and live no more 
     expect(store.load(campaign, ally)).toEqual({ entries: [], cursor: 0, sealed: { at: 0 } });
   });
 });
+
+describe("#159 往团 — the campaigns before this one stay as they were", () => {
+  test("a dream rewrites this campaign's recollection, never the past it came with", async () => {
+    const dreamer = new ScriptedDreamer(citeAll);
+    const { referee, store, dreams } = setup(dreamer);
+    const past = [
+      {
+        campaign: "c0",
+        title: "雾港账本",
+        endedAt: "2026-12-01T00:00:00.000Z",
+        entries: [{ kind: "memory" as const, text: "赵铁替我挡过一刀。" }],
+      },
+    ];
+    store.save(campaign, ally, { entries: [], cursor: 0, past });
+    await referee.narrate(tavern, "一");
+    await dreams.dream(ally);
+    expect(store.load(campaign, ally)?.past).toEqual(past);
+  });
+});

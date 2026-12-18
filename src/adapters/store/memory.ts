@@ -33,6 +33,12 @@ import type { CharacterResources, ResourceStore } from "../../ports/resource-sto
 export class MemoryCardVault implements CardVault {
   private readonly cards = new Map<string, VaultCard>();
   list(): VaultCard[] {
+    return this.all().filter((c) => c.kind !== "ai");
+  }
+  listAi(): VaultCard[] {
+    return this.all().filter((c) => c.kind === "ai");
+  }
+  private all(): VaultCard[] {
     return [...this.cards.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
   get(id: string): VaultCard | undefined {

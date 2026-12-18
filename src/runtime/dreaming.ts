@@ -148,6 +148,8 @@ export function makeDreams(deps: DreamsDeps): Dreams {
       }
       const changelog = [...(before?.changelog ?? []), ...changed];
       deps.store.save(deps.campaign, actor, {
+        // #159 — what came with them (their past campaigns) stays as it was.
+        ...before,
         entries: accepted,
         cursor: end,
         ...(changelog.length > 0 && { changelog }),

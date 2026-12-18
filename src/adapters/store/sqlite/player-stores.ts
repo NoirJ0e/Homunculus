@@ -68,6 +68,13 @@ export class SqliteCardVault implements CardVault {
   ) {}
 
   list(): VaultCard[] {
+    return this.all().filter((c) => c.kind !== "ai");
+  }
+  /** #159 — the AI teammates' cards (same table, never listed as the vault). */
+  listAi(): VaultCard[] {
+    return this.all().filter((c) => c.kind === "ai");
+  }
+  private all(): VaultCard[] {
     return (
       this.db
         .prepare("SELECT * FROM cards WHERE owner_id = ? ORDER BY created_at DESC")

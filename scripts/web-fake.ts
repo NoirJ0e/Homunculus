@@ -196,6 +196,16 @@ const LIBRARY_ROLL = {
 let offer: OfferView | undefined;
 const ruleViews = (c: string) =>
   (enabled[c] ?? []).map((r) => ({ id: r.id, label: r.label, version: r.version }));
+/** #159 — the player's own AI teammates, as the server sorts them. */
+const FAKE_AIS = [
+  {
+    id: "ai-bai",
+    name: "白秋",
+    occupation: "医生",
+    last: { title: "鬼屋", at: new Date(Date.now() - 3 * 86_400_000).toISOString() },
+  },
+  { id: "ai-alice", name: "Alice", occupation: "记者" },
+];
 /** The campaign 「用这本开团」 opens (again, fresh, every time). */
 const fresh = campaignId("fresh");
 let started = false;
@@ -313,6 +323,9 @@ const server = await startWebServer(
           .map((r) => ({ id: r.id, label: r.label })),
       },
     ],
+    // #159 — the player's own AI teammates (one came through 《鬼屋》 3 days ago).
+    aiTeammates: (c) =>
+      c === camp ? FAKE_AIS.filter((t) => !roster.some((e) => e.actorId === t.id)) : undefined,
     // #155 — what 老赵 remembers (the demo's owner may look).
     memoriesView: (c) =>
       c === camp
@@ -456,6 +469,12 @@ const server = await startWebServer(
       if (cmd.name === "pause") {
         paused = true;
         system("⏸ 本场已暂停——今晚到此为止，随时回来继续。");
+        return;
+      }
+      // #159 — bring back one of the player's AI teammates (no review in the fake).
+      if (cmd.name === "add-ai-seat" && cmd.options["card"]) {
+        const t = FAKE_AIS.find((a) => a.id === cmd.options["card"]);
+        if (t) roster.push({ actorId: t.id, name: t.name, kind: "ai", approved: true });
         return;
       }
       if (cmd.name === "start-game") {

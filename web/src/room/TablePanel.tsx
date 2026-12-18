@@ -3,6 +3,7 @@ import type { CampaignState } from "../../../src/adapters/web/protocol.ts";
 import { scenePath, type RunCommand } from "./types.ts";
 import { HouseRulePicker, useApplicableRules } from "../HouseRulePicker.tsx";
 import { NpcMemories } from "./NpcMemories.tsx";
+import { AiTeammatePicker } from "./AiTeammatePicker.tsx";
 
 /**
  * The campaign's table: who is seated and 过审, and the owner's controls — seat
@@ -149,6 +150,13 @@ export function TablePanel({
           )}
           {state.isOwner && !state.started && (
             <>
+              {/* #159 — one's own AI teammates, to bring back. */}
+              <AiTeammatePicker
+                campaign={state.id}
+                version={roster.length}
+                busy={!!busy}
+                onPick={(card, name) => void act(`「${name}」审卡中`, "add-ai-seat", { card })}
+              />
               <form
                 className="flex flex-wrap gap-1"
                 onSubmit={(e) => {

@@ -16,6 +16,8 @@ import {
   createAddAiSeatHandler,
   type AddAiSeatDeps,
 } from "../../src/runtime/commands/add-ai-seat-handler.js";
+import { MemoryCardVault } from "../../src/adapters/store/memory.js";
+import type { PastCampaign } from "../../src/domain/recollection.js";
 
 /**
  * #37 — the owner-facing `/add-ai-seat` handler (owner-scoped, gated by #31's
@@ -250,5 +252,94 @@ describe("#48 several AI teammates from one command", () => {
     await one.handler(event({ options: {} }));
     expect(one.roster).toHaveLength(1);
     expect(one.replies.at(-1)).toMatch(/AI 队友「队友1」已过审并绑定/);
+  });
+});
+
+describe("#159 AI teammates keep a card of their own (hidden from the vault)", () => {
+  const NOW = new Date("2026-12-18T10:00:00.000Z");
+  const PAST: PastCampaign = {
+    campaign: "c0",
+    title: "雾港账本",
+    endedAt: "2026-12-10T00:00:00.000Z",
+    entries: [{ kind: "memory", text: "赵铁替我挡过一刀。" }],
+  };
+  function withVault(verdicts = [{ passed: true, feedback: "通过" }]) {
+    const vault = new MemoryCardVault();
+    const seeded: [string, string, readonly PastCampaign[]][] = [];
+    const h = makeHarness(verdicts, {
+      aiCards: {
+        vaultFor: () => vault,
+        now: () => NOW,
+        seedPast: (c, a, past) => void seeded.push([c, a, past]),
+      },
+    });
+    return { ...h, vault, seeded };
+  }
+
+  test("a new AI teammate gets a hidden AI card in the adder's vault, under its seat id", async () => {
+    const h = withVault();
+    await h.handler(event());
+    expect(h.vault.list()).toEqual([]);
+    expect(h.vault.listAi()).toMatchObject([
+      {
+        id: "npc-teammate",
+        kind: "ai",
+        system: "coc7",
+        origin: camp,
+        createdAt: NOW.toISOString(),
+      },
+    ]);
+  });
+
+  test("a card that doesn't pass review leaves no AI card", async () => {
+    const h = withVault([{ passed: false, feedback: "不行" }]);
+    await h.handler(event());
+    expect(h.vault.listAi()).toEqual([]);
+  });
+
+  test("an existing AI card is brought to the table: same id, reviewed again, its past seeded", async () => {
+    const h = withVault();
+    const zhou = createSoul(actorId("ai-zhou"), { name: "周慎", temperament: "谨慎" });
+    h.vault.save({
+      id: "ai-zhou",
+      kind: "ai",
+      system: "coc7",
+      createdAt: "2026-12-01T00:00:00.000Z",
+      soul: zhou,
+      sheet: { system: "coc7", skills: { 医学: 70 } },
+      past: [PAST],
+    });
+
+    await h.handler(event({ options: { card: "ai-zhou" } }));
+
+    expect(h.binds.souls).toEqual(["ai-zhou"]);
+    expect(h.binds.lastSoul?.personaCore.name).toBe("周慎");
+    expect(h.binds.sheets[0]).toMatchObject({ skills: { 医学: 70 } });
+    expect(h.roster).toMatchObject([{ actorId: "ai-zhou", kind: "ai", approved: true }]);
+    expect(h.seeded).toEqual([[camp, "ai-zhou", [PAST]]]);
+    expect(h.vault.listAi()).toHaveLength(1);
+  });
+
+  test("not theirs, already seated, dead, or another system's: refused", async () => {
+    const h = withVault();
+    const card = (id: string, over = {}) => ({
+      id,
+      kind: "ai" as const,
+      system: "coc7" as const,
+      createdAt: "2026-12-01T00:00:00.000Z",
+      soul: createSoul(actorId(id), { name: id, temperament: "x" }),
+      sheet: { system: "coc7" as const, skills: {} },
+      ...over,
+    });
+    h.vault.save(card("ai-dead", { sealed: { campaign: "c0", at: "2026-12-02T00:00:00.000Z" } }));
+    h.vault.save(card("ai-dnd", { system: "dnd5e", sheet: { system: "dnd5e" } }));
+    h.vault.save(card("ai-here"));
+    h.roster.push({ actorId: actorId("ai-here"), kind: "ai", approved: true });
+
+    for (const id of ["nope", "ai-dead", "ai-dnd", "ai-here"])
+      await h.handler(event({ options: { card: id } }));
+
+    expect(h.binds.souls).toEqual([]);
+    expect(h.replies).toHaveLength(4);
   });
 });

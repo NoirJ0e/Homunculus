@@ -33,6 +33,26 @@ export interface Recollection {
   /** #158 — they died: read-only from here (sealed, never deleted — a D&D
    *  resurrection would unseal it). `at` = the record's length then. */
   readonly sealed?: { readonly at: number };
+  /** #159 — the campaigns before this one (an AI teammate brought from its
+   *  card): fixed here, never rewritten by this campaign's dreams. */
+  readonly past?: readonly PastCampaign[];
+}
+
+/**
+ * #159 — one campaign a teammate came through, as it is carried to the next:
+ * what the book was, how it ended, and what they kept of it (the ending dream's
+ * recollection, cites dropped — they pointed into that campaign's record).
+ */
+export interface PastCampaign {
+  readonly campaign: string;
+  /** The book's title. */
+  readonly title: string;
+  /** The ending reached, in words (absent: it stopped without one). */
+  readonly ending?: string;
+  /** ISO time it ended (or was written back). */
+  readonly endedAt: string;
+  readonly entries: readonly Omit<RecollectionEntry, "cites">[];
+  readonly changelog?: readonly PersonaChange[];
 }
 
 export interface PersonaChange {

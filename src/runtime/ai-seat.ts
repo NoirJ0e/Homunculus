@@ -75,6 +75,8 @@ export interface AiSeatResult {
   readonly bound: boolean;
   /** How many automated revise attempts ran (0 = passed on the first draft). */
   readonly revisions: number;
+  /** #159 — the card as bound (what passed review). */
+  readonly card?: VerifiableCard;
 }
 
 /**
@@ -97,7 +99,7 @@ export async function addAiSeat(deps: AiSeatDeps): Promise<AiSeatResult> {
 
     if (verdict.passed) {
       bind(deps, card.soul, card.sheet);
-      return { bound: true, revisions };
+      return { bound: true, revisions, card };
     }
 
     if (revisions >= cap) {

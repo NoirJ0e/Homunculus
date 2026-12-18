@@ -175,6 +175,10 @@ export interface RunnerDeps {
    *  dreams them. Both present → every table's characters remember. */
   readonly recollections?: RecollectionStore;
   readonly dreamer?: Dreamer;
+  /** #159 — a campaign reached its ending and its characters dreamt it over. */
+  readonly afterEnding?: (campaign: CampaignId) => void;
+  /** #157/#159 — someone at a campaign's table died (the engine's call). */
+  readonly onDeath?: (campaign: CampaignId, actor: ActorId) => void;
   /** #153 — too little new → no dream; quiet this long → dream; this many
    *  undreamt posts → dream at once. */
   readonly dreaming?: {
@@ -295,6 +299,8 @@ export function makeRunners(deps: RunnerDeps): Runners {
         autoDream: { idleMs: deps.dreaming.idleMs, hardCap: deps.dreaming.hardCap },
         onDreams: (outcomes: readonly DreamOutcome[]) => logDreams(ctx.room, outcomes),
       }),
+      ...(deps.afterEnding && { afterEnding: () => deps.afterEnding!(campaign) }),
+      ...(deps.onDeath && { onDeath: (a: ActorId) => deps.onDeath!(campaign, a) }),
       ...(sink !== undefined && { traceSink: sink, runId }),
       onError,
     });

@@ -167,3 +167,29 @@ describe("#152 what they remember rides the stable prompt", () => {
     expect(system).toContain("- 雨夜。");
   });
 });
+
+describe("#159 the campaigns before this one, in the stable prompt", () => {
+  test("each past campaign: its book, how it ended, what they kept", () => {
+    const sys = buildNpcSystemPrompt("coc7", "investigator", "你是周慎。", undefined, {
+      entries: [],
+      cursor: 0,
+      past: [
+        {
+          campaign: "c0",
+          title: "雾港账本",
+          ending: "救下会计，灯塔崩塌",
+          endedAt: "2026-12-01T00:00:00.000Z",
+          entries: [
+            { kind: "memory", text: "赵铁替我挡过一刀。" },
+            { kind: "belief", text: "灯塔里的东西没死透。", source: "我自己猜的" },
+          ],
+        },
+      ],
+    });
+    expect(sys).toContain("## 你以前跑过的团");
+    expect(sys).toContain("《雾港账本》（救下会计，灯塔崩塌）");
+    expect(sys).toContain("- 赵铁替我挡过一刀。");
+    expect(sys).toContain("- 我相信：灯塔里的东西没死透。（我自己猜的）");
+    expect(sys).not.toContain("## 你记得的事");
+  });
+});

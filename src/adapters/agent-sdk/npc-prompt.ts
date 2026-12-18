@@ -1,6 +1,6 @@
 import type { CampaignHouseRule, RuleSystem } from "../../domain/campaign.js";
 import type { Post } from "../../domain/post.js";
-import type { Recollection } from "../../domain/recollection.js";
+import type { Recollection, RecollectionEntry } from "../../domain/recollection.js";
 import { ruleSystem } from "../../rules/index.js";
 import { houseRulesSection } from "./house-rule-prompt.js";
 
@@ -70,6 +70,11 @@ export function buildNpcSystemPrompt(
 ): string {
   const rules = houseRulesSection(houseRules, "npc");
   const remembered = recollection?.entries ?? [];
+  const past = recollection?.past ?? [];
+  const line = (e: Omit<RecollectionEntry, "cites">) =>
+    e.kind === "belief"
+      ? `- 我相信：${e.text}${[e.source, e.confidence].some(Boolean) ? `（${[e.source, e.confidence].filter(Boolean).join("，")}）` : ""}`
+      : `- ${e.text}`;
   return [
     ...craft(system),
     ...(kind === "investigator" ? asInvestigator(system) : asCharacter(system)),
@@ -77,16 +82,24 @@ export function buildNpcSystemPrompt(
     "",
     "## 这是你的角色身份",
     identity,
+    // #159 — the campaigns they came through before this one.
+    ...(past.length > 0
+      ? [
+          "",
+          "## 你以前跑过的团",
+          "这些是以前的事，细节大多忘了，只记得这些。",
+          ...past.flatMap((p) => [
+            `《${p.title}》${p.ending ? `（${p.ending}）` : ""}`,
+            ...p.entries.map(line),
+          ]),
+        ]
+      : []),
     ...(remembered.length > 0
       ? [
           "",
           "## 你记得的事",
           "这是你自己的回忆，更早发生的事你只记得这些。它可能有错——你也可能被人骗过。",
-          ...remembered.map((e) =>
-            e.kind === "belief"
-              ? `- 我相信：${e.text}${[e.source, e.confidence].some(Boolean) ? `（${[e.source, e.confidence].filter(Boolean).join("，")}）` : ""}`
-              : `- ${e.text}`,
-          ),
+          ...remembered.map(line),
         ]
       : []),
   ].join("\n");

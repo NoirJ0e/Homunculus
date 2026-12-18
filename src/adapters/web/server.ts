@@ -12,6 +12,7 @@ import type {
   ShelfBookView,
   WritingJobView,
   Inbound,
+  AiTeammateView,
   MemoryView,
   ScenarioView,
   Speaker,
@@ -99,6 +100,12 @@ export interface WebServerDeps {
     campaign: CampaignId,
     player: string,
   ) => readonly MemoryView[] | "blind" | undefined;
+  /** #159 — the player's own AI teammates they may bring to this campaign's
+   *  table (GET /api/campaigns/:id/ai-teammates); undefined = no such campaign. */
+  readonly aiTeammates?: (
+    campaign: CampaignId,
+    player: string,
+  ) => readonly AiTeammateView[] | undefined;
   /** The player's card vault, newest first. Absent → empty. */
   readonly listCards?: (player: string) => readonly VaultCardView[];
   /** ADR-0019 — the rule systems (GET /api/systems). Absent → empty. */
@@ -233,6 +240,14 @@ export function startWebServer(
       if (view === "blind") return void res.writeHead(403).end();
       res.writeHead(200, { "content-type": "application/json" });
       return void res.end(JSON.stringify(view));
+    }
+    const ais = /^\/api\/campaigns\/([^/]+)\/ai-teammates$/.exec(rawPath);
+    if (ais && req.method === "GET") {
+      const id = decodeURIComponentSafe(ais[1]!);
+      const list = id === undefined ? undefined : deps.aiTeammates?.(campaignId(id), player);
+      if (list === undefined) return void res.writeHead(404).end();
+      res.writeHead(200, { "content-type": "application/json" });
+      return void res.end(JSON.stringify(list));
     }
     const mem = /^\/api\/campaigns\/([^/]+)\/memories$/.exec(rawPath);
     if (mem && req.method === "GET") {
