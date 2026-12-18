@@ -43,4 +43,6 @@ export interface Dreamer {
 export interface RecollectionStore {
   load(campaign: CampaignId, actor: ActorId): Recollection | undefined;
   save(campaign: CampaignId, actor: ActorId, recollection: Recollection): void;
+  /** #155 — every character's recollection in a campaign. */
+  list(campaign: CampaignId): { actor: ActorId; recollection: Recollection }[];
 }

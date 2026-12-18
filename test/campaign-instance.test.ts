@@ -6,7 +6,10 @@ import { openDb, type Db } from "../src/adapters/store/sqlite/db.js";
 import { SqliteCardWriter } from "../src/adapters/store/sqlite/campaign-stores.js";
 import { createCampaignInstances } from "../src/composition/campaign-instance.js";
 import type { LibraryEntry } from "../src/ports/scenario-store.js";
-import type { Referee } from "../src/engine/referee.js";
+import { Referee } from "../src/engine/referee.js";
+import { FakeSubstrate } from "../src/adapters/memory/fake-substrate.js";
+import { SqliteRecollectionStore } from "../src/adapters/store/sqlite/campaign-stores.js";
+import { sceneId } from "../src/domain/ids.js";
 import { SCENARIO } from "./fixtures/scenario.js";
 import { bookOf } from "./fixtures/book.js";
 
@@ -170,5 +173,67 @@ describe("the instance's rules", () => {
     h.campaigns.stores.metas.set(c.id, { ...c.meta()!, spoiler: true });
     expect(c.scenarioView("bob")).toBe("blind");
     expect(c.scenarioView("alice")).toMatchObject({ scenario: SCENARIO });
+  });
+});
+
+describe("#155 NPC 回忆——团主可看", () => {
+  test("only the owner sees them; each entry shows the posts it cites, by name", async () => {
+    const h = setup();
+    const c = h.campaigns.open("alice", h.book);
+    const zhou = actorId("ai-zhou");
+    h.campaigns.stores.souls(c.id).save(createSoul(zhou, { name: "周慎", temperament: "谨慎" }));
+    const referee = new Referee({
+      aidmId: actorId("aidm"),
+      substrate: new FakeSubstrate(),
+      presentActors: [zhou],
+    });
+    await referee.narrate(sceneId("main"), "老板说沈老板上了夜船。");
+    c.referee = referee;
+    new SqliteRecollectionStore(db).save(c.id, zhou, {
+      entries: [
+        {
+          kind: "belief",
+          text: "沈老板上了夜船。",
+          cites: [0],
+          source: "老板说的",
+          confidence: "四成",
+        },
+      ],
+      cursor: 1,
+    });
+
+    expect(c.memoriesView("bob")).toBe("blind");
+    expect(c.memoriesView("alice")).toEqual([
+      {
+        actorId: zhou,
+        name: "周慎",
+        entries: [
+          {
+            kind: "belief",
+            text: "沈老板上了夜船。",
+            source: "老板说的",
+            confidence: "四成",
+            cites: [{ seq: 0, speaker: "地下城主", prose: "老板说沈老板上了夜船。" }],
+          },
+        ],
+      },
+    ]);
+  });
+
+  test("a key character is named from the scenario; a cite with no record left shows its number only", () => {
+    const h = setup();
+    const c = h.campaigns.open("alice", h.book);
+    const npc = SCENARIO.npcs[0]!;
+    new SqliteRecollectionStore(db).save(c.id, actorId(npc.id), {
+      entries: [{ kind: "memory", text: "有人来过。", cites: [4] }],
+      cursor: 5,
+    });
+    expect(c.memoriesView("alice")).toEqual([
+      {
+        actorId: npc.id,
+        name: npc.name,
+        entries: [{ kind: "memory", text: "有人来过。", cites: [{ seq: 4 }] }],
+      },
+    ]);
   });
 });

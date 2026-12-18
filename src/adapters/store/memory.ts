@@ -198,6 +198,11 @@ export class MemoryRecollectionStore implements RecollectionStore {
   save(c: CampaignId, a: ActorId, r: Recollection) {
     this.docs.set(`${c}\u0000${a}`, r);
   }
+  list(c: CampaignId) {
+    return [...this.docs]
+      .filter(([k]) => k.startsWith(`${c}\u0000`))
+      .map(([k, recollection]) => ({ actor: k.slice(c.length + 1) as ActorId, recollection }));
+  }
 }
 
 export class MemoryWritingJobStore implements WritingJobStore {

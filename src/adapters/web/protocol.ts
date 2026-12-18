@@ -19,6 +19,21 @@ export interface ScenarioView {
   readonly report?: PrepReport;
 }
 
+/** #155 — what one agent-played character remembers, for the campaign's
+ *  owner only (GET /api/campaigns/:id/memories). Each entry shows the posts it
+ *  cites; a cite whose post is no longer on record shows its number only. */
+export interface MemoryView {
+  readonly actorId: string;
+  readonly name: string;
+  readonly entries: readonly {
+    readonly kind: "memory" | "belief";
+    readonly text: string;
+    readonly source?: string;
+    readonly confidence?: string;
+    readonly cites: readonly { seq: number; speaker?: string; prose?: string }[];
+  }[];
+}
+
 export type { Speaker, ShownDie, ThrownDice } from "../../domain/post.js";
 export type { DiceNeed } from "../../domain/dice-sum.js";
 

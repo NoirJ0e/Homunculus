@@ -270,6 +270,14 @@ test("card room: 开卡 → roll my own characteristics → chat → live draft 
     await page.locator("summary", { hasText: "战役" }).click();
     await expect(rules.getByRole("list", { name: "本团村规" })).toBeVisible();
     await expect(rules.getByRole("button", { name: "改村规" })).toHaveCount(0);
+    // #155 — once open, the owner may look at what the NPCs remember: folded until asked.
+    const memories = page.getByRole("list", { name: "NPC 的回忆" });
+    await expect(memories).toBeHidden();
+    await page.locator("summary", { hasText: "NPC 的回忆" }).click();
+    await expect(memories).toContainText("老赵");
+    await expect(memories).toContainText("我相信管家那晚不在家。（码头老板说的，五成）");
+    await memories.locator("summary", { hasText: "管家那晚不在家" }).click();
+    await expect(memories).toContainText("#3 地下城主：码头老板说管家那晚不在家。");
   });
 
   // A runner failure is shown, not swallowed.

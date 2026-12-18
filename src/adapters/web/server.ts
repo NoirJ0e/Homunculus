@@ -12,6 +12,7 @@ import type {
   ShelfBookView,
   WritingJobView,
   Inbound,
+  MemoryView,
   ScenarioView,
   Speaker,
   SystemView,
@@ -92,6 +93,12 @@ export interface WebServerDeps {
     campaign: CampaignId,
     player: string,
   ) => ScenarioView | "blind" | undefined;
+  /** #155 — the NPCs' recollections, for the campaign's owner; "blind" = not
+   *  theirs (403); undefined = no such campaign (404). */
+  readonly memoriesView?: (
+    campaign: CampaignId,
+    player: string,
+  ) => readonly MemoryView[] | "blind" | undefined;
   /** The player's card vault, newest first. Absent → empty. */
   readonly listCards?: (player: string) => readonly VaultCardView[];
   /** ADR-0019 — the rule systems (GET /api/systems). Absent → empty. */
@@ -222,6 +229,15 @@ export function startWebServer(
     if (scn && req.method === "GET") {
       const id = decodeURIComponentSafe(scn[1]!);
       const view = id === undefined ? undefined : deps.scenarioView?.(campaignId(id), player);
+      if (view === undefined) return void res.writeHead(404).end();
+      if (view === "blind") return void res.writeHead(403).end();
+      res.writeHead(200, { "content-type": "application/json" });
+      return void res.end(JSON.stringify(view));
+    }
+    const mem = /^\/api\/campaigns\/([^/]+)\/memories$/.exec(rawPath);
+    if (mem && req.method === "GET") {
+      const id = decodeURIComponentSafe(mem[1]!);
+      const view = id === undefined ? undefined : deps.memoriesView?.(campaignId(id), player);
       if (view === undefined) return void res.writeHead(404).end();
       if (view === "blind") return void res.writeHead(403).end();
       res.writeHead(200, { "content-type": "application/json" });

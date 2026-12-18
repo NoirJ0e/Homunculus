@@ -1,4 +1,4 @@
-import { campaignId, type ActorId, type CampaignId } from "../../../domain/ids.js";
+import { actorId, campaignId, type ActorId, type CampaignId } from "../../../domain/ids.js";
 import type { CampaignSetup } from "../../../domain/campaign.js";
 import type { RosterEntry, SanctionedException } from "../../../domain/card-lifecycle.js";
 import type { Scenario } from "../../../domain/scenario.js";
@@ -189,6 +189,16 @@ export class SqliteRecollectionStore implements RecollectionStore {
          ON CONFLICT (campaign_id, actor_id) DO UPDATE SET body = excluded.body`,
       )
       .run(campaign, actor, JSON.stringify(recollection));
+  }
+  list(campaign: CampaignId): { actor: ActorId; recollection: Recollection }[] {
+    return (
+      this.db
+        .prepare("SELECT actor_id, body FROM recollections WHERE campaign_id = ? ORDER BY actor_id")
+        .all(campaign) as { actor_id: string; body: string }[]
+    ).map((r) => ({
+      actor: actorId(r.actor_id),
+      recollection: JSON.parse(r.body) as Recollection,
+    }));
   }
 }
 

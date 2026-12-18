@@ -183,3 +183,15 @@ describe("#152 SqliteRecollectionStore", () => {
     expect(new SqliteRecollectionStore(reopen()).load(other, ally)).toBeUndefined();
   });
 });
+
+describe("#155 listing a campaign's recollections", () => {
+  test("every character with a recollection in that campaign, and no other's", () => {
+    const camp = campaignId("camp:alpha");
+    const store = new SqliteRecollectionStore(reopen());
+    const r = { entries: [], cursor: 1 };
+    store.save(camp, actorId("a"), r);
+    store.save(camp, actorId("b"), r);
+    store.save(campaignId("camp:beta"), actorId("c"), r);
+    expect(store.list(camp).map((x) => x.actor)).toEqual(["a", "b"]);
+  });
+});

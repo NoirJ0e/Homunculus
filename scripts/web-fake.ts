@@ -313,6 +313,25 @@ const server = await startWebServer(
           .map((r) => ({ id: r.id, label: r.label })),
       },
     ],
+    // #155 — what 老赵 remembers (the demo's owner may look).
+    memoriesView: (c) =>
+      c === camp
+        ? [
+            {
+              actorId: "ai:老赵",
+              name: "老赵",
+              entries: [
+                {
+                  kind: "belief" as const,
+                  text: "管家那晚不在家。",
+                  source: "码头老板说的",
+                  confidence: "五成",
+                  cites: [{ seq: 3, speaker: "地下城主", prose: "码头老板说管家那晚不在家。" }],
+                },
+              ],
+            },
+          ]
+        : undefined,
     // #100 — the demo owner chose spoilers: the fixture scenario, one clue found.
     scenarioView: (c) =>
       c === camp

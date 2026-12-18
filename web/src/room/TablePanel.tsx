@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { CampaignState } from "../../../src/adapters/web/protocol.ts";
 import { scenePath, type RunCommand } from "./types.ts";
 import { HouseRulePicker, useApplicableRules } from "../HouseRulePicker.tsx";
+import { NpcMemories } from "./NpcMemories.tsx";
 
 /**
  * The campaign's table: who is seated and 过审, and the owner's controls — seat
@@ -289,6 +290,7 @@ export function TablePanel({
           </p>
         )}
       </details>
+      {state.isOwner && state.started && <NpcMemories campaign={state.id} />}
     </>
   );
 }

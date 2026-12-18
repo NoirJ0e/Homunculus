@@ -17,12 +17,14 @@ import {
   SqliteCampaignStore,
   SqliteCardStore,
   SqliteExceptionStore,
+  SqlitePauseStore,
+  SqliteRecollectionStore,
   SqliteResourceStore,
   SqliteRosterStore,
   SqliteSoulStore,
 } from "../adapters/store/sqlite/campaign-stores.js";
 import { roomOf, type Speaker } from "../adapters/web/scene-hub.js";
-import type { CampaignState, ScenarioView } from "../adapters/web/protocol.js";
+import type { CampaignState, MemoryView, ScenarioView } from "../adapters/web/protocol.js";
 
 /**
  * campaign-instance.ts — one campaign, one instance (ADR-0020, ADR-0018 #113).
@@ -83,6 +85,8 @@ export interface CampaignInstance {
   state(player: string): CampaignState | undefined;
   /** #100 — the whole scenario, for a spoiler owner; "blind" = not theirs. */
   scenarioView(player: string): ScenarioView | "blind" | undefined;
+  /** #155 — the NPCs' recollections, for the owner only; "blind" = not theirs. */
+  memoriesView(player: string): MemoryView[] | "blind" | undefined;
   /** The running table's referee (scene membership lives there). */
   referee: Referee | undefined;
 }
@@ -99,6 +103,9 @@ export function createCampaignInstances(deps: CampaignInstanceDeps) {
     // ADR-0022 #140 — what each character holds under the 机制村规.
     resources: new SqliteResourceStore(db),
     souls: (c: CampaignId) => new SqliteSoulStore(db, c),
+    // ADR-0023 — what each agent-played character remembers.
+    recollections: new SqliteRecollectionStore(db),
+    pauses: new SqlitePauseStore(db),
     cards: (c: CampaignId) => new SqliteCardStore(db, c),
   };
   const cache = new Map<CampaignId, CampaignInstance>();
@@ -224,6 +231,33 @@ export function createCampaignInstances(deps: CampaignInstanceDeps) {
           rulesLocked: self.rulesLocked(),
           ...(resources && { resources }),
         };
+      },
+      memoriesView: (player) => {
+        const meta = self.meta();
+        if (meta === undefined) return undefined;
+        if (meta.ownerId !== player) return "blind";
+        // The record the cites point into: the live table's, else the saved one.
+        const log = self.referee?.fullLog() ?? stores.pauses.load(id)?.sceneLog ?? [];
+        const npcs = stores.scenarios.scenario(id)?.npcs ?? [];
+        const souls = stores.souls(id);
+        const nameOf = (a: string) =>
+          a === "aidm"
+            ? "地下城主"
+            : (souls.load(actorId(a))?.personaCore.name ?? npcs.find((n) => n.id === a)?.name ?? a);
+        return stores.recollections.list(id).map(({ actor, recollection }) => ({
+          actorId: actor,
+          name: nameOf(actor),
+          entries: recollection.entries.map((e) => ({
+            kind: e.kind,
+            text: e.text,
+            ...(e.source !== undefined && { source: e.source }),
+            ...(e.confidence !== undefined && { confidence: e.confidence }),
+            cites: e.cites.map((seq) => {
+              const p = log[seq];
+              return p ? { seq, speaker: nameOf(p.actorId), prose: p.prose } : { seq };
+            }),
+          })),
+        }));
       },
       scenarioView: (player) => {
         const scenario = stores.scenarios.scenario(id);

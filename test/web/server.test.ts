@@ -358,6 +358,21 @@ describe("Web substrate — lobby (#65)", () => {
     expect((await get("nope")).status).toBe(404);
   });
 
+  test("#155 NPC memories: owner 200, anyone else 403, none 404", async () => {
+    const view = [{ actorId: "ai-zhou", name: "周慎", entries: [] }] as never;
+    server = await startWebServer({
+      hub: new SceneHub(),
+      humanFor: () => me,
+      onInbound: () => {},
+      memoriesView: (c) => (c === "mine" ? view : c === "theirs" ? "blind" : undefined),
+    });
+    const get = (c: string) => fetch(`${server!.url}/api/campaigns/${c}/memories`);
+    expect((await get("mine")).status).toBe(200);
+    expect(await (await get("mine")).json()).toEqual(view);
+    expect((await get("theirs")).status).toBe(403);
+    expect((await get("nope")).status).toBe(404);
+  });
+
   test("#86 the card vault is listed; none wired → an empty list", async () => {
     const { url } = await boot();
     expect(await (await fetch(`${url}/api/cards`)).json()).toEqual([]);

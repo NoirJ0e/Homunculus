@@ -718,6 +718,7 @@ const server = await startWebServer(
     campaignState: (campaign, player) => campaigns.get(campaign)?.state(player),
     // #100 — blindbox by default: only an owner who chose spoilers sees it.
     scenarioView: (campaign, player) => campaigns.get(campaign)?.scenarioView(player),
+    memoriesView: (campaign, player) => campaigns.get(campaign)?.memoriesView(player),
     listCards: (player) => vaultOf(player).list().map(vaultCardView),
     // #116 — what a player may follow: their own card rooms, the open table,
     // and the scenes they are a member of (ADR-0005: a scene is who sees it).
