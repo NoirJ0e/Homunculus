@@ -22,6 +22,8 @@ export function TablePanel({
 }) {
   const [busy, setBusy] = useState<string>();
   const [wish, setWish] = useState("");
+  // #48 — how many AI teammates one click adds.
+  const [seats, setSeats] = useState(1);
   const [item, setItem] = useState("");
 
   const act = async (label: string, name: string, options?: Record<string, string>) => {
@@ -128,13 +130,16 @@ export function TablePanel({
           {state.isOwner && !state.started && (
             <>
               <form
-                className="flex gap-1"
+                className="flex flex-wrap gap-1"
                 onSubmit={(e) => {
                   e.preventDefault();
                   void act(
-                    "AI 队友生成并审卡中",
+                    seats > 1 ? `${seats} 个 AI 队友生成并审卡中` : "AI 队友生成并审卡中",
                     "add-ai-seat",
-                    wish.trim() ? { request: wish.trim() } : {},
+                    {
+                      ...(wish.trim() && { request: wish.trim() }),
+                      ...(seats > 1 && { count: String(seats) }),
+                    },
                   );
                   setWish("");
                 }}
@@ -147,6 +152,18 @@ export function TablePanel({
                   placeholder="如：我想要个多金的侦探（可空）"
                   className={input.replace("w-32", "w-56")}
                 />
+                <select
+                  aria-label="加几个"
+                  value={seats}
+                  onChange={(e) => setSeats(Number(e.target.value))}
+                  className={button}
+                >
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n} 个
+                    </option>
+                  ))}
+                </select>
                 <button className={button} disabled={!!busy}>
                   加 AI 队友
                 </button>

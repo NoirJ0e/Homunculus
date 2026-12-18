@@ -187,3 +187,68 @@ describe("/add-ai-seat — the owner's free-text wish (#83)", () => {
     ]);
   });
 });
+
+describe("#48 several AI teammates from one command", () => {
+  /** Each seat its own actor; the seat 「npc-2」 never passes review. */
+  function batch(rejects: readonly string[] = []) {
+    let n = 0;
+    const asked: (string | undefined)[] = [];
+    const souls = new Map<string, Soul>();
+    const h = makeHarness([{ passed: true, feedback: "通过" }], {
+      resolveActor: () => actorId(`npc-${++n}`),
+      verifierLlm: () => ({
+        adjudicate: async (card) =>
+          rejects.includes(card.soul.id)
+            ? { passed: false, feedback: `${card.soul.id} 的属性超标` }
+            : { passed: true, feedback: "通过" },
+      }),
+      chargen: (_e, actor, request) => {
+        asked.push(request);
+        return Promise.resolve({
+          soul: createSoul(actor, { name: `队友${actor.slice(-1)}`, temperament: "稳" }),
+          sheet: ruleSystem("coc7").sheet.defaultSheet(),
+        });
+      },
+      soulStoreFor: () => ({ load: (id) => souls.get(id), save: (s) => void souls.set(s.id, s) }),
+    });
+    return { ...h, asked };
+  }
+
+  test("count 3 with one seat failing review: 2 bound, 1 reported, the roster grows by 2", async () => {
+    const h = batch(["npc-2"]);
+    await h.handler(event({ options: { count: "3" } }));
+    expect(h.roster.map((e) => e.actorId).sort()).toEqual(["npc-1", "npc-3"]);
+    expect(h.roster.every((e) => e.kind === "ai" && e.approved)).toBe(true);
+    const summary = h.replies.at(-1)!;
+    expect(summary).toContain("已加入 2/3 个 AI 队友：");
+    expect(summary).toContain("1 个没过审");
+    expect(summary).toContain("npc-2 的属性超标");
+  });
+
+  test("with no wish, each seat leans toward a different occupation", async () => {
+    const h = batch();
+    await h.handler(event({ options: { count: "3" } }));
+    const leans = h.asked.map((r) => /职业倾向：(\S+?)（/.exec(r ?? "")?.[1]);
+    expect(new Set(leans).size).toBe(3);
+    expect(leans.every((l) => l && l in ruleSystem("coc7").sheet.presets)).toBe(true);
+  });
+
+  test("a wish is kept for every seat; one naming an occupation isn't spread", async () => {
+    const free = batch();
+    await free.handler(event({ options: { count: "2", request: "两个嘴硬的老江湖" } }));
+    expect(free.asked.every((r) => r?.startsWith("两个嘴硬的老江湖；职业倾向："))).toBe(true);
+    const named = batch();
+    await named.handler(event({ options: { count: "2", request: "医生" } }));
+    expect(named.asked).toEqual(["医生", "医生"]);
+  });
+
+  test("count is clamped to 1..5; omitted means one, as before", async () => {
+    const many = batch();
+    await many.handler(event({ options: { count: "50" } }));
+    expect(many.roster).toHaveLength(5);
+    const one = batch();
+    await one.handler(event({ options: {} }));
+    expect(one.roster).toHaveLength(1);
+    expect(one.replies.at(-1)).toMatch(/AI 队友「队友1」已过审并绑定/);
+  });
+});
