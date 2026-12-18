@@ -1,5 +1,6 @@
 import type { RuleSystem } from "../../domain/campaign.js";
-import type { BcdiceEvaluator } from "../../ports/dice-expression.js";
+import type { ThrownDice } from "../../domain/post.js";
+import { shownDice, type BcdiceEvaluator } from "../../ports/dice-expression.js";
 import { isRuleSystem, ruleSystem } from "../../rules/index.js";
 import type { CommandEvent, CommandHandler } from "./command-router.js";
 
@@ -25,8 +26,9 @@ export interface RollHandlerDeps {
   readonly evaluator: BcdiceEvaluator;
   /** The campaign's rule system for the command's channel. */
   readonly systemFor: (event: CommandEvent) => RuleSystem;
-  /** Post the roll result to the channel (live: webhook send; tests: stub). */
-  readonly post: (channelId: string, text: string) => Promise<void>;
+  /** Post the roll result to the channel, with its dice for the page to
+   *  tumble (#149). */
+  readonly post: (channelId: string, text: string, dice?: ThrownDice) => Promise<void>;
   /** Ephemeral reply for the error paths (live: interaction reply; tests: stub). */
   readonly reply: (text: string) => Promise<void>;
 }
@@ -52,6 +54,6 @@ export function createRollHandler(deps: RollHandlerDeps): CommandHandler {
       return;
     }
 
-    await deps.post(event.channelId, result.text);
+    await deps.post(event.channelId, result.text, [shownDice(result.detailedRands)]);
   };
 }

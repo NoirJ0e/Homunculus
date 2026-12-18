@@ -102,6 +102,27 @@
   --color-system: var(--system);
   --color-ring: var(--ring);
   --color-scrim: var(--scrim);
+  /* #149 — a die thrown onto the table: in from the side, spinning, a
+     bounce, and it lands square. */
+  --animate-die-tumble: die-tumble 900ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  @keyframes die-tumble {
+    0% {
+      transform: translate(-48px, -36px) rotate(-280deg) scale(0.6);
+      opacity: 0;
+    }
+    15% {
+      opacity: 1;
+    }
+    55% {
+      transform: translate(6px, 4px) rotate(30deg) scale(1.08);
+    }
+    78% {
+      transform: translate(-2px, 0) rotate(-10deg) scale(0.98);
+    }
+    100% {
+      transform: none;
+    }
+  }
 }
 
 @layer base {
@@ -142,5 +163,12 @@
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
+  }
+}
+
+/* #149 — no tumbling for those who asked the system for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-die-tumble {
+    animation: none;
   }
 }

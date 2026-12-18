@@ -4,6 +4,8 @@
  * both go through it. Port-level so commands don't reach into the adapter
  * (#124); the live implementation is `LibBcdiceEvaluator`.
  */
+import type { ShownDie } from "../domain/post.js";
+
 /** One die BCDice rolled, from its `detailedRands` (e.g. `tens_d10` value 30). */
 export interface BcdiceRand {
   readonly kind: string;
@@ -28,4 +30,10 @@ export interface BcdiceEval {
  */
 export interface BcdiceEvaluator {
   eval(systemId: string, command: string): Promise<BcdiceEval | null>;
+}
+
+/** #149 — BCDice's dice as the page shows them, read plainly (a system that
+ *  reads its dice otherwise — CoC's tens die — says so in `interpret`). */
+export function shownDice(rands: ReadonlyArray<BcdiceRand>): ShownDie[] {
+  return rands.map((d) => ({ sides: d.sides, face: String(d.value) }));
 }

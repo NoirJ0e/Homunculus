@@ -87,6 +87,8 @@ export interface RunnerDeps {
     /** ADR-0022 #140 — the choice X's roll waits on (「用掉它」 / 「不用」). */
     choice?: PendingChoice,
   ) => void;
+  /** #149 — whether a player rolls their checks automatically. */
+  readonly autoRoll?: (actor: ActorId) => boolean;
   /** ADR-0022 #140 — what each character holds under a campaign's 机制村规
    *  (absent: the 机制村规 do nothing beyond their text). */
   readonly resources?: ResourceStore;
@@ -252,6 +254,7 @@ export function makeRunners(deps: RunnerDeps): Runners {
         ) => deps.onAwaiting?.(`${campaign}/${scene}`, a, check, system, choice),
       }),
       ...(deps.resources && { resources: deps.resources }),
+      ...(deps.autoRoll && { autoRoll: deps.autoRoll }),
       ...(deps.humanSeat !== undefined && { humanSeat: deps.humanSeat }),
       ...(dice !== undefined && { dice }),
       ...(cards !== undefined && { cards }),

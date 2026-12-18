@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   CampaignState,
   Inbound,
@@ -35,6 +35,8 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
   // Something was sent that an agent will answer, and it hasn't yet: the
   // page shows it is being worked on instead of looking dead.
   const [thinking, setThinking] = useState(false);
+  // #149 — past the replay: posts now are happening, not being caught up on.
+  const live = useRef(false);
   useEffect(() => {
     if (!thinking) return;
     const t = setTimeout(() => setThinking(false), THINKING_TIMEOUT_MS);
@@ -56,9 +58,12 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
     setGuests([]);
     setForbidden(false);
     const es = new EventSource(`${base}/events`);
+    live.current = false;
     es.onopen = () => setOnline(true);
+    es.addEventListener("live", () => (live.current = true));
     es.onerror = () => {
       setOnline(false);
+      live.current = false;
       // A refused stream is closed for good, and EventSource hides why: ask
       // once more with fetch, which sees the status (and drop the stream).
       if (es.readyState !== EventSource.CLOSED) return;
@@ -74,7 +79,8 @@ export function useRoom(campaign: string, scene: string, chat: boolean) {
     es.onmessage = (m: MessageEvent<string>) => {
       const ev = JSON.parse(m.data) as SceneEvent;
       if (ev.kind === "post") {
-        setPosts((p) => [...p, { ...ev, id: Number(m.lastEventId) }]);
+        const fresh = live.current;
+        setPosts((p) => [...p, { ...ev, id: Number(m.lastEventId), ...(fresh && { fresh }) }]);
         // Any answer ends the wait — but not my own echo, nor the dice (the
         // agent's take on a roll comes after it).
         if (ev.speaker.kind !== "human" && ev.speaker.name !== "骰子") setThinking(false);

@@ -16,6 +16,8 @@ export interface Identity {
   /** A first visit: a new player, and this device's token. */
   register(name: string): { token: string; player: Player };
   rename(playerId: string, name: string): Player | undefined;
+  /** #149 — a player's own table settings. */
+  setPrefs(playerId: string, prefs: { readonly autoRoll: boolean }): Player | undefined;
   /** A code another device can use to join this player. `code` reuses a
    *  known one (a claim code that must survive a restart). */
   pairCode(playerId: string, ttlMs?: number, code?: string): string;
@@ -56,6 +58,13 @@ export function createIdentity(
       const renamed = { ...p, name: name.trim().slice(0, 24) };
       store.savePlayer(renamed);
       return renamed;
+    },
+    setPrefs(playerId, prefs) {
+      const p = store.player(playerId);
+      if (!p) return undefined;
+      const next = { ...p, autoRoll: prefs.autoRoll };
+      store.savePlayer(next);
+      return next;
     },
     pairCode(playerId, ttlMs = PAIR_TTL_MS, fixed) {
       for (const [c, v] of codes) if (v.expires < now()) codes.delete(c);

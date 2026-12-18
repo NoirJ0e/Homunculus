@@ -3,7 +3,7 @@
  * SPA. Keep it types + plain constants (web/ imports it).
  */
 import type { ActorId } from "../../domain/ids.js";
-import type { Speaker } from "../../domain/post.js";
+import type { Speaker, ThrownDice } from "../../domain/post.js";
 import type { CardDrafts } from "../../runtime/card-creation-session.js";
 import type { PrepReport, PrepStatus } from "../../ports/scenario-store.js";
 import type { Scenario } from "../../domain/scenario.js";
@@ -18,7 +18,7 @@ export interface ScenarioView {
   readonly report?: PrepReport;
 }
 
-export type { Speaker } from "../../domain/post.js";
+export type { Speaker, ShownDie, ThrownDice } from "../../domain/post.js";
 
 export type SceneEvent =
   | {
@@ -33,6 +33,9 @@ export type SceneEvent =
       /** #117 — a reply meant for one player only (a command's outcome):
        *  only their page gets it. */
       readonly to?: string;
+      /** #149 — a roll's dice, as the engine decided them: the page tumbles
+       *  them (live posts only) before showing the line. */
+      readonly dice?: ThrownDice;
     }
   /** Which actors the table is blocked on right now (empty = nobody), and the
    *  check they must roll, if any (never a DC — see {@link CheckView}). */

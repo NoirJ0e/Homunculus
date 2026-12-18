@@ -17,7 +17,7 @@ import { ruleSystem } from "../../rules/index.js";
  */
 
 export type { BcdiceRand, BcdiceEval, BcdiceEvaluator } from "../../ports/dice-expression.js";
-import type { BcdiceEval, BcdiceEvaluator } from "../../ports/dice-expression.js";
+import { shownDice, type BcdiceEval, type BcdiceEvaluator } from "../../ports/dice-expression.js";
 
 export class BcdiceDice implements DicePort {
   constructor(
@@ -45,6 +45,7 @@ export class BcdiceDice implements DicePort {
       if (!ev.success) break;
     }
     const outcome = system.checks.interpret(evs, check, sheet);
-    return { actorId, skill: req.skill, ...outcome };
+    const dice = outcome.dice ?? evs.map((ev) => shownDice(ev.detailedRands));
+    return { actorId, skill: req.skill, ...outcome, dice };
   }
 }

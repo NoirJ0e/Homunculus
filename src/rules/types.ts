@@ -3,6 +3,7 @@ import type { RuleSystem } from "../domain/campaign.js";
 import type { SystemSectionName } from "../domain/scenario.js";
 import type { CharacterSheet } from "../domain/sheet.js";
 import type { SkillEntry } from "../domain/skills.js";
+import type { ThrownDice } from "../domain/post.js";
 import type { PersonaSeed } from "../domain/soul.js";
 import type { ContestNeed } from "../domain/scenario-ledger.js";
 import type { ZodRawShape } from "zod";
@@ -243,6 +244,9 @@ export interface CheckOutcome {
    *  D&D5e: crit | hit | miss (attacks), success | fail, fumble. */
   readonly tier: string;
   readonly detail: string;
+  /** #149 — the dice as the system reads them (CoC: tens die 「30」, the
+   *  bonus die not kept marked dropped); absent → BCDice's, read plainly. */
+  readonly dice?: ThrownDice;
 }
 
 /**

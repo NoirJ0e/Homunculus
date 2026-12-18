@@ -149,6 +149,13 @@ describe("BcdiceDice — CoC7", () => {
     );
     const r = await dice.roll({ actorId: p1, skill: "侦查" });
     expect(r.total).toBe(100);
+    // #149 — shown as the dice read: tens 「00」, units 「0」.
+    expect(r.dice).toEqual([
+      [
+        { sides: 10, face: "00" },
+        { sides: 10, face: "0" },
+      ],
+    ]);
   });
 
   // #133 — a bonus / penalty die is a second tens die (BCDice `CC(±1)`): the
@@ -174,6 +181,14 @@ describe("BcdiceDice — CoC7", () => {
     expect(r.total).toBe(14);
     expect(r.tier).toBe("hard");
     expect(r.detail).toBe("CC(1)<=60 → 74/14 → 14 → 困难成功（侦查）");
+    // #149 — the page's dice: both tens dice (the one not kept dropped), then units.
+    expect(r.dice).toEqual([
+      [
+        { sides: 10, face: "70", dropped: true },
+        { sides: 10, face: "10" },
+        { sides: 10, face: "4" },
+      ],
+    ]);
   });
 
   test("a penalty die: CC(-1), keeps the higher d100 (74/14 → 74), a failure", async () => {

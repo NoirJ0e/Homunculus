@@ -64,8 +64,10 @@ async function readEvents(url: string, count: number, lastEventId?: number) {
     while ((cut = buf.indexOf("\n\n")) !== -1) {
       const frame = buf.slice(0, cut);
       buf = buf.slice(cut + 2);
-      const id = Number(/^id: (\d+)$/m.exec(frame)![1]);
-      out.push({ id, data: JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) });
+      // #149 — the `live` marker (replay done) carries no id: not an event.
+      const idOf = /^id: (\d+)$/m.exec(frame);
+      if (!idOf) continue;
+      out.push({ id: Number(idOf[1]), data: JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) });
     }
   }
   ctrl.abort();
@@ -128,6 +130,22 @@ describe("Web substrate — SSE out", () => {
 
     const missed = await readEvents(eventsUrl(url), 1, 2);
     expect(missed).toEqual([{ id: 3, data: expect.objectContaining({ prose: "三" }) }]);
+  });
+
+  test("#149 — the replay ends with a `live` marker, so the page can tell a fresh roll from history", async () => {
+    const { hub, url } = await boot();
+    hub.publish(room, { kind: "post", speaker: dm, prose: "一" });
+    const ctrl = new AbortController();
+    const res = await fetch(eventsUrl(url), { signal: ctrl.signal });
+    const reader = res.body!.getReader();
+    let text = "";
+    while (!text.includes("event: live"))
+      text += new TextDecoder().decode((await reader.read()).value);
+    hub.publish(room, { kind: "post", speaker: dm, prose: "二" });
+    while (!text.includes("二")) text += new TextDecoder().decode((await reader.read()).value);
+    ctrl.abort();
+    expect(text.indexOf("一")).toBeLessThan(text.indexOf("event: live"));
+    expect(text.indexOf("event: live")).toBeLessThan(text.indexOf("二"));
   });
 
   test("a scene's events never leak into another scene's stream", async () => {

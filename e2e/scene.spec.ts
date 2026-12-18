@@ -35,6 +35,9 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await expect(card).toContainText("检定：侦查");
   await expect(card.getByRole("button")).toHaveText(["掷骰", "奖励骰", "惩罚骰"]);
   await card.getByRole("button", { name: "奖励骰" }).click();
+  // #149 — the dice tumble in (the engine's faces; the bonus die not kept is
+  // greyed), then the verdict shows.
+  await expect(log.getByRole("img", { name: "d10：60（不取）" })).toBeVisible();
   await expect(log).toContainText("侦查 42/60 → 成功（假骰，奖励骰）");
   await expect(log).toContainText("受惊的野猫");
   await expect(card).toBeHidden();
@@ -86,10 +89,24 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await expect(ooc).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("button", { name: "行动" })).toBeVisible();
 
-  // A free roll, not tied to any check.
+  // A free roll, not tied to any check (#149: picked on the dice tray, with a
+  // modifier; or written out).
   await inTools(page, isMobile, async () => {
-    await page.getByLabel("掷骰表达式").fill("2d6");
-    await page.getByRole("button", { name: "掷", exact: true }).click();
+    await page.getByText("骰盘", { exact: true }).click();
+    const tray = page.getByRole("group", { name: "骰盘" });
+    await tray.getByRole("button", { name: "d6", exact: true }).click();
+    await tray.getByRole("button", { name: "d6", exact: true }).click();
+    await tray.getByRole("button", { name: "修正值加一" }).click();
+    await expect(tray.getByLabel("将要掷")).toHaveText("2D6+1");
+    await tray.getByRole("button", { name: "掷骰盘" }).click();
+  });
+  await expect(log).toContainText("2D6+1 → 7（假骰）");
+  await expect(log.getByRole("img", { name: "d6：4" }).last()).toBeVisible();
+  await inTools(page, isMobile, async () => {
+    const tray = page.getByRole("group", { name: "骰盘" });
+    if (!(await tray.isVisible())) await page.getByText("骰盘", { exact: true }).click();
+    await tray.getByLabel("掷骰表达式").fill("2d6");
+    await tray.getByRole("button", { name: "掷", exact: true }).click();
   });
   await expect(log).toContainText("2d6 → 7（假骰）");
 

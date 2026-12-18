@@ -2,7 +2,7 @@ import { ChargenPanel } from "./room/ChargenPanel.tsx";
 import { CheckCard, OfferCard } from "./room/CheckCard.tsx";
 import { Composer } from "./room/Composer.tsx";
 import { Drawer } from "./room/Drawer.tsx";
-import { FreeRoll } from "./room/FreeRoll.tsx";
+import { AutoRollToggle, DiceTray } from "./room/DiceTray.tsx";
 import { Header } from "./room/Header.tsx";
 import { MessageLog } from "./room/MessageLog.tsx";
 import { TablePanel } from "./room/TablePanel.tsx";
@@ -16,7 +16,7 @@ import { useIsDesktop } from "./useIsDesktop.ts";
  * A room's page. `lobby` = the writing-assistant chat (+ campaign list); a `card-…` scene
  * is the player's card room (assistant chat + live draft + 审卡); else the table.
  * Data flow lives in `useRoom`; this only assembles the regions. Below `md` the
- * table's tools (party, owner controls, scenes, free roll, 开卡, theme) move into
+ * table's tools (party, owner controls, scenes, dice tray, 自动投掷, 开卡, theme) move into
  * the 菜单 drawer so the record and the input keep the phone screen (#76/#77).
  */
 export function Scene({
@@ -52,7 +52,8 @@ export function Scene({
         开卡
       </button>
       <SeatCard system={room.table?.system} run={room.run} />
-      <FreeRoll onRoll={(expr) => command("roll", { expr })} />
+      <DiceTray onRoll={(expr) => command("roll", { expr })} />
+      <AutoRollToggle />
     </div>
   );
   const tablePanel = !chat && (

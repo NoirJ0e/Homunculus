@@ -132,6 +132,25 @@ describe("assembleTable — 牌桌装配 deep module", () => {
     ]);
   });
 
+  test("#149 自动投掷：等到该玩家的检定就直接替他掷；没开的照样等他点；没有检定的等待不掷", async () => {
+    const table = base({ autoRoll: (a) => a === HUMAN });
+    const talk = table.inbox.poll(HUMAN, SCENE);
+    await Promise.resolve();
+    table.inbox.deliverTurn({ kind: "pass" });
+    expect(await talk).toEqual({ kind: "pass" });
+    await table.referee.callCheck(HUMAN, "感知", "13");
+    expect(await table.inbox.poll(HUMAN, SCENE)).toEqual({ kind: "roll" });
+
+    const manual = base({ autoRoll: () => false });
+    await manual.referee.callCheck(HUMAN, "感知", "13");
+    const waiting = manual.inbox.poll(HUMAN, SCENE);
+    const settled = await Promise.race([
+      waiting,
+      new Promise((r) => setTimeout(() => r("still"), 20)),
+    ]);
+    expect(settled).toBe("still");
+  });
+
   test("#140 机制村规：启用后 DM 多一个发放工具，掷骰结果停在玩家手里时等待信号带上选择", async () => {
     const resources = new MemoryResourceStore();
     resources.set(CAMP, { [HUMAN]: { "stashed-critical": 1 } });

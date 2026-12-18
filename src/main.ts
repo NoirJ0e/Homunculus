@@ -315,6 +315,7 @@ const runners = makeRunners({
     });
   },
   resources: campaigns.stores.resources,
+  autoRoll: (a) => players.player(a)?.autoRoll === true,
   humanSeat: { id: actorId(cfg.humanId), username: cfg.humanName },
   campaignStore,
   scenarios,
@@ -549,7 +550,15 @@ const commandSet = createCommandSet({
       return toSkillAnswer(res, () => refusalText(system, text, res));
     },
   }),
-  roll: createRollHandler({ evaluator: bcdiceEvaluator, systemFor, post: sayAsync(DICE), reply }),
+  roll: createRollHandler({
+    evaluator: bcdiceEvaluator,
+    systemFor,
+    post: (room, text, dice) => {
+      hub.publish(room, { kind: "post", speaker: DICE, prose: text, ...(dice && { dice }) });
+      return Promise.resolve();
+    },
+    reply,
+  }),
   // The table stops for everyone: the notice is the table's, not a private reply.
   pause: createPauseHandler({
     pause: (room) => pauseRegistry.pause(room),

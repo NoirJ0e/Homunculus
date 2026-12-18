@@ -7,6 +7,8 @@
 export interface Player {
   readonly id: string;
   readonly name: string;
+  /** #149 — roll my checks as soon as they're called (default: I roll them). */
+  readonly autoRoll?: boolean;
 }
 
 export interface PlayerStore {

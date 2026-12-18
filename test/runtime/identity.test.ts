@@ -41,4 +41,7 @@ test("an existing player with no device can be claimed by a startup code", () =>
   const code = id.pairCode("player", 24 * 3600_000);
   expect(id.claim(code)?.player).toEqual({ id: "player", name: "玩家" });
   expect(id.rename("player", "老王")?.name).toBe("老王");
+  // #149 — a player's own table settings are kept with them.
+  expect(id.setPrefs("player", { autoRoll: true })?.autoRoll).toBe(true);
+  expect(id.rename("player", "老李")?.autoRoll).toBe(true);
 });

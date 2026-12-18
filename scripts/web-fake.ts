@@ -50,7 +50,7 @@ import {
   MemoryResourceStore,
 } from "../src/adapters/store/memory.js";
 import { createHouseMechanics, resourcesView } from "../src/runtime/house-mechanics.js";
-import type { OfferView } from "../src/adapters/web/protocol.js";
+import type { OfferView, ThrownDice } from "../src/adapters/web/protocol.js";
 import { createHouseRules, parseRuleIds } from "../src/runtime/house-rules.js";
 import type { CampaignHouseRule } from "../src/domain/campaign.js";
 import { houseRulesApi } from "../src/adapters/web/house-rule-view.js";
@@ -211,12 +211,20 @@ const inbox = new PushInbox((a) =>
     ...(a !== undefined && offer !== undefined && { offer }),
   }),
 );
-const system = (prose: string) =>
+const system = (prose: string, dice?: ThrownDice) =>
   hub.publish(roomOf(camp, scene), {
     kind: "post",
     speaker: { actorId: actorId("system:骰子"), name: "骰子", kind: "system" },
     prose,
+    ...(dice && { dice }),
   });
+/** #149 — the fake's free roll always lands 3 + 4 on two six-siders. */
+const FREE_DICE: ThrownDice = [
+  [
+    { sides: 6, face: "3" },
+    { sides: 6, face: "4" },
+  ],
+];
 
 const server = await startWebServer(
   {
@@ -450,7 +458,8 @@ const server = await startWebServer(
         }
         const modifier = cmd.options["modifier"];
         inbox.deliverTurn({ kind: "roll", ...(modifier && { modifier }) });
-      } else if (cmd.name === "roll") system(`${cmd.options["expr"] ?? "?"} → 7（假骰）`);
+      } else if (cmd.name === "roll")
+        system(`${cmd.options["expr"] ?? "?"} → 7（假骰）`, FREE_DICE);
     },
     staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),
   },
@@ -523,10 +532,17 @@ for (;;) {
   } else if (turn?.kind === "roll" && pending !== undefined) {
     const declared = ruleSystem("coc7").checks.modifiers.find((m) => m.id === turn.modifier);
     const how = declared ? `，${declared.label}` : "";
+    // #149 — the dice the page tumbles: a bonus die adds a tens die, not kept.
+    const tens = { sides: 10, face: "40" };
     await substrate.emit({
       sceneId: scene,
       actorId: human.actorId,
       prose: `${pending.skill} 42/60 → 成功（假骰${how}）`,
+      dice: [
+        declared
+          ? [tens, { sides: 10, face: "60", dropped: true }, { sides: 10, face: "2" }]
+          : [tens, { sides: 10, face: "2" }],
+      ],
     });
     pending = undefined;
     await say("（假 DM）你看清了：是一只受惊的野猫。");

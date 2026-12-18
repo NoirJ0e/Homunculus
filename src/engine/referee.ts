@@ -1,5 +1,5 @@
 import { actorId as brandActor, type ActorId, type SceneId } from "../domain/ids.js";
-import type { Post } from "../domain/post.js";
+import type { Post, ThrownDice } from "../domain/post.js";
 import type { TurnContext, CheckCall, CheckMode } from "../domain/agent.js";
 import type { SubstratePort } from "../ports/substrate.js";
 import type { NpcPort } from "../ports/npc.js";
@@ -461,7 +461,7 @@ export class Referee {
       ...(modifier !== undefined && { modifier }),
     };
     let result = await this.deps.dice.roll(request);
-    let post = await this.post(scene, actor, result.detail);
+    let post = await this.post(scene, actor, result.detail, undefined, result.dice);
     const choice = this.deps.afterRoll?.(actor, request, result);
     if (choice) {
       this.choices.set(actor, choice);
@@ -786,12 +786,14 @@ export class Referee {
     actor: ActorId,
     prose: string,
     mentions?: readonly ActorId[],
+    dice?: ThrownDice,
   ): Promise<Post> {
     const post: Post = {
       sceneId: scene,
       actorId: actor,
       prose,
       ...(mentions !== undefined && mentions.length > 0 && { mentions }),
+      ...(dice !== undefined && dice.length > 0 && { dice }),
     };
     this.scenes.record(post);
     await this.deps.substrate.emit(post);

@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Speaker } from "../../../src/adapters/web/protocol.ts";
+import { DiceTumble } from "./Dice.tsx";
 import { Prose } from "./Prose.tsx";
 import type { Entry } from "./types.ts";
 
@@ -30,7 +31,9 @@ export function MessageLog({ posts }: { posts: readonly Entry[] }) {
             {p.speaker.name}
           </span>
           {p.ooc && <span className="mr-1 text-xs">[场外]</span>}
-          {p.speaker.kind === "human" || p.ooc || p.error ? (
+          {p.dice ? (
+            <Rolled entry={p} />
+          ) : p.speaker.kind === "human" || p.ooc || p.error ? (
             <span className="whitespace-pre-wrap">{p.prose}</span>
           ) : (
             // The first paragraph runs on from the speaker's name, like plain text did.
@@ -42,5 +45,21 @@ export function MessageLog({ posts }: { posts: readonly Entry[] }) {
       ))}
       <div ref={bottom} />
     </ol>
+  );
+}
+
+/** #149 — a roll: its dice, then its line. A fresh one tumbles first and the
+ *  line (the verdict) waits until they land. */
+function Rolled({ entry }: { entry: Entry }) {
+  const [landed, setLanded] = useState(!entry.fresh);
+  return (
+    <>
+      <DiceTumble
+        dice={entry.dice!}
+        fresh={entry.fresh === true}
+        onSettled={() => setLanded(true)}
+      />
+      <span className={`whitespace-pre-wrap ${landed ? "" : "invisible"}`}>{entry.prose}</span>
+    </>
   );
 }

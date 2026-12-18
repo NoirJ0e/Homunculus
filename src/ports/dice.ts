@@ -1,5 +1,6 @@
 import type { CheckMode } from "../domain/agent.js";
 import type { ActorId } from "../domain/ids.js";
+import type { ThrownDice } from "../domain/post.js";
 
 /**
  * Dice port — the dice/rules authority (ADR-0001, ADR-0002, ADR-0013). The dice
@@ -40,6 +41,8 @@ export interface RollResult {
   readonly tier?: string;
   /** Human-readable roll breakdown, e.g. "CC<=60 → 37 → 成功（侦查）". */
   readonly detail: string;
+  /** #149 — the dice as they landed, for the page to show. */
+  readonly dice?: ThrownDice;
 }
 
 export interface DicePort {

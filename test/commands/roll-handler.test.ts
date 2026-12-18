@@ -62,6 +62,32 @@ describe("/roll handler", () => {
     expect(posts).toEqual([{ channelId: "chan-main", text: "(2D6) ＞ 7" }]);
   });
 
+  test("#149 — posts the dice with the text, for the page to tumble", async () => {
+    const { evaluator } = recordingEvaluator({
+      ...ev("(2D6+1) ＞ 7[3,4]+1 ＞ 8"),
+      detailedRands: [
+        { kind: "normal", sides: 6, value: 3 },
+        { kind: "normal", sides: 6, value: 4 },
+      ],
+    });
+    const seen: unknown[] = [];
+    const handler = createRollHandler({
+      evaluator,
+      systemFor: () => "coc7",
+      post: async (_c, _t, dice) => void seen.push(dice),
+      reply: async () => {},
+    });
+    await handler(event());
+    expect(seen).toEqual([
+      [
+        [
+          { sides: 6, face: "3" },
+          { sides: 6, face: "4" },
+        ],
+      ],
+    ]);
+  });
+
   test("uses the D&D5e system id when the campaign is dnd5e", async () => {
     const { evaluator, calls } = recordingEvaluator(ev("(1D20) ＞ 14"));
     const handler = createRollHandler({

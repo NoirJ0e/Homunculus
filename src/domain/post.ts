@@ -15,7 +15,22 @@ export interface Post {
    * ordinary posts.
    */
   readonly mentions?: readonly ActorId[];
+  /** #149 — a roll's dice, as they landed: one group per throw (a chain of
+   *  criticals throws more than once). The page tumbles them before the line. */
+  readonly dice?: ThrownDice;
 }
+
+/** One die as the table sees it land (#149): its sides, the face shown (a
+ *  CoC tens die reads 「30」, its units die 「5」), and whether the roll left
+ *  it out (the bonus die not kept). The engine decides it; the page only shows it. */
+export interface ShownDie {
+  readonly sides: number;
+  readonly face: string;
+  readonly dropped?: boolean;
+}
+
+/** A roll's dice, one group per throw. */
+export type ThrownDice = readonly (readonly ShownDie[])[];
 
 /**
  * Who a post is from, as a participant sees it — name + seat kind. The engine

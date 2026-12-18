@@ -161,6 +161,7 @@ export class WebSubstrate implements SubstratePort {
       speaker,
       prose: post.prose,
       ...(post.mentions !== undefined && post.mentions.length > 0 && { mentions: post.mentions }),
+      ...(post.dice !== undefined && { dice: post.dice }),
     });
     return Promise.resolve();
   }

@@ -271,7 +271,12 @@ export function startWebServer(
       return json(200, { id: player, name: player });
     }
     const known = id.whoIs(cookieOf(req));
-    if (path === "/api/me" && req.method === "GET") return json(200, known ?? { anonymous: true });
+    // #149 — with my settings spelled out (the page shows the toggle by them).
+    if (path === "/api/me" && req.method === "GET")
+      return json(
+        200,
+        known ? { ...known, autoRoll: known.autoRoll === true } : { anonymous: true },
+      );
     let body: Record<string, unknown>;
     try {
       body = JSON.parse((await readBody(req)) || "{}") as Record<string, unknown>;
@@ -285,6 +290,12 @@ export function startWebServer(
       const r = id.register(text("name"));
       setCookie(res, r.token);
       return json(200, r.player);
+    }
+    // #149 — my own table settings.
+    if (path === "/api/me/prefs" && req.method === "POST") {
+      if (!known) return void res.writeHead(401).end();
+      if (typeof body["autoRoll"] !== "boolean") return void res.writeHead(400).end();
+      return json(200, id.setPrefs(known.id, { autoRoll: body["autoRoll"] }) ?? known);
     }
     if (path === "/api/me/pair" && req.method === "POST") {
       if (!known) return void res.writeHead(401).end();
@@ -363,6 +374,8 @@ export function startWebServer(
 
       replayedUpTo = e.id;
     }
+    // #149 — what follows is live (a fresh roll tumbles; a replayed one doesn't).
+    res.write("event: live\ndata: \n\n");
     streams.add(res);
     req.on("close", () => {
       unsubscribe();

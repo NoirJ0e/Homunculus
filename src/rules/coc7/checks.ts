@@ -1,4 +1,5 @@
 import type { Coc7Sheet } from "../../domain/sheet.js";
+import type { ShownDie } from "../../domain/post.js";
 import { findSkill, recordValue } from "../../domain/skills.js";
 import type { BcdiceRand } from "../../ports/dice-expression.js";
 import type { CheckModule, CheckSpec, Difficulty } from "../types.js";
@@ -100,6 +101,21 @@ function d100s(rands: ReadonlyArray<BcdiceRand>): number[] {
   return (tens.length > 0 ? tens : [0]).map((t) => (t + units === 0 ? 100 : t + units));
 }
 
+/** #149 — one d100 throw as the page shows it: each tens die 「00」–「90」
+ *  (the ones not kept dropped) and the units die 「0」–「9」. */
+function shown(rands: ReadonlyArray<BcdiceRand>, kept: number): ShownDie[] {
+  const tens = rands.filter((d) => d.kind === "tens_d10");
+  const units = rands.find((d) => d.kind === "normal");
+  return [
+    ...(tens.length > 0 ? tens : [{ value: 0 }]).map((d, i) => ({
+      sides: 10,
+      face: String(d.value).padStart(2, "0"),
+      ...(tens.length > 1 && i !== kept && { dropped: true }),
+    })),
+    { sides: 10, face: String((units?.value ?? 0) % 10) },
+  ];
+}
+
 const TIER_LABEL: Readonly<Record<string, string>> = {
   critical: "大成功",
   extreme: "极难成功",
@@ -198,8 +214,9 @@ export const coc7Checks: CheckModule<Coc7Sheet> = {
               : total <= Math.floor(value / 2)
                 ? "hard"
                 : "regular";
-      const shown = rolls.length > 1 ? `${rolls.join("/")} → ${total}` : `${total}`;
-      return { total, tier, shown, success: ev.success };
+      const shownText = rolls.length > 1 ? `${rolls.join("/")} → ${total}` : `${total}`;
+      const dice = shown(ev.detailedRands, rolls.indexOf(total));
+      return { total, tier, shownText, dice, success: ev.success };
     });
     // A chain (#145) succeeds only if every one of its rolls did; it is read
     // by its last roll — the critical that completed it, or the miss that ended it.
@@ -215,8 +232,8 @@ export const coc7Checks: CheckModule<Coc7Sheet> = {
             ? `，连续 ${times} 次大成功`
             : `，需要连续 ${times} 次大成功，第 ${each.length} 次没掷出`;
     const head = times > 1 ? `${command} ×${times}` : command;
-    const detail = `${head} → ${each.map((r) => r.shown).join(" / ")} → ${TIER_LABEL[last.tier]}（${check.skill}${need}）`;
-    return { total: last.total, success, tier: last.tier, detail };
+    const detail = `${head} → ${each.map((r) => r.shownText).join(" / ")} → ${TIER_LABEL[last.tier]}（${check.skill}${need}）`;
+    return { total: last.total, success, tier: last.tier, detail, dice: each.map((r) => r.dice) };
   },
 
   // ADR-0022 #140 — one step up from the level the (last) roll reached; it

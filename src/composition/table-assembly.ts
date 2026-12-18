@@ -98,6 +98,10 @@ export interface TableDeps {
     check?: CheckCall,
     choice?: PendingChoice,
   ) => void;
+  /** #149 — a player who rolls automatically: once the table waits on their
+   *  check, it is rolled straight away (no extra dice). A choice their roll
+   *  waits on still waits for them. */
+  readonly autoRoll?: (actor: ActorId) => boolean;
 
   // ── mechanics + scenario ─────────────────────────────────────────────────
   /** The campaign's mechanical judge (#44). Absent → rolls stay passes. */
@@ -285,12 +289,18 @@ export function assembleTable(deps: TableDeps): AssembledTable {
   };
 
   const onAwaiting = deps.onAwaiting;
+  const autoRoll = deps.autoRoll;
   const inbox = new PushInbox(
-    onAwaiting &&
-      ((a, scene) =>
-        a === undefined
-          ? onAwaiting(a, scene)
-          : onAwaiting(a, scene, hold.ref?.pendingCheckFor(a), hold.ref?.pendingChoiceFor(a))),
+    (onAwaiting || autoRoll) &&
+      ((a, scene) => {
+        if (a === undefined) return onAwaiting?.(a, scene);
+        const check = hold.ref?.pendingCheckFor(a);
+        const choice = hold.ref?.pendingChoiceFor(a);
+        onAwaiting?.(a, scene, check, choice);
+        // The poll starts waiting right after this signal: roll once it does.
+        if (check && !choice && autoRoll?.(a))
+          queueMicrotask(() => inbox.deliverTurn({ kind: "roll" }, a));
+      }),
   );
 
   // ADR-0022 #140 — the enabled 机制村规, bound to this table: their tools
