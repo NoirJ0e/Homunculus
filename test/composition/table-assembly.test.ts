@@ -288,9 +288,15 @@ describe("#152 做梦接到牌桌上 (ADR-0023)", () => {
   test("a teammate dreams what it witnessed; its next turn carries the recollection and only what came after", async () => {
     const prompts: { system: string; prompt: string }[] = [];
     const dreamer: Dreamer = {
-      dream: async (input) => [
-        { kind: "memory", text: `我记得：${input.lines[0]!.prose}`, cites: [input.lines[0]!.seq] },
-      ],
+      dream: async (input) => ({
+        entries: [
+          {
+            kind: "memory",
+            text: `我记得：${input.lines[0]!.prose}`,
+            cites: [input.lines[0]!.seq],
+          },
+        ],
+      }),
     };
     const recollections = new MemoryRecollectionStore();
     const table = base({
@@ -340,9 +346,9 @@ describe("#153 自动做梦接到牌桌上", () => {
     const table = base({
       recollections,
       dreamer: {
-        dream: async (input) => [
-          { kind: "memory", text: "记下了。", cites: input.lines.map((l) => l.seq) },
-        ],
+        dream: async (input) => ({
+          entries: [{ kind: "memory", text: "记下了。", cites: input.lines.map((l) => l.seq) }],
+        }),
       },
       autoDream: { idleMs: 1000, hardCap: 1000 },
       clock,
@@ -357,5 +363,31 @@ describe("#153 自动做梦接到牌桌上", () => {
     await table.referee.narrate(SCENE, "天亮了。");
     table.stopDreaming();
     expect(waits.at(-1)!.cancelled).toBe(true);
+  });
+});
+
+describe("#156 a teammate's persona is read fresh, relationships and all", () => {
+  test("a change to its soul reaches its next turn", async () => {
+    const souls = new Map([[ZHOU, createSoul(ZHOU, { name: "周慎", temperament: "谨慎" })]]);
+    const prompts: string[] = [];
+    const table = base({
+      soulStore: { load: (id) => souls.get(id), save: (s) => void souls.set(s.id, s) },
+      rosterStore: {
+        get: () => [{ actorId: ZHOU, kind: "ai", approved: true }],
+        set() {},
+        markApproved() {},
+      },
+      generate: async (req) => {
+        prompts.push(req.system);
+        return "（点头）";
+      },
+    });
+    const z = souls.get(ZHOU)!;
+    souls.set(ZHOU, {
+      ...z,
+      personaCore: { ...z.personaCore, relationships: { 赵铁: "欠他一条命" } },
+    });
+    await table.referee.nominate(SCENE, ZHOU);
+    expect(prompts.at(-1)).toContain("赵铁：欠他一条命");
   });
 });

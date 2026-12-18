@@ -29,7 +29,7 @@ import { createHouseMechanics, type BoundHouseTool } from "../runtime/house-mech
 /** ADR-0022 #140 — the choice a roll waits on, as the page shows it. */
 export type PendingChoice = Pick<RollChoice, "rule" | "take" | "decline">;
 import { mapRoster } from "../engine/roster.js";
-import { assembleAidmCast } from "../runtime/aidm-cast.js";
+import { assembleAidmCast, buildNpcPersona } from "../runtime/aidm-cast.js";
 import { PushInbox } from "../runtime/push-inbox.js";
 import { npcTier, type Scenario } from "../domain/scenario.js";
 import {
@@ -277,28 +277,36 @@ export function assembleTable(deps: TableDeps): AssembledTable {
   // ADR-0023 #152 — the teammates who dream (key characters are read from the
   // scenario when a dream starts).
   const dreamingTeammates: DreamCastMember[] = [];
-  const makeNpc = ({ soul, persona }: { soul: Soul; persona: string }): NpcPort => {
+  const makeNpc = ({ soul }: { soul: Soul; persona: string }): NpcPort => {
+    // #156 — read fresh every turn: dreams may change who they are mid-campaign.
+    const now = () => deps.soulStore.load(soul.id) ?? soul;
     dreamingTeammates.push({
       actor: soul.id,
       name: soul.personaCore.name,
       kind: "investigator",
-      persona: () => persona,
+      persona: () => buildNpcPersona(now()),
+      core: {
+        get: () => now().personaCore,
+        set: (personaCore) => deps.soulStore.save({ ...now(), personaCore }),
+      },
     });
-    const agent = new AgentNpc({
-      persona,
-      kind: "investigator",
-      system: rules.id,
-      ...(deps.houseRules && { houseRules: deps.houseRules }),
-      nameOf,
-      generate: guardedFor(`npc:${soul.personaCore.name}`),
-    });
+    const generate = guardedFor(`npc:${soul.personaCore.name}`);
+    const agent = () =>
+      new AgentNpc({
+        persona: buildNpcPersona(now()),
+        kind: "investigator",
+        system: rules.id,
+        ...(deps.houseRules && { houseRules: deps.houseRules }),
+        nameOf,
+        generate,
+      });
     return {
       takeTurn: async (ctx) =>
         hold.ref?.pendingCheckFor(ctx.actorId) !== undefined
           ? { kind: "roll" }
-          : agent.takeTurn(ctx),
+          : agent().takeTurn(ctx),
       // #140 — what its roll waits on (a 暂存的大成功), the agent decides.
-      choose: (ctx, question) => agent.choose(ctx, question),
+      choose: (ctx, question) => agent().choose(ctx, question),
     };
   };
 

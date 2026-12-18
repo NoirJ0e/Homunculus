@@ -3,6 +3,7 @@ import {
   agentDreamer,
   buildDreamRequest,
   parseDream,
+  parseDreamChanges,
 } from "../src/adapters/agent-sdk/dream-agent.js";
 import type { DreamInput } from "../src/ports/dreamer.js";
 
@@ -69,7 +70,10 @@ describe("#152 the agent dreamer", () => {
         aborted: false,
       };
     });
-    expect(await ok.dream(input)).toEqual([{ kind: "memory", text: "雨夜。", cites: [8] }]);
+    expect(await ok.dream(input)).toEqual({
+      entries: [{ kind: "memory", text: "雨夜。", cites: [8] }],
+      changes: [],
+    });
     expect(calls[0]).toMatchObject({ maxTurns: 1 });
     expect(calls[0]).not.toHaveProperty("mcpServers");
 
@@ -84,5 +88,34 @@ describe("#154 the ending dream", () => {
     expect(system).toContain("这一团结束了");
     expect(system).toContain("往团");
     expect(buildDreamRequest(input).system).not.toContain("这一团结束了");
+  });
+});
+
+describe("#156 who they are, and how it may change", () => {
+  const core = {
+    name: "周慎",
+    temperament: "冷淡多疑",
+    goals: ["查清沈鹤年的下落"],
+    relationships: { 赵铁: "搭档" },
+    plotSummary: "",
+  };
+
+  test("an investigator's dream sees its core and may propose changes, each cited", () => {
+    const { system } = buildDreamRequest({ ...input, core });
+    expect(system).toContain("性格：冷淡多疑");
+    expect(system).toContain("赵铁：搭档");
+    expect(system).toContain('"changes"');
+    expect(system).toContain("性格要好几件事");
+    expect(buildDreamRequest(input).system).not.toContain('"changes"');
+  });
+
+  test("changes are read back as proposals; malformed ones dropped", () => {
+    const text =
+      '{"entries":[],"changes":[{"kind":"relationship","subject":"赵铁","to":"欠他一条命","cites":[9]},{"kind":"mood","to":"x","cites":[1]},{"kind":"goal","to":"报答赵铁","cites":[9,"x"]}]}';
+    expect(parseDreamChanges(text)).toEqual([
+      { kind: "relationship", subject: "赵铁", to: "欠他一条命", citedEvents: [9] },
+      { kind: "goal", to: "报答赵铁", citedEvents: [9] },
+    ]);
+    expect(parseDreamChanges('{"entries":[]}')).toEqual([]);
   });
 });

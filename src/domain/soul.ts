@@ -41,6 +41,20 @@ export interface EpisodicMemory {
   readonly tags: readonly string[];
 }
 
+/**
+ * A proposed change to who a character is (ADR-0004), from a reflection pass
+ * or a dream (ADR-0023 #156) — filtered by the guardrails in
+ * engine/reflection.ts before it touches the persona core.
+ */
+export interface PersonaChangeProposal {
+  readonly kind: "temperament" | "relationship" | "goal";
+  /** Relationship subject (who the relationship is with). Ignored otherwise. */
+  readonly subject?: string;
+  readonly to: string;
+  /** The evidence cited (有据): memory seqs, or witnessed post seqs. */
+  readonly citedEvents: readonly number[];
+}
+
 export interface Soul {
   readonly id: ActorId;
   readonly personaCore: PersonaCore;

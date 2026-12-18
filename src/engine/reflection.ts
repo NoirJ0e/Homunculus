@@ -1,4 +1,6 @@
-import type { PersonaCore, Soul } from "../domain/soul.js";
+import type { PersonaChangeProposal, PersonaCore, Soul } from "../domain/soul.js";
+
+export type { PersonaChangeProposal } from "../domain/soul.js";
 
 /**
  * 人格演化 + 反思 pass + 护栏 (ADR-0004). A reflection pass (run offline at scene
@@ -14,15 +16,6 @@ import type { PersonaCore, Soul } from "../domain/soul.js";
  * merge for per-item veto, with a let-go switch for full-auto acceptance.
  */
 
-export interface PersonaChangeProposal {
-  readonly kind: "temperament" | "relationship" | "goal";
-  /** Relationship subject (the other actor id). Ignored for non-relationship. */
-  readonly subject?: string;
-  readonly to: string;
-  /** Episodic memory seqs cited as evidence (有据). */
-  readonly citedEvents: readonly number[];
-}
-
 export type RejectionReason = "no-evidence" | "bad-citation" | "insufficient-inertia";
 
 /** Temperament needs at least this many cited events to shift (inertia). */
@@ -37,7 +30,17 @@ export interface ReflectionResult {
 }
 
 export function reflect(soul: Soul, proposals: readonly PersonaChangeProposal[]): ReflectionResult {
-  const seqs = new Set(soul.episodic.map((m) => m.seq));
+  return reflectOn(new Set(soul.episodic.map((m) => m.seq)), proposals);
+}
+
+/**
+ * ADR-0023 #156 — the same guardrails, the evidence being the posts the
+ * character witnessed (by seq) rather than episodic memories.
+ */
+export function reflectOn(
+  seqs: ReadonlySet<number>,
+  proposals: readonly PersonaChangeProposal[],
+): ReflectionResult {
   const accepted: PersonaChangeProposal[] = [];
   const rejected: { change: PersonaChangeProposal; reason: RejectionReason }[] = [];
 

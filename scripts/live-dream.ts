@@ -7,7 +7,9 @@
  *     innkeeper said as a BELIEF with its source (it is a lie — the dream
  *     never sees that);
  *   - the next turn's prompt holds the recollection and only the posts
- *     after the dream, and the answer leans on what it remembers.
+ *     after the dream, and the answer leans on what it remembers;
+ *   - #156: being saved by 赵铁 may change how 周慎 stands with him (cited),
+ *     and his temperament does not flip on one night.
  *
  *   node --env-file=.env --import vite-plus/register scripts/live-dream.ts
  */
@@ -20,6 +22,7 @@ import { npcGenerate, useAgentModel } from "../src/adapters/agent-sdk/sdk-runner
 import type { NpcRequest } from "../src/adapters/agent-sdk/npc-prompt.js";
 import { MemoryRecollectionStore } from "../src/adapters/store/memory.js";
 import { makeDreams } from "../src/runtime/dreaming.js";
+import { createSoul, type PersonaCore } from "../src/domain/soul.js";
 
 useAgentModel(process.env.AGENT_MODEL || "claude-sonnet-5-5");
 
@@ -29,6 +32,12 @@ const aidm = A("aidm");
 const zhou = A("ai-zhou");
 const names: Record<string, string> = { aidm: "地下城主", "ai-zhou": "周慎" };
 const nameOf = (id: string) => names[id] ?? id;
+let core: PersonaCore = createSoul(zhou, {
+  name: "周慎",
+  temperament: "谨慎、话少，不轻信人",
+  goals: ["查清沈鹤年的下落"],
+  relationships: { 赵铁: "搭档，脾气冲，信不太过" },
+}).personaCore;
 const persona =
   "周慎，三十出头的外科医生，谨慎、话少，不轻信人，但对救过自己的人极讲义气。1920 年代上海，和队友赵铁一起追查轮船行老板沈鹤年失踪的案子。";
 
@@ -57,7 +66,15 @@ const dreams = makeDreams({
   store,
   dreamer: agentDreamer({ timeoutMs: 5 * 60_000 }),
   nameOf,
-  cast: () => [{ actor: zhou, name: "周慎", kind: "investigator", persona: () => persona }],
+  cast: () => [
+    {
+      actor: zhou,
+      name: "周慎",
+      kind: "investigator",
+      persona: () => persona,
+      core: { get: () => core, set: (c) => void (core = c) },
+    },
+  ],
 });
 
 console.log("── 前半夜 ──");
@@ -77,6 +94,7 @@ console.log("\n── /pause：做梦 ──");
 const outcome = await dreams.dream(zhou);
 console.log(JSON.stringify(outcome));
 console.log(JSON.stringify(store.load(camp, zhou), null, 2));
+console.log("人格核心：", JSON.stringify(core));
 
 console.log("\n── 第二天 ──");
 await referee.narrate(pier, "第二天上午，巡捕房。一个年轻巡捕翻开本子。");

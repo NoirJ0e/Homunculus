@@ -1,5 +1,7 @@
 import type { ActorId, CampaignId } from "../domain/ids.js";
-import { checkDream } from "../domain/recollection.js";
+import { checkDream, type PersonaChange } from "../domain/recollection.js";
+import type { PersonaCore } from "../domain/soul.js";
+import { applyChangelog, reflectOn } from "../engine/reflection.js";
 import type { WitnessedEntry } from "../engine/scenes.js";
 import type { Dreamer, RecollectionStore } from "../ports/dreamer.js";
 
@@ -22,6 +24,12 @@ export interface DreamCastMember {
   readonly kind: "investigator" | "character";
   /** Their identity now; undefined = no longer played (gone). */
   readonly persona: () => string | undefined;
+  /** #156 — a teammate's persona core, which dreams may change (through the
+   *  reflect guardrails). Absent (a key NPC) → nothing about them changes. */
+  readonly core?: {
+    get(): PersonaCore | undefined;
+    set(core: PersonaCore): void;
+  };
 }
 
 export interface DreamsDeps {
@@ -47,6 +55,8 @@ export type DreamOutcome =
       readonly kind: "dreamt";
       readonly kept: number;
       readonly rejected: number;
+      /** #156 — persona changes that got through the guardrails. */
+      readonly changed: number;
     }
   | { readonly actor: ActorId; readonly kind: "skipped" | "busy" }
   | { readonly actor: ActorId; readonly kind: "failed"; readonly why: string };
@@ -84,7 +94,8 @@ export function makeDreams(deps: DreamsDeps): Dreams {
 
     dreaming.add(actor);
     try {
-      const entries = await deps.dreamer.dream({
+      const core = member.core?.get();
+      const result = await deps.dreamer.dream({
         name: member.name,
         persona,
         kind: member.kind,
@@ -96,6 +107,7 @@ export function makeDreams(deps: DreamsDeps): Dreams {
           present: [...w.witnesses].map(deps.nameOf),
         })),
         ...(o.ending && { ending: true as const }),
+        ...(core && { core }),
       });
       const witnessed = new Set(
         deps.record
@@ -103,11 +115,45 @@ export function makeDreams(deps: DreamsDeps): Dreams {
           .filter((w) => w.seq < end)
           .map((w) => w.seq),
       );
-      const { accepted, rejected } = checkDream(entries, witnessed);
+      const { accepted, rejected } = checkDream(result.entries, witnessed);
       if (accepted.length === 0 && (before?.entries.length ?? 0) > 0)
         return { actor, kind: "failed", why: "梦里没有一条站得住的回忆" };
-      deps.store.save(deps.campaign, actor, { entries: accepted, cursor: end });
-      return { actor, kind: "dreamt", kept: accepted.length, rejected: rejected.length };
+      // #156 — who they are may change, only on what they lived (ADR-0004).
+      const changed: PersonaChange[] = [];
+      if (core && member.core && result.changes && result.changes.length > 0) {
+        const r = reflectOn(witnessed, result.changes);
+        for (const c of r.accepted) {
+          const from =
+            c.kind === "temperament"
+              ? core.temperament
+              : c.kind === "relationship" && c.subject
+                ? core.relationships[c.subject]
+                : undefined;
+          changed.push({
+            kind: c.kind,
+            ...(c.subject !== undefined && { subject: c.subject }),
+            ...(from !== undefined && { from }),
+            to: c.to,
+            cites: c.citedEvents,
+            at: end,
+          });
+        }
+        if (r.accepted.length > 0)
+          member.core.set(applyChangelog(core, r.accepted, { letGo: true }));
+      }
+      const changelog = [...(before?.changelog ?? []), ...changed];
+      deps.store.save(deps.campaign, actor, {
+        entries: accepted,
+        cursor: end,
+        ...(changelog.length > 0 && { changelog }),
+      });
+      return {
+        actor,
+        kind: "dreamt",
+        kept: accepted.length,
+        rejected: rejected.length,
+        changed: changed.length,
+      };
     } catch (e) {
       return { actor, kind: "failed", why: e instanceof Error ? e.message : String(e) };
     } finally {

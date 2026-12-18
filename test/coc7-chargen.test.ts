@@ -300,3 +300,14 @@ describe("the agent's surface", () => {
     expect(souls.load(actorId("ai-b"))?.personaCore.name).toBe("周慎"); // preset
   });
 });
+
+describe("#156 the persona block carries the relationship ledger", () => {
+  test("each relationship, by who", () => {
+    const soul = createSoul(actorId("z"), {
+      name: "周慎",
+      temperament: "谨慎",
+      relationships: { 赵铁: "欠他一条命", 阿彩: "不信她" },
+    });
+    expect(buildNpcPersona(soul)).toContain("和别人的关系：赵铁：欠他一条命；阿彩：不信她");
+  });
+});

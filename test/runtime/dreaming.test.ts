@@ -4,7 +4,9 @@ import type { RecollectionEntry } from "../../src/domain/recollection.js";
 import { Referee } from "../../src/engine/referee.js";
 import { FakeSubstrate } from "../../src/adapters/memory/fake-substrate.js";
 import { MemoryRecollectionStore } from "../../src/adapters/store/memory.js";
-import type { DreamInput, Dreamer } from "../../src/ports/dreamer.js";
+import type { DreamInput, DreamResult, Dreamer } from "../../src/ports/dreamer.js";
+import type { PersonaChangeProposal } from "../../src/engine/reflection.js";
+import { createSoul, type PersonaCore } from "../../src/domain/soul.js";
 import { makeDreams } from "../../src/runtime/dreaming.js";
 
 const campaign = campaignId("c1");
@@ -20,11 +22,11 @@ const NAMES: Record<string, string> = { aidm: "地下城主", "ai-ally": "周慎
 class ScriptedDreamer implements Dreamer {
   readonly inputs: DreamInput[] = [];
   constructor(private readonly answer: (input: DreamInput) => RecollectionEntry[] | Error) {}
-  async dream(input: DreamInput): Promise<readonly RecollectionEntry[]> {
+  async dream(input: DreamInput): Promise<DreamResult> {
     this.inputs.push(input);
     const a = this.answer(input);
     if (a instanceof Error) throw a;
-    return a;
+    return { entries: a };
   }
 }
 
@@ -122,7 +124,7 @@ describe("#152 做梦 — digesting what they witnessed into their recollection 
     const dreamer: Dreamer = {
       dream: async (input) => {
         await gate;
-        return citeAll(input);
+        return { entries: citeAll(input) };
       },
     };
     const { referee, dreams } = setup(dreamer);
@@ -187,5 +189,101 @@ describe("#154 结团梦", () => {
     await referee.narrate(tavern, "一");
     await dreams.dream(ally);
     expect("ending" in dreamer.inputs[0]!).toBe(false);
+  });
+});
+
+describe("#156 人格演化 — a dream may change who a teammate is, only on what they lived (ADR-0004)", () => {
+  function evolving(changes: (input: DreamInput) => PersonaChangeProposal[]) {
+    const referee = new Referee({
+      aidmId: aidm,
+      substrate: new FakeSubstrate(),
+      presentActors: [ally],
+    });
+    let core: PersonaCore = createSoul(ally, {
+      name: "周慎",
+      temperament: "冷淡多疑",
+      goals: ["查清沈鹤年的下落"],
+    }).personaCore;
+    const inputs: DreamInput[] = [];
+    const store = new MemoryRecollectionStore();
+    const dreams = makeDreams({
+      campaign,
+      record: referee,
+      store,
+      dreamer: {
+        dream: async (input) => {
+          inputs.push(input);
+          return { entries: citeAll(input), changes: changes(input) };
+        },
+      },
+      cast: () => [
+        {
+          actor: ally,
+          name: "周慎",
+          kind: "investigator",
+          persona: () => `周慎，${core.temperament}`,
+          core: { get: () => core, set: (c) => void (core = c) },
+        },
+      ],
+      nameOf: (id) => id,
+    });
+    return { referee, dreams, store, inputs, core: () => core };
+  }
+
+  test("the dream is shown who they are now", async () => {
+    const h = evolving(() => []);
+    await h.referee.narrate(tavern, "一");
+    await h.dreams.dream(ally);
+    expect(h.inputs[0]!.core?.temperament).toBe("冷淡多疑");
+  });
+
+  test("a cited change is applied and logged; an uncited or under-evidenced one is not", async () => {
+    const h = evolving(() => [
+      { kind: "relationship", subject: "赵铁", to: "欠他一条命", citedEvents: [1] },
+      { kind: "goal", to: "报答赵铁", citedEvents: [] },
+      { kind: "temperament", to: "开始信任同伴", citedEvents: [1] },
+    ]);
+    await h.referee.narrate(tavern, "雨夜。");
+    await h.referee.narrate(tavern, "赵铁替周慎挡了一刀。");
+
+    const outcome = await h.dreams.dream(ally);
+
+    expect(outcome).toMatchObject({ kind: "dreamt", changed: 1 });
+    expect(h.core().relationships).toEqual({ 赵铁: "欠他一条命" });
+    expect(h.core().goals).toEqual(["查清沈鹤年的下落"]);
+    expect(h.core().temperament).toBe("冷淡多疑");
+    expect(h.store.load(campaign, ally)?.changelog).toEqual([
+      { kind: "relationship", subject: "赵铁", to: "欠他一条命", cites: [1], at: 2 },
+    ]);
+  });
+
+  test("temperament shifts only on several lived events (inertia)", async () => {
+    const h = evolving((input) => [
+      { kind: "temperament", to: "开始信任同伴", citedEvents: input.lines.map((l) => l.seq) },
+    ]);
+    await h.referee.narrate(tavern, "赵铁替周慎挡了一刀。");
+    await h.referee.narrate(tavern, "赵铁又把周慎从水里拖了上来。");
+    await h.dreams.dream(ally);
+    expect(h.core().temperament).toBe("开始信任同伴");
+    expect(h.store.load(campaign, ally)?.changelog?.[0]).toMatchObject({
+      kind: "temperament",
+      from: "冷淡多疑",
+      to: "开始信任同伴",
+    });
+  });
+
+  test("a change citing what they didn't witness is refused", async () => {
+    const h = evolving(() => [{ kind: "goal", to: "去吴淞", citedEvents: [42] }]);
+    await h.referee.narrate(tavern, "一");
+    expect(await h.dreams.dream(ally)).toMatchObject({ kind: "dreamt", changed: 0 });
+    expect(h.core().goals).toEqual(["查清沈鹤年的下落"]);
+  });
+
+  test("a character with no persona core (a key NPC) gets no core and changes nothing", async () => {
+    const dreamer = new ScriptedDreamer(citeAll);
+    const { referee, dreams } = setup(dreamer);
+    await referee.narrate(tavern, "一");
+    await dreams.dream(ally);
+    expect(dreamer.inputs[0]!.core).toBeUndefined();
   });
 });

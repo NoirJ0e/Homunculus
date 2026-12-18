@@ -70,6 +70,12 @@ export function buildNpcPersona(soul: Soul): string {
     soul.personaCore.background ? `背景：${soul.personaCore.background}` : "",
     `性格：${soul.personaCore.temperament}`,
     soul.personaCore.goals.length > 0 ? `目标：${soul.personaCore.goals.join("；")}` : "",
+    // #156 — the relationship ledger, which dreams grow.
+    Object.keys(soul.personaCore.relationships).length > 0
+      ? `和别人的关系：${Object.entries(soul.personaCore.relationships)
+          .map(([who, how]) => `${who}：${how}`)
+          .join("；")}`
+      : "",
     soul.personaCore.voice ? `说话方式：${soul.personaCore.voice}` : "",
   ]
     .filter((s) => s.length > 0)

@@ -27,6 +27,18 @@ export interface Recollection {
   readonly entries: readonly RecollectionEntry[];
   /** The first seq not yet dreamt over: what comes after is still raw. */
   readonly cursor: number;
+  /** #156 — how dreams changed who they are (teammates): each change, what it
+   *  was before, the posts it rests on, and the cursor it was made at. */
+  readonly changelog?: readonly PersonaChange[];
+}
+
+export interface PersonaChange {
+  readonly kind: "temperament" | "relationship" | "goal";
+  readonly subject?: string;
+  readonly from?: string;
+  readonly to: string;
+  readonly cites: readonly number[];
+  readonly at: number;
 }
 
 export interface DreamCheck {

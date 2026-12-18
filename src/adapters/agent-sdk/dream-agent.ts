@@ -1,5 +1,6 @@
 import type { RecollectionEntry } from "../../domain/recollection.js";
 import type { DreamInput, Dreamer } from "../../ports/dreamer.js";
+import type { PersonaChangeProposal } from "../../engine/reflection.js";
 import { runOnce, type RunOnceOptions, type RunOnceResult } from "./run-query.js";
 
 /**
@@ -22,11 +23,39 @@ export function buildDreamRequest(input: DreamInput): DreamRequest {
     input.kind === "investigator"
       ? "你是跑团桌上的一名调查员，和队友一起行动。"
       : "你是一个故事里的人物，有自己想要的、怕的、藏着的。";
+  const core = input.core;
+  const now = core
+    ? [
+        "",
+        "## 你现在是什么样的人",
+        `性格：${core.temperament}`,
+        ...(core.goals.length > 0 ? [`目标：${core.goals.join("；")}`] : []),
+        ...(Object.keys(core.relationships).length > 0
+          ? [
+              `和别人的关系：${Object.entries(core.relationships)
+                .map(([who, how]) => `${who}：${how}`)
+                .join("；")}`,
+            ]
+          : []),
+      ]
+    : [];
+  const changes = core
+    ? [
+        "",
+        "## 你会不会因此改变",
+        "经历真的改变了你，才写 changes；大多数时候不用写，或者写空数组。",
+        "- relationship：你和某人的关系变了（subject 写他的名字，to 写现在的关系）。",
+        "- goal：你有了新的目标。",
+        "- temperament：你的性格变了——性格要好几件事才改得动，至少引用两件不同的事。",
+        "- 每条都要引用让你改变的那几句的编号。",
+      ]
+    : [];
   const system = [
     `你是「${input.name}」。${who}`,
     "",
     "## 你的身份",
     input.persona,
+    ...now,
     "",
     "## 你现在在做什么",
     "一天过去了，你在整理自己的记忆——像睡前回想、像做梦。把你经历的事记成你自己的回忆。",
@@ -45,8 +74,12 @@ export function buildDreamRequest(input: DreamInput): DreamRequest {
       : []),
     "- 每条都要引用它来自哪几句：写那几句的编号（#后面的数字）。旧回忆的条目保留它原来的编号。没有出处的不要写。",
     "",
+    ...changes,
+    "",
     "## 只输出 JSON，不要别的文字",
-    '{"entries":[{"kind":"memory","text":"……","cites":[3,4]},{"kind":"belief","text":"……","cites":[5],"source":"阿彩说的","confidence":"七成"}]}',
+    core
+      ? '{"entries":[{"kind":"memory","text":"……","cites":[3,4]},{"kind":"belief","text":"……","cites":[5],"source":"阿彩说的","confidence":"七成"}],"changes":[{"kind":"relationship","subject":"赵铁","to":"……","cites":[4]}]}'
+      : '{"entries":[{"kind":"memory","text":"……","cites":[3,4]},{"kind":"belief","text":"……","cites":[5],"source":"阿彩说的","confidence":"七成"}]}',
     "kind 只能是 memory（发生了什么）或 belief（你认为是真的）。",
   ].join("\n");
 
@@ -102,6 +135,34 @@ export function parseDream(text: string): RecollectionEntry[] {
   return out;
 }
 
+/** #156 — the persona changes a dream proposed; malformed ones are dropped. */
+export function parseDreamChanges(text: string): PersonaChangeProposal[] {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) return [];
+  const raw = (JSON.parse(text.slice(start, end + 1)) as { changes?: unknown }).changes;
+  if (!Array.isArray(raw)) return [];
+  const out: PersonaChangeProposal[] = [];
+  for (const c of raw as Record<string, unknown>[]) {
+    if (c === null || typeof c !== "object") continue;
+    const kind =
+      c.kind === "temperament" || c.kind === "relationship" || c.kind === "goal"
+        ? c.kind
+        : undefined;
+    if (kind === undefined || typeof c.to !== "string" || c.to.length === 0) continue;
+    if (kind === "relationship" && (typeof c.subject !== "string" || c.subject.length === 0))
+      continue;
+    const cites = Array.isArray(c.cites) ? c.cites.filter((x) => Number.isInteger(x)) : [];
+    out.push({
+      kind,
+      ...(kind === "relationship" && { subject: c.subject as string }),
+      to: c.to,
+      citedEvents: cites as number[],
+    });
+  }
+  return out;
+}
+
 /** The dreamer on the Agent SDK. `run` is injectable for tests. */
 export function agentDreamer(
   opts: { readonly timeoutMs?: number; readonly onMessage?: (m: unknown) => void } = {},
@@ -118,7 +179,7 @@ export function agentDreamer(
         ...(opts.onMessage !== undefined && { onMessage: opts.onMessage }),
       });
       if (r.aborted) throw new Error("做梦超时");
-      return parseDream(r.text);
+      return { entries: parseDream(r.text), changes: parseDreamChanges(r.text) };
     },
   };
 }

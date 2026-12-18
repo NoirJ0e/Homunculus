@@ -1,5 +1,6 @@
 import type { CampaignId, ActorId } from "../domain/ids.js";
 import type { Recollection, RecollectionEntry } from "../domain/recollection.js";
+import type { PersonaChangeProposal, PersonaCore } from "../domain/soul.js";
 
 /**
  * Dreaming (ADR-0023 #152): a character digests what it witnessed into its
@@ -32,11 +33,20 @@ export interface DreamInput {
   readonly lines: readonly DreamLine[];
   /** #154 — the campaign has ended: fold it down to what is worth carrying. */
   readonly ending?: true;
+  /** #156 — who they are now (a teammate's persona core): the dream may
+   *  propose changes to it. Absent → it proposes none. */
+  readonly core?: PersonaCore;
+}
+
+export interface DreamResult {
+  /** Their whole recollection, rewritten: the old merged with the new. */
+  readonly entries: readonly RecollectionEntry[];
+  /** #156 — changes to who they are, each citing what they lived through. */
+  readonly changes?: readonly PersonaChangeProposal[];
 }
 
 export interface Dreamer {
-  /** Their whole recollection, rewritten: the old merged with the new. */
-  dream(input: DreamInput): Promise<readonly RecollectionEntry[]>;
+  dream(input: DreamInput): Promise<DreamResult>;
 }
 
 /** Where each character's recollection is kept, per campaign. */

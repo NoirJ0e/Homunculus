@@ -44,9 +44,12 @@ function setup(o: { minNew?: number; hardCap?: number } = {}) {
     record: referee,
     store: new MemoryRecollectionStore(),
     dreamer: {
-      dream: async (input): Promise<RecollectionEntry[]> => {
+      dream: async (input) => {
         dreamt.push(input);
-        return [{ kind: "memory", text: "记下了。", cites: input.lines.map((l) => l.seq) }];
+        const entries: RecollectionEntry[] = [
+          { kind: "memory", text: "记下了。", cites: input.lines.map((l) => l.seq) },
+        ];
+        return { entries };
       },
     },
     cast: () => [{ actor: ally, name: "周慎", kind: "investigator", persona: () => "周慎" }],
