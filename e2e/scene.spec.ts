@@ -47,6 +47,31 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await expect(log).toContainText("说服 ×3 → 1 / 42 → 失败");
   await expect(card).toBeHidden();
 
+  // ADR-0022 #140 — 「暂存的大成功」: the table enabled it and the player holds
+  // one. A miss one step would lift waits on them; using it, the result is the
+  // upgrade and the stash is spent.
+  const held = (who: string) =>
+    page.getByRole("list", { name: "角色资源" }).getByRole("listitem").filter({ hasText: who });
+  await inTools(page, isMobile, async () => {
+    await expect(held("玩家")).toContainText("暂存的大成功 1/1");
+    await expect(held("老赵")).toContainText("暂存的大成功 0/1");
+  });
+  await page.getByLabel("你的行动").fill("我去翻找旧报纸");
+  await page.getByRole("button", { name: "行动" }).click();
+  await expect(card).toContainText("检定：图书馆使用");
+  await card.getByRole("button", { name: "掷骰" }).click();
+  await expect(log).toContainText("CC<=60 → 70 → 失败（图书馆使用，假骰）");
+  await expect(card).toContainText("村规「暂存的大成功」");
+  await expect(card.getByRole("button")).toHaveText(["用掉它：失败 → 成功", "不用"]);
+  await expect(log).not.toContainText("一无所获"); // the DM hasn't heard it yet
+  await card.getByRole("button", { name: "用掉它：失败 → 成功" }).click();
+  await expect(log).toContainText("用掉暂存的大成功：失败 → 成功");
+  await expect(log).toContainText("找到了那篇报道");
+  await expect(card).toBeHidden();
+  await inTools(page, isMobile, async () => {
+    await expect(held("玩家")).toContainText("暂存的大成功 0/1");
+  });
+
   // 场外 is a toggle: on → the hint shows and the one submit button sends the
   // line OOC (shown, never handed to the DM); off → back to in-character turns.
   const ooc = page.getByRole("button", { name: "场外" });

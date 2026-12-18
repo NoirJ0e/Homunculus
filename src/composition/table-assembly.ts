@@ -22,7 +22,12 @@ import {
   type TimeoutRetryOptions,
 } from "../adapters/agent-sdk/timeout-npc.js";
 import { buildDmSystemPrompt } from "../adapters/agent-sdk/dm-prompt.js";
-import { Referee } from "../engine/referee.js";
+import { Referee, type RollChoice } from "../engine/referee.js";
+import type { ResourceStore } from "../ports/resource-store.js";
+import { createHouseMechanics, type BoundHouseTool } from "../runtime/house-mechanics.js";
+
+/** ADR-0022 #140 — the choice a roll waits on, as the page shows it. */
+export type PendingChoice = Pick<RollChoice, "rule" | "take" | "decline">;
 import { mapRoster } from "../engine/roster.js";
 import { assembleAidmCast } from "../runtime/aidm-cast.js";
 import { PushInbox } from "../runtime/push-inbox.js";
@@ -85,8 +90,14 @@ export interface TableDeps {
   /** Where the table's posts surface, given who can speak (DM + cast). */
   readonly makeSubstrate: (speakers: readonly Speaker[]) => SubstratePort;
   /** The human inbox's "now waiting on X / no longer" signal (ADR-0014), with
-   *  the check X has pending (if any) — the page shows it as a roll card. */
-  readonly onAwaiting?: (actor: ActorId | undefined, scene: SceneId, check?: CheckCall) => void;
+   *  the check X has pending (if any) — the page shows it as a roll card — or
+   *  (#140) the choice X's roll waits on. */
+  readonly onAwaiting?: (
+    actor: ActorId | undefined,
+    scene: SceneId,
+    check?: CheckCall,
+    choice?: PendingChoice,
+  ) => void;
 
   // ── mechanics + scenario ─────────────────────────────────────────────────
   /** The campaign's mechanical judge (#44). Absent → rolls stay passes. */
@@ -101,6 +112,10 @@ export interface TableDeps {
   /** ADR-0022 #147 — the campaign's enabled 村规: into the DM's prompt and
    *  every agent-played character's (teammates and key characters). */
   readonly houseRules?: readonly CampaignHouseRule[];
+  /** ADR-0022 #140 — where the campaign keeps what each character holds under
+   *  its 机制村规. With one enabled, the table gets its DM tools and its
+   *  after-roll choice; absent, the 机制村规 do nothing beyond their text. */
+  readonly resources?: ResourceStore;
   /** ADR-0017 #94 — the campaign's scenario: the DM's brief. Production
    *  always has one (ADR-0020); a diagnostic engine-only table may not, and
    *  then has no brief and no scenario tools. */
@@ -148,6 +163,8 @@ export interface AssembledTable {
   /** Trace tap factory (`observe("aidm")` for the DM stream); undefined when
    *  no sink was supplied. */
   readonly observe?: (agent: string) => (message: unknown) => void;
+  /** ADR-0022 #140 — the DM tools the enabled 机制村规 add (none: empty). */
+  readonly houseTools: readonly BoundHouseTool[];
   /** With a scenario: the DM's scenario tools, its beat counter, and the key
    *  characters on and off stage (ADR-0017/0018). */
   readonly scenario?: {
@@ -233,6 +250,8 @@ export function assembleTable(deps: TableDeps): AssembledTable {
         hold.ref?.pendingCheckFor(ctx.actorId) !== undefined
           ? { kind: "roll" }
           : agent.takeTurn(ctx),
+      // #140 — what its roll waits on (a 暂存的大成功), the agent decides.
+      choose: (ctx, question) => agent.choose(ctx, question),
     };
   };
 
@@ -269,8 +288,24 @@ export function assembleTable(deps: TableDeps): AssembledTable {
   const inbox = new PushInbox(
     onAwaiting &&
       ((a, scene) =>
-        onAwaiting(a, scene, a === undefined ? undefined : hold.ref?.pendingCheckFor(a))),
+        a === undefined
+          ? onAwaiting(a, scene)
+          : onAwaiting(a, scene, hold.ref?.pendingCheckFor(a), hold.ref?.pendingChoiceFor(a))),
   );
+
+  // ADR-0022 #140 — the enabled 机制村规, bound to this table: their tools
+  // target the characters at it; offers read the roller's card.
+  const seated = new Set<string>([...humanIds, ...cast.teammates.map((t) => t.id)]);
+  const mechanics = deps.resources
+    ? createHouseMechanics({
+        campaign: deps.campaign,
+        system: rules.id,
+        houseRules: deps.houseRules,
+        resources: deps.resources,
+        sheetOf: (a) => deps.cards?.read(a),
+        nameOf: (a) => (seated.has(a) ? nameOf(a) : undefined),
+      })
+    : undefined;
 
   // #57 协商通道内核: a teammate's prose that names another present actor queues
   // a directed instruction for them. Built from the cast's REAL names — another
@@ -331,6 +366,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     presentActors: [...humanIds, ...cast.teammates.map((t) => t.id)],
     ...(deps.dice !== undefined && { dice: deps.dice }),
     ...(deps.cards !== undefined && { cards: deps.cards }),
+    ...(mechanics && { afterRoll: (a, check, result) => mechanics.afterRoll(a, check, result) }),
   });
   hold.ref = referee;
 
@@ -370,6 +406,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     npcFor: cast.npcFor,
     degraded: cast.degraded,
     systemPrompt,
+    houseTools: mechanics?.tools ?? [],
     ...(observe && { observe }),
     ...(scenarioCast &&
       store && {

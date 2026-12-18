@@ -64,7 +64,7 @@ export function HouseRulePicker({
             <span className="min-w-0 break-all">
               {r.label}
               <span className="ml-1 text-subtle">
-                v{r.version} · {r.mine ? "我的" : "公共"}
+                v{r.version} · {r.mechanical ? "内置" : r.mine ? "我的" : "公共"}
                 {recommended?.has(r.id) && " · 书推荐"}
               </span>
             </span>

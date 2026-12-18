@@ -1,5 +1,5 @@
 import { ChargenPanel } from "./room/ChargenPanel.tsx";
-import { CheckCard } from "./room/CheckCard.tsx";
+import { CheckCard, OfferCard } from "./room/CheckCard.tsx";
 import { Composer } from "./room/Composer.tsx";
 import { Drawer } from "./room/Drawer.tsx";
 import { FreeRoll } from "./room/FreeRoll.tsx";
@@ -39,6 +39,8 @@ export function Scene({
   const waitingOnMe =
     me === undefined ? room.waiting.actors.length > 0 : room.waiting.actors.some((a) => a === me);
   const check = waitingOnMe ? room.waiting.check : undefined;
+  // #140 — my roll's result waits on my choice (a 村规's).
+  const offer = waitingOnMe ? room.waiting.offer : undefined;
   const desktop = useIsDesktop();
 
   const tableButtons = !chat && (
@@ -154,6 +156,12 @@ export function Scene({
         <CheckCard
           check={check}
           onRoll={(modifier) => command("check", modifier ? { modifier } : {})}
+        />
+      )}
+      {offer && (
+        <OfferCard
+          offer={offer}
+          onChoose={(take) => command("check", { use: take ? "yes" : "no" })}
         />
       )}
       {room.error && (

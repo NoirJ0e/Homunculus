@@ -294,6 +294,21 @@ export interface CheckModule<S extends CharacterSheet = CharacterSheet> {
   /** BCDice's verdicts on that command — one per roll made, in order — as
    *  this system's outcome. */
   interpret(results: readonly BcdiceEval[], check: CheckSpec, sheet: S): CheckOutcome;
+  /** ADR-0022 #140 — its results in order, worst to best, and a roll moved
+   *  one step up them (what a 机制村规 like 「暂存的大成功」 does). Absent:
+   *  this system's results can't be stepped. */
+  readonly ladder?: CheckLadder<S>;
+}
+
+/** A system's results as a ladder (CoC7 大失败 → 失败 → 成功 → 困难成功 →
+ *  极难成功 → 大成功). */
+export interface CheckLadder<S extends CharacterSheet = CharacterSheet> {
+  /** Worst to best: `id` is an outcome's `tier`, `label` what people are told. */
+  readonly tiers: readonly { readonly id: string; readonly label: string }[];
+  /** This roll one step up from the level it reached, its success judged
+   *  again against the check's difficulty (a step that still misses it is
+   *  still a failure); undefined at the top. `detail` is left as it was. */
+  raise(outcome: CheckOutcome, check: CheckSpec, sheet: S): CheckOutcome | undefined;
 }
 
 /**

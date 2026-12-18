@@ -12,7 +12,10 @@ export type HumanTurn =
   // the slash command injects this turn; `modifier` is the HOW the human declares
   // — one of their system's `checks.modifiers` ids (the AIDM declared the WHAT
   // via `call_check`). Absent = a straight roll.
-  | { readonly kind: "roll"; readonly modifier?: string };
+  | { readonly kind: "roll"; readonly modifier?: string }
+  // ADR-0022 #140 — their answer to the choice their roll waits on (a
+  // 机制村规's 「用掉它」 / 「不用」): `take` = use it.
+  | { readonly kind: "choose"; readonly take: boolean };
 
 /**
  * Human inbox port — the inbound side of the substrate. The engine polls it for

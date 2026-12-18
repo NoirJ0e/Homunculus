@@ -19,7 +19,10 @@
  * over an in-memory store holding one public rule of someone else's; the demo
  * campaign has it enabled, and 「用这本开团」 on the shelf (with the 村规
  * ticked there, #147) opens a fresh campaign, `fresh`, whose 村规 its owner
- * can still change — the demo's lock once it has opened.
+ * can still change — the demo's lock once it has opened. The demo also has
+ * the 机制村规 「暂存的大成功」 (#140) and the player holds one: saying 「翻找」
+ * calls a 图书馆使用 check whose fixed miss (70/60) waits on 「用掉它」 / 「不用」,
+ * through the real rule and resource store.
  */
 import { fileURLToPath } from "node:url";
 import { actorId, campaignId, sceneId } from "../src/domain/ids.js";
@@ -41,7 +44,13 @@ import {
   createSaveCardHandler,
   createVaultOnPass,
 } from "../src/runtime/commands/vault-card-handlers.js";
-import { MemoryCardVault, MemoryHouseRuleStore } from "../src/adapters/store/memory.js";
+import {
+  MemoryCardVault,
+  MemoryHouseRuleStore,
+  MemoryResourceStore,
+} from "../src/adapters/store/memory.js";
+import { createHouseMechanics, resourcesView } from "../src/runtime/house-mechanics.js";
+import type { OfferView } from "../src/adapters/web/protocol.js";
 import { createHouseRules, parseRuleIds } from "../src/runtime/house-rules.js";
 import type { CampaignHouseRule } from "../src/domain/campaign.js";
 import { houseRulesApi } from "../src/adapters/web/house-rule-view.js";
@@ -158,11 +167,33 @@ const houseRules = createHouseRules({
   newId: () => `hr-${++houseRuleIds}`,
   now: () => new Date(),
 });
-// #147 — the 村规 each fake campaign enabled (copies, as a real one keeps them).
-const sample = houseRuleStore.get("hr-sample")!;
-const enabled: Record<string, readonly CampaignHouseRule[]> = {
-  [camp]: [{ id: sample.id, version: sample.version, label: sample.label, text: sample.text }],
+// #147 — the 村规 each fake campaign enabled (copies, as a real one keeps them);
+// #140 — the demo has 「暂存的大成功」 too, and the player holds one.
+const demoRules = houseRules.enable("player", "coc7", ["hr-sample", "stashed-critical"]);
+if (!demoRules.ok) throw new Error(demoRules.reason);
+const enabled: Record<string, readonly CampaignHouseRule[]> = { [camp]: demoRules.rules };
+const resources = new MemoryResourceStore();
+resources.set(camp, { player: { "stashed-critical": 1 } });
+const mechanics = createHouseMechanics({
+  campaign: camp,
+  system: "coc7",
+  houseRules: enabled[camp],
+  resources,
+  // The player's card, as far as the fake's one offered roll reads it.
+  sheetOf: () => ({ system: "coc7", skills: { 图书馆使用: 60 } }),
+  nameOf: (a) => roster.find((e) => e.actorId === a)?.name,
+});
+/** The roll the fake's 图书馆使用 check always lands: a miss that one step lifts. */
+const LIBRARY_ROLL = {
+  actorId: human.actorId,
+  skill: "图书馆使用",
+  total: 70,
+  success: false,
+  tier: "fail",
+  detail: "CC<=60 → 70 → 失败（图书馆使用，假骰）",
 };
+/** #140 — the choice the player's roll waits on, while it does. */
+let offer: OfferView | undefined;
 const ruleViews = (c: string) =>
   (enabled[c] ?? []).map((r) => ({ id: r.id, label: r.label, version: r.version }));
 /** The campaign 「用这本开团」 opens (again, fresh, every time). */
@@ -177,6 +208,7 @@ const inbox = new PushInbox((a) =>
     actors: a === undefined ? [] : [a],
     ...(a !== undefined &&
       pending !== undefined && { check: checkView("coc7", { actor: a, ...pending }) }),
+    ...(a !== undefined && offer !== undefined && { offer }),
   }),
 );
 const system = (prose: string) =>
@@ -309,6 +341,7 @@ const server = await startWebServer(
             exceptions: [],
             houseRules: ruleViews(camp),
             rulesLocked: started,
+            resources: resourcesView(enabled[camp], resources.get(camp), roster),
           }
         : c === fresh && enabled[fresh]
           ? {
@@ -406,6 +439,11 @@ const server = await startWebServer(
         return;
       }
       if (cmd.name === "check") {
+        // #140 — the roll waits on the player's choice: `use` answers it.
+        if (offer !== undefined) {
+          inbox.deliverTurn({ kind: "choose", take: cmd.options["use"] === "yes" });
+          return;
+        }
         if (pending === undefined) {
           system("你当前没有待掷的检定。");
           return;
@@ -441,6 +479,9 @@ for (;;) {
   } else if (turn?.kind === "prose" && turn.prose.includes("逼问")) {
     await say(`（假 DM）你说「${turn.prose}」。你手里一条证据都没有——硬逼他开口。`);
     pending = { skill: "说服", difficulty: "critical:3" };
+  } else if (turn?.kind === "prose" && turn.prose.includes("翻找")) {
+    await say(`（假 DM）你说「${turn.prose}」。旧报纸堆成了山——掷一次图书馆使用。`);
+    pending = { skill: "图书馆使用" };
   } else if (turn?.kind === "prose") {
     await say(`（假 DM）你说「${turn.prose}」。黑暗里有什么动了一下——掷一次侦查。`);
     pending = { skill: "侦查" };
@@ -452,6 +493,33 @@ for (;;) {
     });
     pending = undefined;
     await say("（假 DM）他咬紧了牙关，一个字也没说。");
+  } else if (turn?.kind === "roll" && pending?.skill === "图书馆使用") {
+    // #140 — the real 村规 at work: the player holds a 暂存的大成功, so the
+    // miss waits on them; only their choice goes on to the (fake) DM.
+    pending = undefined;
+    let result = LIBRARY_ROLL;
+    await substrate.emit({ sceneId: scene, actorId: human.actorId, prose: result.detail });
+    const choice = mechanics?.afterRoll(
+      human.actorId,
+      { actorId: human.actorId, skill: result.skill },
+      result,
+    );
+    if (choice) {
+      offer = { rule: choice.rule, take: choice.take, decline: choice.decline };
+      let answer = await inbox.poll(human.actorId, scene);
+      while (answer?.kind === "roll") answer = await inbox.poll(human.actorId, scene);
+      offer = undefined;
+      if (answer?.kind === "choose" && answer.take) {
+        choice.commit();
+        result = { ...LIBRARY_ROLL, ...choice.result };
+        await substrate.emit({ sceneId: scene, actorId: human.actorId, prose: choice.note });
+      }
+    }
+    await say(
+      result.success
+        ? "（假 DM）你在旧报纸堆里找到了那篇报道。"
+        : "（假 DM）你翻了一下午，一无所获。",
+    );
   } else if (turn?.kind === "roll" && pending !== undefined) {
     const declared = ruleSystem("coc7").checks.modifiers.find((m) => m.id === turn.modifier);
     const how = declared ? `，${declared.label}` : "";

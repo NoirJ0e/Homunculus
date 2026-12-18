@@ -27,4 +27,10 @@ export interface NpcPort {
 
   /** The NPC's single out-turn for this slot. */
   takeTurn(ctx: TurnContext): Promise<NpcTurn>;
+
+  /**
+   * ADR-0022 #140 — a yes/no the table puts to this character after its roll
+   * (「用掉暂存的大成功吗？」): true = yes. Omit → the engine decides for it.
+   */
+  choose?(ctx: TurnContext, question: string): Promise<boolean>;
 }

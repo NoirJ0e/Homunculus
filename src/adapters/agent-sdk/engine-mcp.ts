@@ -14,6 +14,7 @@ import type { ContestJudge } from "../../domain/scenario-ledger.js";
 import { ruleSystem } from "../../rules/index.js";
 import type { SkillResolverPort } from "../../ports/skill-resolver.js";
 import { refusalText } from "../skills/skill-resolvers.js";
+import type { BoundHouseTool } from "../../runtime/house-mechanics.js";
 
 /** #81 — the campaign's system + resolver: `call_check` names a STANDARD entry
  *  (or is refused with candidates) instead of a free string that misses the
@@ -120,6 +121,9 @@ export function dmTools(
   /** #145 — rates a social contest by the evidence found (the scenario's
    *  ledger). Absent → `npc` / `against` are ignored, said so. */
   contest?: ContestJudge,
+  /** ADR-0022 #140 — the tools the table's 机制村规 add (a refusal is an
+   *  error result, its reason the text). */
+  houseTools: readonly BoundHouseTool[] = [],
 ): SdkMcpToolDefinition<any>[] {
   return [
     tool(
@@ -246,6 +250,15 @@ export function dmTools(
         return { content: [{ type: "text", text: `${args.actor} ✕ ${args.sceneId}` }] };
       },
     ),
+    ...houseTools.map((t) =>
+      tool(t.name, t.description, t.params, async (args) => {
+        const r = t.run(args);
+        return {
+          content: [{ type: "text" as const, text: r.text }],
+          ...(!r.ok && { isError: true }),
+        };
+      }),
+    ),
   ];
 }
 
@@ -255,10 +268,11 @@ export function createDmMcpServer(
   skills?: DmSkillOptions,
   onNarrate?: () => string | undefined,
   contest?: ContestJudge,
+  houseTools?: readonly BoundHouseTool[],
 ): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({
     name: "engine",
     version: "0.1.0",
-    tools: dmTools(referee, skills, onNarrate, contest),
+    tools: dmTools(referee, skills, onNarrate, contest, houseTools),
   });
 }

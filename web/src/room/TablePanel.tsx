@@ -8,7 +8,8 @@ import { HouseRulePicker, useApplicableRules } from "../HouseRulePicker.tsx";
  * yourself, add an AI teammate, sanction an exception, and 开场 (enabled only
  * once every seat passed; the server re-checks — the page is not the gate).
  * ADR-0022 #147 — the table's 村规, for everyone to see; the owner can still
- * change them until the table opens.
+ * change them until the table opens. #140 — with a 机制村规 that keeps
+ * something per character (「暂存的大成功」), what each seat holds.
  */
 export function TablePanel({
   state,
@@ -235,6 +236,21 @@ export function TablePanel({
                 </button>
               )}
             </div>
+            {state.resources && state.resources.length > 0 && (
+              // #140 — what each seat holds under the 机制村规 (this campaign only).
+              <ul aria-label="角色资源" className="flex flex-wrap gap-2">
+                {state.resources.map((s) => (
+                  <li key={s.actorId} className="rounded border border-line-subtle px-2 py-1">
+                    {s.name}
+                    {s.items.map((i) => (
+                      <span key={i.label} className="ml-1 text-subtle">
+                        {i.label} {i.count}/{i.max}
+                      </span>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            )}
             {canEditRules && rulesOpen && (
               <form
                 aria-label="改村规"

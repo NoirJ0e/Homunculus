@@ -43,7 +43,31 @@ export class AgentNpc implements NpcPort {
   }
 
   async takeTurn(ctx: TurnContext): Promise<NpcTurn> {
-    const req: NpcRequest = {
+    const prose = dropNoteToSelf((await this.deps.generate(this.request(ctx))).trim());
+    // Models sometimes answer a literal 「空」 for "nothing" (live, 2026-12-02):
+    // that is a pass, not a line.
+    if (prose.length === 0 || /^[（(]?空[）)]?$/.test(prose)) return { kind: "pass" };
+    return { kind: "speak", prose };
+  }
+
+  /**
+   * ADR-0022 #140 — the character decides (「用掉暂存的大成功吗？」): one turn
+   * of the same agent, the scene before it, answering 用 / 不用. Anything
+   * that isn't a clear 「用」 is no.
+   */
+  async choose(ctx: TurnContext, question: string): Promise<boolean> {
+    const req = this.request(ctx);
+    const answer = await this.deps.generate({
+      ...req,
+      prompt: `${req.prompt}\n\n## 先做个决定（不是发言）\n${question}\n只回答一个词：用，或不用。`,
+    });
+    const word = answer.trim().replace(/[。！!.\s「」"“”]/g, "");
+    return word === "用" || word.startsWith("用掉") || word === "用它";
+  }
+
+  /** This turn's request: the character, then what they see. */
+  private request(ctx: TurnContext): NpcRequest {
+    return {
       system: buildNpcSystemPrompt(
         this.deps.system,
         this.deps.kind ?? "investigator",
@@ -56,11 +80,6 @@ export class AgentNpc implements NpcPort {
         ...(ctx.extraInstructions !== undefined && { extraInstructions: ctx.extraInstructions }),
       }),
     };
-    const prose = dropNoteToSelf((await this.deps.generate(req)).trim());
-    // Models sometimes answer a literal 「空」 for "nothing" (live, 2026-12-02):
-    // that is a pass, not a line.
-    if (prose.length === 0 || /^[（(]?空[）)]?$/.test(prose)) return { kind: "pass" };
-    return { kind: "speak", prose };
   }
 }
 

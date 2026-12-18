@@ -40,6 +40,10 @@ export type SceneEvent =
       readonly kind: "waiting";
       readonly actors: readonly ActorId[];
       readonly check?: CheckView;
+      /** ADR-0022 #140 — a roll's result waits on its roller's choice (a
+       *  机制村规's: 「用掉它：失败 → 成功」 / 「不用」), sent back as the
+       *  `check` command's `use` (yes / no). */
+      readonly offer?: OfferView;
     }
   /** ADR-0018 — the scenario's key characters on stage in this scene right now
    *  (replayed in order, so the latest one is the truth). */
@@ -66,6 +70,14 @@ export interface CheckView {
    *  「需要连续 3 次大成功」: they roll more than once). Absent: a plain roll. */
   readonly requirement?: string;
   readonly modifiers: readonly { readonly id: string; readonly label: string }[];
+}
+
+/** A choice put to a roller after their roll (ADR-0022 #140), in words. */
+export interface OfferView {
+  /** The 村规 it comes from (「暂存的大成功」). */
+  readonly rule: string;
+  readonly take: string;
+  readonly decline: string;
 }
 
 /** The lobby is this reserved room: the writing assistant's conversation (ADR-0014, ADR-0020). */
@@ -143,6 +155,17 @@ export interface CampaignState {
   }[];
   /** The table has opened once: its 村规 can't be changed any more. */
   readonly rulesLocked: boolean;
+  /** ADR-0022 #140 — what each seat holds under the enabled 机制村规 (absent:
+   *  no enabled rule keeps any). */
+  readonly resources?: readonly {
+    readonly actorId: string;
+    readonly name: string;
+    readonly items: readonly {
+      readonly label: string;
+      readonly count: number;
+      readonly max: number;
+    }[];
+  }[];
 }
 
 /** One row of the lobby's campaign list (GET /api/campaigns). */
@@ -182,6 +205,8 @@ export interface HouseRuleView {
   readonly text: { readonly dm: string; readonly npc?: string; readonly chargen?: string };
   /** What changed in this version. */
   readonly note?: string;
+  /** #140 — a 机制村规: built in (written in code), no one's to edit. */
+  readonly mechanical?: boolean;
 }
 
 /** The answer to a 村规 change (POST /api/house-rules…): the rule as it now

@@ -1,11 +1,11 @@
 import type { HouseRuleEntry } from "../../ports/house-rule-store.js";
-import type { HouseRuleOutcome, HouseRules } from "../../runtime/house-rules.js";
+import type { HouseRuleOutcome, HouseRules, ListedHouseRule } from "../../runtime/house-rules.js";
 import { ruleSystem } from "../../rules/index.js";
 import type { HouseRuleReply, HouseRuleView } from "./protocol.js";
 import type { HouseRulesApi } from "./server.js";
 
 /** A house rule as `player`'s 村规 page gets it (ADR-0022 #146). */
-export function houseRuleView(r: HouseRuleEntry, player: string): HouseRuleView {
+export function houseRuleView(r: HouseRuleEntry | ListedHouseRule, player: string): HouseRuleView {
   return {
     id: r.id,
     label: r.label,
@@ -16,6 +16,7 @@ export function houseRuleView(r: HouseRuleEntry, player: string): HouseRuleView 
     mine: r.ownerId === player,
     text: r.text,
     ...(r.note !== undefined && { note: r.note }),
+    ...("mechanical" in r && r.mechanical && { mechanical: true }),
   };
 }
 

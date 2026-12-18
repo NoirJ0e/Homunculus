@@ -304,14 +304,17 @@ const runners = makeRunners({
   },
   say,
   makeSubstrate: (campaign, speakers) => new WebSubstrate(hub, campaign, speakers),
-  onAwaiting: (room, a: ActorId | undefined, check, system) => {
+  onAwaiting: (room, a: ActorId | undefined, check, system, choice) => {
     hub.publish(room, {
       kind: "waiting",
       actors: a === undefined ? [] : [a],
       // In the system's words; the difficulty stays the DM's (players don't see DCs).
       ...(check && { check: checkView(system, check) }),
+      // ADR-0022 #140 — the roll waits on their choice (a 机制村规's).
+      ...(choice && { offer: { rule: choice.rule, take: choice.take, decline: choice.decline } }),
     });
   },
+  resources: campaigns.stores.resources,
   humanSeat: { id: actorId(cfg.humanId), username: cfg.humanName },
   campaignStore,
   scenarios,

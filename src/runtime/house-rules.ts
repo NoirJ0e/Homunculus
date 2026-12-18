@@ -8,6 +8,11 @@ import {
 } from "../ports/house-rule-store.js";
 import type { Visibility } from "../ports/scenario-store.js";
 import { isRuleSystem, ruleSystem } from "../rules/index.js";
+import {
+  MECHANICAL_HOUSE_RULES,
+  mechanicalRule,
+  type MechanicalHouseRule,
+} from "../rules/house/index.js";
 
 /**
  * house-rules.ts — the 「村规」 page's actions (ADR-0022 #146): write a 文字村规,
@@ -48,9 +53,28 @@ export const parseRuleIds = (raw: string | undefined): string[] => [
   ),
 ];
 
+/** A rule on the list: a 文字村规, or (#140) a 机制村规 — written in code,
+ *  everyone's, no one's to edit. */
+export type ListedHouseRule = HouseRuleEntry & { readonly mechanical?: true };
+
+/** A 机制村规 as the list shows it (ADR-0022 #140): public, owned by no player. */
+const listed = (m: MechanicalHouseRule): ListedHouseRule => ({
+  id: m.id,
+  label: m.label,
+  systems: m.systems,
+  ownerId: "",
+  visibility: "public",
+  createdAt: "",
+  version: m.version,
+  updatedAt: "",
+  text: m.text,
+  mechanical: true,
+});
+
 export interface HouseRules {
-  /** The rules `player` can see: their own and the public ones, newest first. */
-  list(player: string): HouseRuleEntry[];
+  /** The rules `player` can see: their own and the public ones, newest
+   *  first; then the 机制村规 (#140). */
+  list(player: string): ListedHouseRule[];
   /**
    * ADR-0022 #147 — the rules `player` enables for a campaign of `system`:
    * each one they can see and that applies to the system, copied as its
@@ -119,13 +143,15 @@ export function createHouseRules(deps: HouseRulesDeps): HouseRules {
     return rule;
   };
   return {
-    list: (player) => store.list(player),
+    list: (player) => [...store.list(player), ...MECHANICAL_HOUSE_RULES.map(listed)],
     enable(player, system, ids) {
       if (ids.length > MAX_ENABLED_HOUSE_RULES)
         return { ok: false, reason: `一团最多启用 ${MAX_ENABLED_HOUSE_RULES} 条村规。` };
       const rules: CampaignHouseRule[] = [];
       for (const id of ids) {
-        const rule = store.get(id);
+        // #140 — a 机制村规: its text, and which module does the rest.
+        const m = mechanicalRule(id);
+        const rule = m ? listed(m) : store.get(id);
         // Someone else's private rule is, to this player, not there.
         if (!rule || !visibleTo(rule, player))
           return { ok: false, reason: `没有这条村规：${id}。` };
@@ -134,12 +160,21 @@ export function createHouseRules(deps: HouseRulesDeps): HouseRules {
             ok: false,
             reason: `「${rule.label}」不适用于${ruleSystem(system).shortLabel}的团。`,
           };
-        rules.push({ id: rule.id, version: rule.version, label: rule.label, text: rule.text });
+        rules.push({
+          id: rule.id,
+          version: rule.version,
+          label: rule.label,
+          text: rule.text,
+          ...(m && { mechanical: true as const }),
+        });
       }
       return { ok: true, rules };
     },
+    // A book may recommend a built-in mechanical rule too (#140 × #148).
     recommended: (player, system, ids) =>
       ids.flatMap((id) => {
+        const m = mechanicalRule(id);
+        if (m) return m.systems.includes(system) ? [listed(m)] : [];
         const rule = store.get(id);
         return rule && visibleTo(rule, player) && rule.systems.includes(system) ? [rule] : [];
       }),

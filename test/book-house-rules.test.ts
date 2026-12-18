@@ -1,3 +1,4 @@
+import { MECHANICAL_HOUSE_RULES } from "../src/rules/house/index.js";
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -107,6 +108,13 @@ describe("the shelf names the recommended 村规 the viewer could enable", () =>
       "secret",
       "pub",
     ]);
+  });
+
+  test("a book may recommend a built-in mechanical rule (#140): kept for its own systems", () => {
+    const { houseRules } = rules();
+    const id = MECHANICAL_HOUSE_RULES[0]!.id;
+    expect(houseRules.recommended("player", "coc7", [id]).map((r) => r.id)).toEqual([id]);
+    expect(houseRules.recommended("player", "dnd5e", [id])).toEqual([]);
   });
 
   test("a rule's current name shows; none recommended = an empty list", () => {

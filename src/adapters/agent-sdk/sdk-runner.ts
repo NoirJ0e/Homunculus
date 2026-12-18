@@ -6,6 +6,7 @@ import { SCENARIO_TOOLS } from "./scenario-mcp.js";
 import { buildDmKickoff } from "./dm-prompt.js";
 import type { NpcRequest } from "./npc-prompt.js";
 import { ISOLATED, runOnce } from "./run-query.js";
+import type { BoundHouseTool } from "../../runtime/house-mechanics.js";
 
 /**
  * sdk-runner.ts — the live Agent-SDK glue (ADR-0010). NOT unit-tested: it is the
@@ -55,6 +56,8 @@ export interface DmQueryOptions {
     /** #145 — rates a social contest by the evidence found. */
     readonly contest?: ContestJudge;
   };
+  /** ADR-0022 #140 — the DM tools the table's 机制村规 add. */
+  readonly houseTools?: readonly BoundHouseTool[];
   /** The previous turn's session: carry on from it instead of opening again. */
   readonly resume?: string;
   /** The first user turn, in place of the table's kickoff (the check-eval
@@ -67,6 +70,7 @@ export interface DmQueryOptions {
 
 export function dmQueryStream(o: DmQueryOptions): AsyncIterable<unknown> {
   const { referee, systemPrompt, skills, scenario, resume } = o;
+  const houseTools = o.houseTools ?? [];
   return query({
     prompt:
       o.kickoff ??
@@ -79,7 +83,13 @@ export function dmQueryStream(o: DmQueryOptions): AsyncIterable<unknown> {
       ...(o.abortController !== undefined && { abortController: o.abortController }),
       systemPrompt,
       mcpServers: {
-        engine: createDmMcpServer(referee, skills, scenario.onNarrate, scenario.contest),
+        engine: createDmMcpServer(
+          referee,
+          skills,
+          scenario.onNarrate,
+          scenario.contest,
+          houseTools,
+        ),
         scenario: scenario.server,
       },
       allowedTools: [
@@ -91,6 +101,8 @@ export function dmQueryStream(o: DmQueryOptions): AsyncIterable<unknown> {
         "mcp__engine__call_check",
         // ADR-0017 — the scenario: cards, clues, its clocks and proactive nodes.
         ...SCENARIO_TOOLS,
+        // ADR-0022 #140 — the table's 机制村规 (「暂存的大成功」 grants one).
+        ...houseTools.map((t) => `mcp__engine__${t.name}`),
       ],
       ...(resume !== undefined && { resume }),
       permissionMode: "bypassPermissions",

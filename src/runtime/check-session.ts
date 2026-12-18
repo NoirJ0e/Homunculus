@@ -24,6 +24,9 @@ import type { HumanTurn } from "../ports/human-inbox.js";
 export interface CheckSessionHandle {
   /** True iff this actor has a check the AIDM 喊'd but no one has rolled yet. */
   hasPending(actor: ActorId): boolean;
+  /** ADR-0022 #140 — true iff this actor's roll waits on their choice (a
+   *  机制村规's 「用掉它」 / 「不用」). Absent → never. */
+  hasChoice?(actor: ActorId): boolean;
   /** Inject a pre-formed turn (the roll) into the session's human inbox. */
   /** #115 — `actor` is who rolls: their wait, not another player's. */
   deliverTurn(turn: HumanTurn, actor?: ActorId): void;

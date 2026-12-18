@@ -8,6 +8,7 @@ import type { LibraryEntry, ScenarioLibrary } from "../ports/scenario-store.js";
 import type { SanctionedException } from "../domain/card-lifecycle.js";
 import { buildLegality, type CampaignLegality } from "../runtime/card-verifier.js";
 import type { AdaptMember } from "../runtime/prep-coordinator.js";
+import { resourcesView } from "../runtime/house-mechanics.js";
 import { ruleSystem } from "../rules/index.js";
 import type { Db } from "../adapters/store/sqlite/db.js";
 import {
@@ -16,6 +17,7 @@ import {
   SqliteCampaignStore,
   SqliteCardStore,
   SqliteExceptionStore,
+  SqliteResourceStore,
   SqliteRosterStore,
   SqliteSoulStore,
 } from "../adapters/store/sqlite/campaign-stores.js";
@@ -94,6 +96,8 @@ export function createCampaignInstances(deps: CampaignInstanceDeps) {
     rosters: new SqliteRosterStore(db),
     exceptions: new SqliteExceptionStore(db),
     scenarios: new SqliteCampaignScenarioStore(db),
+    // ADR-0022 #140 — what each character holds under the 机制村规.
+    resources: new SqliteResourceStore(db),
     souls: (c: CampaignId) => new SqliteSoulStore(db, c),
     cards: (c: CampaignId) => new SqliteCardStore(db, c),
   };
@@ -186,6 +190,13 @@ export function createCampaignInstances(deps: CampaignInstanceDeps) {
         const souls = stores.souls(id);
         const prep = stores.scenarios.status(id);
         const roster = self.roster();
+        const seats = roster.map((e) => ({
+          actorId: e.actorId,
+          name:
+            souls.load(e.actorId)?.personaCore.name ??
+            (e.kind === "human" ? deps.playerName(e.actorId) : e.actorId),
+        }));
+        const resources = resourcesView(setup.houseRules, stores.resources.get(id), seats);
         return {
           id,
           title: meta?.title ?? id,
@@ -198,11 +209,9 @@ export function createCampaignInstances(deps: CampaignInstanceDeps) {
           started: deps.isStarted(main),
           paused: deps.isPaused(main),
           scenes: self.scenes(player),
-          roster: roster.map((e) => ({
+          roster: roster.map((e, i) => ({
             actorId: e.actorId,
-            name:
-              souls.load(e.actorId)?.personaCore.name ??
-              (e.kind === "human" ? deps.playerName(e.actorId) : e.actorId),
+            name: seats[i]!.name,
             kind: e.kind === "ai" ? "ai" : "human",
             approved: e.approved,
           })),
@@ -213,6 +222,7 @@ export function createCampaignInstances(deps: CampaignInstanceDeps) {
             version: r.version,
           })),
           rulesLocked: self.rulesLocked(),
+          ...(resources && { resources }),
         };
       },
       scenarioView: (player) => {
