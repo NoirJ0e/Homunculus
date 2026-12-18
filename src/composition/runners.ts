@@ -23,6 +23,7 @@ import {
 } from "../adapters/agent-sdk/chargen-mcp.js";
 import type { CampaignSetup, RuleSystem } from "../domain/campaign.js";
 import { assembleTable } from "./table-assembly.js";
+import { withHouseRules } from "../adapters/agent-sdk/house-rule-prompt.js";
 import type { CampaignStore } from "../ports/campaign-store.js";
 import type { CardStore } from "../ports/card-store.js";
 import type { SoulStore } from "../ports/soul-store.js";
@@ -217,7 +218,8 @@ export function makeRunners(deps: RunnerDeps): Runners {
 
     const dice = deps.makeDice?.(campaign);
     const cards = deps.makeCards?.(campaign);
-    const system = campaignStore.get(campaign)?.system ?? DEFAULT_SYSTEM;
+    const setup = campaignStore.get(campaign);
+    const system = setup?.system ?? DEFAULT_SYSTEM;
     // ADR-0017 #94 — the campaign's scenario: the DM reads it through its tools.
     const scenario = deps.scenarios.scenario(campaign);
     if (scenario === undefined) {
@@ -240,6 +242,8 @@ export function makeRunners(deps: RunnerDeps): Runners {
       ...(dice !== undefined && { dice }),
       ...(cards !== undefined && { cards }),
       system,
+      // ADR-0022 #147 — the table's 村规, as enabled.
+      ...(setup?.houseRules && { houseRules: setup.houseRules }),
       scenario,
       scenarioStore: deps.scenarios,
       ...(deps.npcTimeout !== undefined && { npcTimeout: deps.npcTimeout }),
@@ -376,13 +380,19 @@ export function makeCardCreationAssistant(deps: {
       onChange: () => deps.sessionFor(room)?.changed(),
     });
     const channel = openConversation({
-      systemPrompt: module.prompt({
-        mode: "player",
-        vault: campaign === undefined,
-        ...(setup?.tone !== undefined && { tone: setup.tone }),
-        ...(setup?.era !== undefined && { era: setup.era }),
-        ...(setup?.levelBand !== undefined && { levelBand: setup.levelBand }),
-      }),
+      // ADR-0022 #147 — the campaign's 村规 (their chargen text); a vault
+      // card room has no campaign, so none.
+      systemPrompt: withHouseRules(
+        module.prompt({
+          mode: "player",
+          vault: campaign === undefined,
+          ...(setup?.tone !== undefined && { tone: setup.tone }),
+          ...(setup?.era !== undefined && { era: setup.era }),
+          ...(setup?.levelBand !== undefined && { levelBand: setup.levelBand }),
+        }),
+        setup?.houseRules,
+        "chargen",
+      ),
       mcpServers: { chargen: createChargenMcpServer(tools) },
       allowedTools: chargenToolNames(tools),
       permissionMode: "bypassPermissions",

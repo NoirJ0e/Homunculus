@@ -94,6 +94,7 @@ function makeRouter() {
     pause: async () => {},
     openCampaign: async () => {},
     retryWriting: async () => {},
+    setHouseRules: async () => {},
   });
 
   const router = createCommandRouter(set, authority);

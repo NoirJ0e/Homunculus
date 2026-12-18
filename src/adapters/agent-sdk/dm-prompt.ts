@@ -5,7 +5,9 @@
  * 串行点名) and the cast are guaranteed present regardless of how the runtime wires up.
  * The words are the campaign's system's (#134; absent: the default system's).
  */
+import type { CampaignHouseRule } from "../../domain/campaign.js";
 import { isRuleSystem, ruleSystem } from "../../rules/index.js";
+import { withHouseRules } from "./house-rule-prompt.js";
 
 export interface DmCastMember {
   readonly actorId: string;
@@ -25,6 +27,8 @@ export interface DmPromptInput {
   /** Rule system (#58) — its checks module says how difficulty is written
    *  ("coc7" roll-under bands vs "dnd5e" DC/AC numbers, #133). Absent → generic. */
   readonly system?: string;
+  /** ADR-0022 #147 — the table's enabled 村规: their DM text goes last. */
+  readonly houseRules?: readonly CampaignHouseRule[];
 }
 
 /** ADR-0017 #94 — how the DM runs the campaign's scenario (a situation, not a
@@ -108,7 +112,7 @@ export function buildDmSystemPrompt(input: DmPromptInput): string {
     )
     .join("\n");
 
-  return [
+  const prompt = [
     "你是这张牌桌的 AIDM（主持人）。你主持的是一个局面：忠实地呈现世界、应对玩家的偏离、让人物和世界按各自的动机行动。",
     "你是唯一能写权威叙事状态的人；玩家与 NPC 只出纯叙事。",
     "",
@@ -143,6 +147,7 @@ export function buildDmSystemPrompt(input: DmPromptInput): string {
     "",
     ...checkRulesSection(input.system),
   ].join("\n");
+  return withHouseRules(prompt, input.houseRules, "dm");
 }
 
 /**

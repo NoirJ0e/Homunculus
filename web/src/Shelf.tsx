@@ -1,39 +1,18 @@
 import { useEffect, useState } from "react";
+import { useList } from "./useList.ts";
 import { LOBBY, type ShelfBookView, type WritingJobView } from "../../src/adapters/web/protocol.ts";
 import { Header } from "./room/Header.tsx";
+import { HouseRulePicker, useApplicableRules } from "./HouseRulePicker.tsx";
 import { useRoom } from "./room/useRoom.ts";
 import { ThemeToggle } from "./ThemeToggle.tsx";
-
-/** GET a list once the room is online (and again on reconnect); a failed
- *  fetch keeps what we had. */
-export function useList<T>(
-  url: string,
-  online: boolean,
-  /** Change it to fetch again. */
-  again: unknown = 0,
-): readonly T[] | undefined {
-  const [list, setList] = useState<readonly T[]>();
-  useEffect(() => {
-    if (!online) return;
-    let live = true;
-    void fetch(url)
-      .then((r) => (r.ok ? (r.json() as Promise<T[]>) : Promise.reject(r)))
-      .then(
-        (l) => live && setList(l),
-        () => {},
-      );
-    return () => {
-      live = false;
-    };
-  }, [url, online, again]);
-  return list;
-}
 
 /**
  * 「开一场新团」(ADR-0020 #136): the books on your shelf — public ones and
  * your own — and 「用这本开团」. The book decides the rule system; the new
  * campaign keeps the version shown. Or write one of your own first (#137):
  * books being written show here too, and a failed one can be retried.
+ * ADR-0022 #147 — when there are 村规 for the book's system, 「用这本开团」
+ * first unfolds them to tick, then 「开团」.
  */
 export function Shelf() {
   // The lobby room carries the command and the goto it sends back.
@@ -54,11 +33,25 @@ export function Shelf() {
     await room.run("retry-writing", { job, ...(mode && { mode }) });
     setTick((n) => n + 1);
   };
+  const rules = useApplicableRules(undefined, room.online);
+  const forBook = (b: ShelfBookView) =>
+    (rules ?? []).filter((r) => r.systems.some((s) => s.id === b.system));
+  const [picking, setPicking] = useState<string>();
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<string>();
-  const open = async (b: ShelfBookView) => {
+  const open = async (b: ShelfBookView, houseRules: readonly string[] = []) => {
     setBusy(b.id);
-    await room.run("open-campaign", { book: b.id, version: String(b.version) });
+    await room.run("open-campaign", {
+      book: b.id,
+      version: String(b.version),
+      ...(houseRules.length > 0 && { houseRules: houseRules.join(",") }),
+    });
     setBusy(undefined);
+  };
+  const start = (b: ShelfBookView) => {
+    if (forBook(b).length === 0) return void open(b);
+    setChosen(new Set());
+    setPicking(b.id);
   };
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-4">
@@ -90,13 +83,38 @@ export function Shelf() {
                   </p>
                   <p className="text-muted">{b.premise}</p>
                 </div>
-                <button
-                  disabled={busy !== undefined}
-                  onClick={() => void open(b)}
-                  className="shrink-0 rounded bg-accent px-3 py-1 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
-                >
-                  用这本开团
-                </button>
+                {picking === b.id ? (
+                  <div
+                    role="group"
+                    aria-label={`用《${b.title}》开团`}
+                    className="w-full space-y-2 border-t border-line-subtle pt-2"
+                  >
+                    <HouseRulePicker rules={forBook(b)} chosen={chosen} onChange={setChosen} />
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        disabled={busy !== undefined}
+                        onClick={() => void open(b, [...chosen])}
+                        className="rounded bg-accent px-3 py-1 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
+                      >
+                        开团
+                      </button>
+                      <button
+                        onClick={() => setPicking(undefined)}
+                        className="rounded border border-line px-3 py-1 hover:bg-hover"
+                      >
+                        取消
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    disabled={busy !== undefined}
+                    onClick={() => start(b)}
+                    className="shrink-0 rounded bg-accent px-3 py-1 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
+                  >
+                    用这本开团
+                  </button>
+                )}
               </li>
             ))}
           </ul>

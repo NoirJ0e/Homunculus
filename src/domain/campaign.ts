@@ -24,4 +24,20 @@ export interface CampaignSetup {
   readonly levelBand?: readonly [number, number];
   /** Residual bucket for bespoke mechanics — essentially empty in v1. */
   readonly bespokeRules?: Record<string, unknown>;
+  /** ADR-0022 #147 — the 文字村规 this table enabled, each as it stood when
+   *  enabled (later edits to the rule don't reach it). Absent: none. */
+  readonly houseRules?: readonly CampaignHouseRule[];
+}
+
+/**
+ * A 文字村规 as a campaign keeps it (ADR-0022 #147): a copy of the version
+ * that was current when it was enabled — the way a campaign keeps its copy of
+ * the book. Its texts go into the prompts: the DM's, the agent-played
+ * characters' (npc), the card assistant's (chargen).
+ */
+export interface CampaignHouseRule {
+  readonly id: string;
+  readonly version: number;
+  readonly label: string;
+  readonly text: { readonly dm: string; readonly npc?: string; readonly chargen?: string };
 }

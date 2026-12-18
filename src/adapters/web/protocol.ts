@@ -135,6 +135,14 @@ export interface CampaignState {
     readonly approved: boolean;
   }[];
   readonly exceptions: readonly { readonly item: string; readonly note?: string }[];
+  /** ADR-0022 #147 — the 村规 this table enabled, at the version it copied. */
+  readonly houseRules: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly version: number;
+  }[];
+  /** The table has opened once: its 村规 can't be changed any more. */
+  readonly rulesLocked: boolean;
 }
 
 /** One row of the lobby's campaign list (GET /api/campaigns). */

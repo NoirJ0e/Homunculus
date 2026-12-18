@@ -1,5 +1,5 @@
 import type { TurnContext } from "../../domain/agent.js";
-import type { RuleSystem } from "../../domain/campaign.js";
+import type { CampaignHouseRule, RuleSystem } from "../../domain/campaign.js";
 import type { NpcPort, NpcTurn } from "../../ports/npc.js";
 import {
   buildNpcSystemPrompt,
@@ -26,6 +26,8 @@ export interface AgentNpcDeps {
   readonly kind?: NpcKind;
   /** The campaign's rule system: the table it sits at, its words (#134). */
   readonly system: RuleSystem;
+  /** ADR-0022 #147 — the table's enabled 村规 (their npc text). */
+  readonly houseRules?: readonly CampaignHouseRule[];
   /** Who an actor id is, so the scene reads by name. */
   readonly nameOf?: (actorId: string) => string;
   /** Run one turn (system + this turn's prompt), returning its prose
@@ -46,6 +48,7 @@ export class AgentNpc implements NpcPort {
         this.deps.system,
         this.deps.kind ?? "investigator",
         this.deps.persona,
+        this.deps.houseRules,
       ),
       prompt: buildNpcTurnPrompt({
         transcript: ctx.transcript,

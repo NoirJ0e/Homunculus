@@ -10,6 +10,7 @@ import type { CommandHandler, CommandRegistration } from "./command-router.js";
  *   - approve               (owner)  — /批准 <项>: write a verifier exception.
  *   - set-roster            (owner)  — declare the explicit party (who may /create-character-card).
  *   - add-ai-seat           (owner)  — add an AI teammate seat: genesis → SAME verifier → bind (#37).
+ *   - set-house-rules       (owner)  — change the table's 村规 before 开场 (ADR-0022 #147).
  *
  * The HANDLERS here are STUBS injected by the caller — real handlers land in the
  * downstream slices (#33–#37). This module only declares the names↔scope wiring
@@ -43,6 +44,8 @@ export interface CommandSetHandlers {
   readonly openCampaign: CommandHandler;
   /** ADR-0020 #137 — write a failed book again. */
   readonly retryWriting: CommandHandler;
+  /** ADR-0022 #147 — the owner changes the table's 村规 (before 开场). */
+  readonly setHouseRules: CommandHandler;
 }
 
 /**
@@ -77,6 +80,8 @@ export function createCommandSet(handlers: CommandSetHandlers): CommandRegistrat
     // claims the campaign owner; afterward only that owner may change the roster.
     { name: "set-roster", scope: "any", handler: handlers.setRoster },
     { name: "add-ai-seat", scope: "owner", handler: handlers.addAiSeat },
+    // #147 — the table's 村规 are its owner's call (locked once it opens).
+    { name: "set-house-rules", scope: "owner", handler: handlers.setHouseRules },
     // #44 — the two roll-trigger commands (ADR-0013). Player-scoped: only a
     // rostered player may roll (the engine still enforces own-check on resolve).
     { name: "check", scope: "player", handler: handlers.check },

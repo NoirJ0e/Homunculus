@@ -1,10 +1,12 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
+import type { CampaignHouseRule } from "../../domain/campaign.js";
 import type { ActorId } from "../../domain/ids.js";
 import { createSoul } from "../../domain/soul.js";
 import { ruleSystem, type ChargenFinish } from "../../rules/index.js";
 import type { CampaignLegality, VerifiableCard } from "../../runtime/card-verifier.js";
 import { chargenToolNames, chargenTools, createChargenMcpServer } from "./chargen-mcp.js";
 import { ISOLATED } from "./sdk-runner.js";
+import { withHouseRules } from "./house-rule-prompt.js";
 
 /**
  * chargen-agent.ts — the LIVE AI-teammate card-creation agent (#82): one
@@ -21,6 +23,8 @@ export type AiChargen = (input: {
   /** The player's free-text wish ("我想要个多金的侦探", #83). Absent → the
    *  agent decides everything itself. */
   readonly request?: string;
+  /** ADR-0022 #147 — the campaign's enabled 村规 (their chargen text). */
+  readonly houseRules?: readonly CampaignHouseRule[];
 }) => Promise<VerifiableCard | undefined>;
 
 export function createAiChargen(
@@ -29,7 +33,7 @@ export function createAiChargen(
     readonly onMessage?: (message: unknown) => void;
   } = {},
 ): AiChargen {
-  return async ({ actorId, legality, request }) => {
+  return async ({ actorId, legality, request, houseRules }) => {
     const module = ruleSystem(legality.system).chargen;
     if (!module) return undefined;
     const chargen = module.create(opts.rng ?? Math.random, "agent");
@@ -39,14 +43,18 @@ export function createAiChargen(
       prompt: "开始开卡。",
       options: {
         ...ISOLATED,
-        systemPrompt: module.prompt({
-          mode: "agent",
-          vault: false,
-          ...(legality.tone !== undefined && { tone: legality.tone }),
-          ...(legality.era !== undefined && { era: legality.era }),
-          ...(legality.levelBand !== undefined && { levelBand: legality.levelBand }),
-          ...(request !== undefined && { request }),
-        }),
+        systemPrompt: withHouseRules(
+          module.prompt({
+            mode: "agent",
+            vault: false,
+            ...(legality.tone !== undefined && { tone: legality.tone }),
+            ...(legality.era !== undefined && { era: legality.era }),
+            ...(legality.levelBand !== undefined && { levelBand: legality.levelBand }),
+            ...(request !== undefined && { request }),
+          }),
+          houseRules,
+          "chargen",
+        ),
         mcpServers: { chargen: createChargenMcpServer(tools) },
         allowedTools: chargenToolNames(tools),
         permissionMode: "bypassPermissions",

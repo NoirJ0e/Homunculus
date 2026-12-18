@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { HouseRuleView } from "../../src/adapters/web/protocol.ts";
 import { Header } from "./room/Header.tsx";
 import { useSystems } from "./room/Vault.tsx";
-import { useList } from "./Shelf.tsx";
+import { useList } from "./useList.ts";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 
 const input = "w-full min-w-0 rounded border border-line bg-canvas px-3 py-2";
@@ -27,7 +27,7 @@ async function post(path: string, body: object): Promise<string | undefined> {
  * — and writing your own. A rule is a name, the systems it applies to and a
  * text for the DM (optionally one for the NPC players and one for the card
  * assistant). Editing one saves a new version; a new rule is private until you
- * make it public. Enabling them in a campaign is #147.
+ * make it public. A campaign enables them on the shelf or its table panel (#147).
  */
 export function HouseRules() {
   const [tick, setTick] = useState(0);

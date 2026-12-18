@@ -1,11 +1,14 @@
 import { useState } from "react";
 import type { CampaignState } from "../../../src/adapters/web/protocol.ts";
 import { scenePath, type RunCommand } from "./types.ts";
+import { HouseRulePicker, useApplicableRules } from "../HouseRulePicker.tsx";
 
 /**
  * The campaign's table: who is seated and 过审, and the owner's controls — seat
  * yourself, add an AI teammate, sanction an exception, and 开场 (enabled only
  * once every seat passed; the server re-checks — the page is not the gate).
+ * ADR-0022 #147 — the table's 村规, for everyone to see; the owner can still
+ * change them until the table opens.
  */
 export function TablePanel({
   state,
@@ -25,6 +28,11 @@ export function TablePanel({
   // #48 — how many AI teammates one click adds.
   const [seats, setSeats] = useState(1);
   const [item, setItem] = useState("");
+  // #147 — the owner's 村规 editor (open, and what is ticked in it).
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const canEditRules = !!state?.isOwner && !state.started && !state.rulesLocked;
+  const applicable = useApplicableRules(state?.system, canEditRules && rulesOpen);
 
   const act = async (label: string, name: string, options?: Record<string, string>) => {
     setBusy(label);
@@ -198,6 +206,67 @@ export function TablePanel({
             </>
           )}
         </div>
+        {(state.houseRules.length > 0 || canEditRules) && (
+          <div role="group" aria-label="村规" className="mt-2 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted">村规：</span>
+              {state.houseRules.length > 0 ? (
+                <ul aria-label="本团村规" className="contents">
+                  {state.houseRules.map((r) => (
+                    <li key={r.id} className="rounded border border-line-subtle px-2 py-1">
+                      {r.label}
+                      <span className="ml-1 text-subtle">v{r.version}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <span className="text-subtle">没启用</span>
+              )}
+              {canEditRules && !rulesOpen && (
+                <button
+                  className={button}
+                  disabled={!!busy}
+                  onClick={() => {
+                    setChosen(new Set(state.houseRules.map((r) => r.id)));
+                    setRulesOpen(true);
+                  }}
+                >
+                  改村规
+                </button>
+              )}
+            </div>
+            {canEditRules && rulesOpen && (
+              <form
+                aria-label="改村规"
+                className="space-y-2 rounded border border-line-subtle px-2 py-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setRulesOpen(false);
+                  void act("村规保存中", "set-house-rules", { houseRules: [...chosen].join(",") });
+                }}
+              >
+                {applicable === undefined ? (
+                  <p className="text-subtle">读取中…</p>
+                ) : (
+                  <HouseRulePicker
+                    rules={applicable}
+                    chosen={chosen}
+                    onChange={setChosen}
+                    legend="开场前可以改；开场后锁定"
+                  />
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <button className={button} disabled={!!busy || applicable === undefined}>
+                    存下
+                  </button>
+                  <button type="button" className={button} onClick={() => setRulesOpen(false)}>
+                    取消
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
         {state.exceptions.length > 0 && (
           <p className="mt-2 text-subtle">
             已批准的例外：{state.exceptions.map((x) => x.item).join("、")}

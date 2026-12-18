@@ -1,4 +1,4 @@
-import type { CampaignSetup } from "../domain/campaign.js";
+import type { CampaignHouseRule, CampaignSetup } from "../domain/campaign.js";
 import { actorId, campaignId, sceneId, type CampaignId } from "../domain/ids.js";
 import { EMPTY_LEDGER } from "../domain/scenario-ledger.js";
 import type { Referee } from "../engine/referee.js";
@@ -71,6 +71,12 @@ export interface CampaignInstance {
   scenes(player: string): string[];
   /** #116 — may this player follow this scene (card rooms aside)? */
   canSee(scene: string, player: string): boolean;
+  /** ADR-0022 #147 — the table has opened once (开场): its 村规 are locked. */
+  rulesLocked(): boolean;
+  /** Record the table's first 开场 (what locks its 村规, across restarts). */
+  markStarted(): void;
+  /** Replace the enabled 村规 (copies; the caller checked the lock). */
+  setHouseRules(rules: readonly CampaignHouseRule[]): void;
   /** The table panel's view, for this player; undefined = no such campaign. */
   state(player: string): CampaignState | undefined;
   /** #100 — the whole scenario, for a spoiler owner; "blind" = not theirs. */
@@ -104,6 +110,19 @@ export function createCampaignInstances(deps: CampaignInstanceDeps) {
       meta: () => stores.metas.get(id),
       roster: () => stores.rosters.get(id) ?? [],
       exceptions: () => stores.exceptions.list(id),
+      rulesLocked: () => deps.isStarted(main) || self.meta()?.startedAt !== undefined,
+      markStarted: () => {
+        const meta = self.meta();
+        if (meta && meta.startedAt === undefined)
+          stores.metas.set(id, { ...meta, startedAt: new Date().toISOString() });
+      },
+      setHouseRules: (rules) => {
+        const setup = self.setup();
+        if (setup === undefined) return;
+        // None enabled reads as an old setup: no key at all.
+        const { houseRules: _, ...rest } = setup;
+        stores.setups.set(id, rules.length > 0 ? { ...rest, houseRules: rules } : rest);
+      },
       isOwner: (player) => stores.metas.get(id)?.ownerId === player,
       isMember: (player) =>
         self.isOwner(player) || self.roster().some((e) => e.actorId === actorId(player)),
@@ -188,6 +207,12 @@ export function createCampaignInstances(deps: CampaignInstanceDeps) {
             approved: e.approved,
           })),
           exceptions: self.exceptions(),
+          houseRules: (setup.houseRules ?? []).map((r) => ({
+            id: r.id,
+            label: r.label,
+            version: r.version,
+          })),
+          rulesLocked: self.rulesLocked(),
         };
       },
       scenarioView: (player) => {
@@ -221,15 +246,21 @@ export function createCampaignInstances(deps: CampaignInstanceDeps) {
   /**
    * ADR-0020 #136 — a campaign opened from a book: the book's system and
    * setting, the opener owns it and is seated, and the chosen version is
-   * copied in (the campaign keeps it).
+   * copied in (the campaign keeps it). ADR-0022 #147 — with the 村规 the
+   * opener enabled, as copied (checked by the caller).
    */
-  const open = (owner: string, book: LibraryEntry): CampaignInstance => {
+  const open = (
+    owner: string,
+    book: LibraryEntry,
+    houseRules: readonly CampaignHouseRule[] = [],
+  ): CampaignInstance => {
     const id = campaignId(deps.newId());
     stores.setups.set(id, {
       system: book.system,
       tone: book.scenario.tone,
       ...(book.setting.era !== undefined && { era: book.setting.era }),
       ...(book.setting.levelBand !== undefined && { levelBand: book.setting.levelBand }),
+      ...(houseRules.length > 0 && { houseRules }),
     });
     stores.metas.set(id, { ownerId: owner, title: book.title });
     stores.rosters.set(id, [{ actorId: actorId(owner), kind: "human", approved: false }]);

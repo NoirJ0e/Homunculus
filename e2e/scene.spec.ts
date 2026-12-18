@@ -119,7 +119,8 @@ test("自己聊一本: the writing assistant writes a book → 写好了 → 立
   await expect(done).toContainText("《雾港账本》");
   await expect(done.getByRole("link", { name: "去书架看看" })).toHaveAttribute("href", "/new");
   await done.getByRole("button", { name: "立刻用它开团" }).click();
-  await expect(page).toHaveURL(/\/c\/demo\/s\/main$/);
+  // A fresh campaign (no 村规 ticked: its owner can add them on the table panel).
+  await expect(page).toHaveURL(/\/c\/fresh\/s\/main$/);
 
   // Back on the writing page, the history is there but the navigation is not replayed.
   await page.goto("/write");
@@ -184,8 +185,18 @@ test("card room: 开卡 → roll my own characteristics → chat → live draft 
   // Back at the table: every seat passed → the owner can open the game.
   await inTools(page, isMobile, async () => {
     await expect(page.getByRole("list", { name: "名单" })).toContainText("已过审");
+    // ADR-0022 #147 — the table's 村规, for everyone; the owner's to change until 开场.
+    const rules = page.getByRole("group", { name: "村规" });
+    await expect(rules.getByRole("list", { name: "本团村规" })).toContainText(
+      "理智检定失败要描述幻觉v1",
+    );
+    await expect(rules.getByRole("button", { name: "改村规" })).toBeVisible();
     await page.getByRole("button", { name: "开场" }).click();
     await expect(page.getByText("已开场")).toBeVisible();
+    // Locked: still listed (unfold the panel, which folds once open), no longer changeable.
+    await page.locator("summary", { hasText: "战役" }).click();
+    await expect(rules.getByRole("list", { name: "本团村规" })).toBeVisible();
+    await expect(rules.getByRole("button", { name: "改村规" })).toHaveCount(0);
   });
 
   // A runner failure is shown, not swallowed.

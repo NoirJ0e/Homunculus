@@ -50,6 +50,7 @@ import { houseRulesApi } from "./adapters/web/house-rule-view.js";
 import { SqliteRoomStore } from "./adapters/store/sqlite/room-store.js";
 import { createReplyScope } from "./runtime/reply-scope.js";
 import { createOpenCampaignHandler } from "./runtime/commands/open-campaign-handler.js";
+import { createSetHouseRulesHandler } from "./runtime/commands/set-house-rules-handler.js";
 import { createBookWriter } from "./runtime/book-writer.js";
 import { createCampaignInstances } from "./composition/campaign-instance.js";
 import { createPrepCoordinator, partyKey, prepBlocksStart } from "./runtime/prep-coordinator.js";
@@ -522,6 +523,8 @@ const commandSet = createCommandSet({
             actorId: actor,
             legality: readLegality(event),
             ...(request !== undefined && { request }),
+            // ADR-0022 #147 — the campaign's 村规 reach its AI teammates' cards.
+            houseRules: campaignStore.get(resolveCampaign(event))?.houseRules ?? [],
           })
         : undefined,
     soulStoreFor,
@@ -568,15 +571,30 @@ const commandSet = createCommandSet({
   // ADR-0020 #136 — 「用这本开团」 from the shelf.
   openCampaign: createOpenCampaignHandler({
     library,
-    open: (owner, book) => campaigns.open(owner, book).id,
+    open: (owner, book, rules) => campaigns.open(owner, book, rules).id,
+    // ADR-0022 #147 — with the 村规 ticked on the shelf, copied in.
+    enableHouseRules: (player, system, ids) => houseRules.enable(player, system, ids),
     goto: (campaign) => hub.publish(replyScope.room(), { kind: "goto", campaign, scene: "main" }),
+    reply,
+  }),
+  // ADR-0022 #147 — the owner changes the table's 村规, until it opens.
+  setHouseRules: createSetHouseRulesHandler({
+    resolveCampaign,
+    systemOf: (campaign) => campaignStore.get(campaign)?.system,
+    isLocked: (campaign) => campaigns.get(campaign)?.rulesLocked() ?? true,
+    enableHouseRules: (player, system, ids) => houseRules.enable(player, system, ids),
+    save: (campaign, rules) => campaigns.get(campaign)?.setHouseRules(rules),
     reply,
   }),
   // #33 OPEN GATE — the only way an AIDM room starts.
   startGame: createStartGameHandler({
     rosterStore,
     resolveCampaign,
-    spawnAidm: (room) => dispatcher.startAidm(room, aidmRouting(room)),
+    spawnAidm: (room) => {
+      // #147 — the first 开场 locks the table's 村规 (across restarts too).
+      campaigns.get(campaignOf(room))?.markStarted();
+      dispatcher.startAidm(room, aidmRouting(room));
+    },
     reply,
     isStarted: (event) => dispatcher.isActive(event.channelId),
     scenarioNotReady: (event) => {

@@ -16,7 +16,10 @@
  * the characteristics are chosen, writes a fixed 记者 skill allocation. The
  * home page's 「开一张卡」 opens the same kind of room in the (in-memory) card
  * vault (ADR-0016). The 村规 page (ADR-0022 #146) runs on the real actions
- * over an in-memory store holding one public rule of someone else's.
+ * over an in-memory store holding one public rule of someone else's; the demo
+ * campaign has it enabled, and 「用这本开团」 on the shelf (with the 村规
+ * ticked there, #147) opens a fresh campaign, `fresh`, whose 村规 its owner
+ * can still change — the demo's lock once it has opened.
  */
 import { fileURLToPath } from "node:url";
 import { actorId, campaignId, sceneId } from "../src/domain/ids.js";
@@ -39,9 +42,11 @@ import {
   createVaultOnPass,
 } from "../src/runtime/commands/vault-card-handlers.js";
 import { MemoryCardVault, MemoryHouseRuleStore } from "../src/adapters/store/memory.js";
-import { createHouseRules } from "../src/runtime/house-rules.js";
+import { createHouseRules, parseRuleIds } from "../src/runtime/house-rules.js";
+import type { CampaignHouseRule } from "../src/domain/campaign.js";
 import { houseRulesApi } from "../src/adapters/web/house-rule-view.js";
 import { createSeatCardHandler } from "../src/runtime/commands/seat-card-handler.js";
+import { RULES_LOCKED } from "../src/runtime/commands/set-house-rules-handler.js";
 import { VAULT } from "../src/adapters/web/protocol.js";
 import { SCENARIO } from "../test/fixtures/scenario.js";
 
@@ -153,6 +158,15 @@ const houseRules = createHouseRules({
   newId: () => `hr-${++houseRuleIds}`,
   now: () => new Date(),
 });
+// #147 — the 村规 each fake campaign enabled (copies, as a real one keeps them).
+const sample = houseRuleStore.get("hr-sample")!;
+const enabled: Record<string, readonly CampaignHouseRule[]> = {
+  [camp]: [{ id: sample.id, version: sample.version, label: sample.label, text: sample.text }],
+};
+const ruleViews = (c: string) =>
+  (enabled[c] ?? []).map((r) => ({ id: r.id, label: r.label, version: r.version }));
+/** The campaign 「用这本开团」 opens (again, fresh, every time). */
+const fresh = campaignId("fresh");
 let started = false;
 let paused = false;
 // The check the fake DM called (#145: a 逼问 is one that needs criticals in a row).
@@ -223,7 +237,10 @@ const server = await startWebServer(
         shortLabel: s.shortLabel,
         vault: s.capabilities.vault,
       })),
-    listCampaigns: () => [{ id: camp, title: "雾中矿坑" }],
+    listCampaigns: () => [
+      { id: camp, title: "雾中矿坑" },
+      ...(enabled[fresh] ? [{ id: fresh, title: "雾港账本" }] : []),
+    ],
     // #116 — a scene the player is not in, to see the page refuse it.
     canSee: (route) => route.scene !== "locked",
     // #137 — one book that failed to be written, to retry from the shelf.
@@ -286,8 +303,29 @@ const server = await startWebServer(
             scenes: ["main", "cellar"],
             roster,
             exceptions: [],
+            houseRules: ruleViews(camp),
+            rulesLocked: started,
           }
-        : undefined,
+        : c === fresh && enabled[fresh]
+          ? {
+              id: fresh,
+              title: "雾港账本",
+              system: "coc7",
+              prep: { state: "ready" as const, title: "雾港账本", from: "s1", version: 2 },
+              spoiler: false,
+              isOwner: true,
+              seated: true,
+              started: false,
+              paused: false,
+              scenes: ["main"],
+              roster: [
+                { actorId: "player", name: "玩家", kind: "human" as const, approved: false },
+              ],
+              exceptions: [],
+              houseRules: ruleViews(fresh),
+              rulesLocked: false,
+            }
+          : undefined,
     onCommand: async (route, cmd) => {
       cmdRoom = roomOf(route.campaign, route.scene);
       const event = {
@@ -298,8 +336,24 @@ const server = await startWebServer(
         threadId: cmdRoom,
       };
       if (cmd.name === "new-card") return newCard(event);
-      if (cmd.name === "open-campaign")
-        return void hub.publish(cmdRoom, { kind: "goto", campaign: camp, scene });
+      // #147 — the real checks (visible to the opener, the book's system), copied in.
+      if (cmd.name === "open-campaign" || cmd.name === "set-house-rules") {
+        const picked = houseRules.enable("player", "coc7", parseRuleIds(cmd.options["houseRules"]));
+        const say = (prose: string) =>
+          void hub.publish(cmdRoom, {
+            kind: "post",
+            speaker: { actorId: actorId("system:系统"), name: "系统", kind: "system" },
+            prose,
+          });
+        if (cmd.name === "set-house-rules" && route.campaign === camp && started)
+          return say(RULES_LOCKED);
+        if (!picked.ok) return say(picked.reason);
+        const target = cmd.name === "open-campaign" ? fresh : route.campaign;
+        enabled[target] = picked.rules;
+        if (cmd.name === "open-campaign")
+          hub.publish(cmdRoom, { kind: "goto", campaign: fresh, scene });
+        return;
+      }
       if (cmd.name === "save-card") return saveCard(event);
       if (cmd.name === "seat-card") return seatCard(event);
       if (cmd.name === "create-character-card") {

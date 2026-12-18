@@ -1,6 +1,7 @@
-import type { RuleSystem } from "../../domain/campaign.js";
+import type { CampaignHouseRule, RuleSystem } from "../../domain/campaign.js";
 import type { Post } from "../../domain/post.js";
 import { ruleSystem } from "../../rules/index.js";
+import { houseRulesSection } from "./house-rule-prompt.js";
 
 /**
  * npc-prompt.ts — pure assembly of an agent-played character's prompts
@@ -55,12 +56,20 @@ const asCharacter = (system: RuleSystem) => [
   "- 有人说服、恐吓、欺骗你时，DM 点你时会告诉你检定结果（你被说动 / 吓住了没有）：照着演。被说动也只交出你亲手拿着、亲眼见过的那件事（身份里写的线索），不把你知道的全部内情一口气说破，不多说一句；没被说动就照样守口。",
 ];
 
-/** The stable part: the craft, the format, then who they are — last.
+/** The stable part: the craft, the format, the table's 村规 (ADR-0022 #147:
+ *  their npc text, when it has any), then who they are — last.
  *  `system`: the campaign's (#134). */
-export function buildNpcSystemPrompt(system: RuleSystem, kind: NpcKind, identity: string): string {
+export function buildNpcSystemPrompt(
+  system: RuleSystem,
+  kind: NpcKind,
+  identity: string,
+  houseRules?: readonly CampaignHouseRule[],
+): string {
+  const rules = houseRulesSection(houseRules, "npc");
   return [
     ...craft(system),
     ...(kind === "investigator" ? asInvestigator(system) : asCharacter(system)),
+    ...(rules.length > 0 ? ["", ...rules] : []),
     "",
     "## 这是你的角色身份",
     identity,

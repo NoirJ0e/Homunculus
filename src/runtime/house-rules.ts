@@ -1,4 +1,4 @@
-import type { RuleSystem } from "../domain/campaign.js";
+import type { CampaignHouseRule, RuleSystem } from "../domain/campaign.js";
 import {
   visibleTo,
   type HouseRuleEntry,
@@ -7,7 +7,7 @@ import {
   type HouseRuleText,
 } from "../ports/house-rule-store.js";
 import type { Visibility } from "../ports/scenario-store.js";
-import { isRuleSystem } from "../rules/index.js";
+import { isRuleSystem, ruleSystem } from "../rules/index.js";
 
 /**
  * house-rules.ts — the 「村规」 page's actions (ADR-0022 #146): write a 文字村规,
@@ -30,9 +30,34 @@ export type HouseRuleOutcome =
       readonly reason: string;
     };
 
+/** The rules a campaign enables (#147), copied — or why not. */
+export type HouseRulePick =
+  | { readonly ok: true; readonly rules: readonly CampaignHouseRule[] }
+  | { readonly ok: false; readonly reason: string };
+
+/** Most rules one campaign may enable (they all go into its prompts). */
+export const MAX_ENABLED_HOUSE_RULES = 10;
+
+/** The rule ids a command carries (`a,b,c`; empty = none). */
+export const parseRuleIds = (raw: string | undefined): string[] => [
+  ...new Set(
+    (raw ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  ),
+];
+
 export interface HouseRules {
   /** The rules `player` can see: their own and the public ones, newest first. */
   list(player: string): HouseRuleEntry[];
+  /**
+   * ADR-0022 #147 — the rules `player` enables for a campaign of `system`:
+   * each one they can see and that applies to the system, copied as its
+   * current version (later edits don't reach the campaign). Any id that isn't
+   * one is refused with the reason — never silently dropped.
+   */
+  enable(player: string, system: RuleSystem, ids: readonly string[]): HouseRulePick;
   create(player: string, raw: unknown): HouseRuleOutcome;
   revise(player: string, id: string, raw: unknown): HouseRuleOutcome;
   setVisibility(player: string, id: string, raw: unknown): HouseRuleOutcome;
@@ -88,6 +113,24 @@ export function createHouseRules(deps: HouseRulesDeps): HouseRules {
   };
   return {
     list: (player) => store.list(player),
+    enable(player, system, ids) {
+      if (ids.length > MAX_ENABLED_HOUSE_RULES)
+        return { ok: false, reason: `一团最多启用 ${MAX_ENABLED_HOUSE_RULES} 条村规。` };
+      const rules: CampaignHouseRule[] = [];
+      for (const id of ids) {
+        const rule = store.get(id);
+        // Someone else's private rule is, to this player, not there.
+        if (!rule || !visibleTo(rule, player))
+          return { ok: false, reason: `没有这条村规：${id}。` };
+        if (!rule.systems.includes(system))
+          return {
+            ok: false,
+            reason: `「${rule.label}」不适用于${ruleSystem(system).shortLabel}的团。`,
+          };
+        rules.push({ id: rule.id, version: rule.version, label: rule.label, text: rule.text });
+      }
+      return { ok: true, rules };
+    },
     create(player, raw) {
       const r = parseRevision(raw);
       if (typeof r === "string") return invalid(r);

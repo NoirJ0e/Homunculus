@@ -2,7 +2,7 @@ import { useState } from "react";
 import { LOBBY, type ShelfBookView } from "../../src/adapters/web/protocol.ts";
 import { Header } from "./room/Header.tsx";
 import { useRoom } from "./room/useRoom.ts";
-import { useList } from "./Shelf.tsx";
+import { useList } from "./useList.ts";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 
 /**

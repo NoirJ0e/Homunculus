@@ -15,6 +15,9 @@ export interface CampaignMeta {
   /** ADR-0017 #100 — the owner chose to see the whole scenario (default:
    *  blindbox — they play with the rest of the table). */
   readonly spoiler?: boolean;
+  /** ADR-0022 #147 — when the table first opened (开场). From then on its
+   *  村规 are locked, across restarts too. */
+  readonly startedAt?: string;
 }
 
 export interface CampaignMetaStore {

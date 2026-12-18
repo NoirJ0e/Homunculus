@@ -1,7 +1,7 @@
 import type { ActorId, CampaignId, SceneId } from "../domain/ids.js";
 import { actorId } from "../domain/ids.js";
 import type { Soul } from "../domain/soul.js";
-import type { RuleSystem } from "../domain/campaign.js";
+import type { CampaignHouseRule, RuleSystem } from "../domain/campaign.js";
 import type { DicePort } from "../ports/dice.js";
 import type { CardStore } from "../ports/card-store.js";
 import type { NpcPort } from "../ports/npc.js";
@@ -98,6 +98,9 @@ export interface TableDeps {
   /** The campaign's rule system (the DM's dice language; everyone's words,
    *  #134). Absent: the default system. */
   readonly system?: RuleSystem;
+  /** ADR-0022 #147 — the campaign's enabled 村规: into the DM's prompt and
+   *  every agent-played character's (teammates and key characters). */
+  readonly houseRules?: readonly CampaignHouseRule[];
   /** ADR-0017 #94 — the campaign's scenario: the DM's brief. Production
    *  always has one (ADR-0020); a diagnostic engine-only table may not, and
    *  then has no brief and no scenario tools. */
@@ -221,6 +224,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
       persona,
       kind: "investigator",
       system: rules.id,
+      ...(deps.houseRules && { houseRules: deps.houseRules }),
       nameOf,
       generate: guardedFor(`npc:${soul.personaCore.name}`),
     });
@@ -306,6 +310,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
                       persona: p,
                       kind: "character",
                       system: rules.id,
+                      ...(deps.houseRules && { houseRules: deps.houseRules }),
                       nameOf,
                       generate: g,
                     }).takeTurn(ctx);
@@ -352,6 +357,7 @@ export function assembleTable(deps: TableDeps): AssembledTable {
       ...humanIds.map((id) => ({ actorId: id, role: "human" as const, name: humanName(id) })),
     ],
     ...(deps.system && { system: deps.system }),
+    ...(deps.houseRules && { houseRules: deps.houseRules }),
   });
 
   return {
