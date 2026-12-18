@@ -16,18 +16,22 @@ export function useApplicableRules(
 /**
  * Tick the 村规 to enable (ADR-0022 #147) — on the shelf when opening a
  * campaign, and on the table panel before 开场. A rule enabled is copied at
- * the version shown; later edits to it don't reach the campaign.
+ * the version shown; later edits to it don't reach the campaign. #148 — the
+ * ones the book recommends come ticked (see recommendedChoice) and marked.
  */
 export function HouseRulePicker({
   rules,
   chosen,
   onChange,
   legend = "启用村规（可不选）",
+  recommended,
 }: {
   rules: readonly HouseRuleView[];
   chosen: ReadonlySet<string>;
   onChange: (next: ReadonlySet<string>) => void;
   legend?: string;
+  /** #148 — the ones the book recommends (marked 「书推荐」). */
+  recommended?: ReadonlySet<string>;
 }) {
   const toggle = (id: string) => {
     const next = new Set(chosen);
@@ -61,6 +65,7 @@ export function HouseRulePicker({
               {r.label}
               <span className="ml-1 text-subtle">
                 v{r.version} · {r.mine ? "我的" : "公共"}
+                {recommended?.has(r.id) && " · 书推荐"}
               </span>
             </span>
           </label>

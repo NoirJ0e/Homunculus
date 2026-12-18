@@ -63,6 +63,16 @@ export interface BookVersion {
   readonly report?: PrepReport;
   /** What changed in this version. */
   readonly note?: string;
+  /** ADR-0022 #148 — the 村规 this version recommends (house-rule ids): ticked
+   *  by default when a campaign is opened from it. Absent = none. */
+  readonly houseRules?: readonly string[];
+}
+
+/** What a version of a book is made of (its number and date are the shelf's). */
+export interface BookContent {
+  readonly scenario: Scenario;
+  readonly report?: PrepReport;
+  readonly houseRules?: readonly string[];
 }
 
 /** Public books are on everyone's shelf; private ones only on their owner's
@@ -89,15 +99,10 @@ export interface ScenarioLibrary {
   /** A book's versions, oldest first. */
   versions(id: string): readonly Omit<BookVersion, "scenario" | "report">[];
   /** Put a new book on the shelf, as version 1. */
-  add(
-    book: Book,
-    first: { readonly scenario: Scenario; readonly report?: PrepReport },
-  ): LibraryEntry;
-  /** A new version of a book; the earlier ones stay. */
-  revise(
-    id: string,
-    next: { readonly scenario: Scenario; readonly report?: PrepReport; readonly note?: string },
-  ): LibraryEntry;
+  add(book: Book, first: BookContent): LibraryEntry;
+  /** A new version of a book; the earlier ones stay. Its recommended 村规 are
+   *  this version's: absent = none (#148). */
+  revise(id: string, next: BookContent & { readonly note?: string }): LibraryEntry;
 }
 
 /** What a new book is written from (the prep agents' input). */

@@ -1,11 +1,10 @@
-import type { Scenario } from "../../../domain/scenario.js";
 import {
   type Book,
+  type BookContent,
   type BookVersion,
   entryOf,
   type LibraryEntry,
   onShelfOf,
-  type PrepReport,
   type ScenarioLibrary,
 } from "../../../ports/scenario-store.js";
 import { parsed, type Db } from "./db.js";
@@ -64,7 +63,7 @@ export class SqliteScenarioLibrary implements ScenarioLibrary {
     const v = book && this.version(id, version);
     return book && v ? entryOf(book, v) : undefined;
   }
-  add(book: Book, first: { scenario: Scenario; report?: PrepReport }): LibraryEntry {
+  add(book: Book, first: BookContent): LibraryEntry {
     const v: BookVersion = { version: 1, updatedAt: book.createdAt, ...first };
     this.db.transaction(() => {
       this.db
@@ -74,10 +73,7 @@ export class SqliteScenarioLibrary implements ScenarioLibrary {
     })();
     return { ...book, ...v };
   }
-  revise(
-    id: string,
-    next: { scenario: Scenario; report?: PrepReport; note?: string },
-  ): LibraryEntry {
+  revise(id: string, next: BookContent & { readonly note?: string }): LibraryEntry {
     return this.db.transaction(() => {
       const book = this.book(id);
       if (!book) throw new Error(`no book ${id}`);

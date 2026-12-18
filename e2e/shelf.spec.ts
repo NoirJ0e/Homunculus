@@ -3,6 +3,7 @@ import { inTools } from "./tools.ts";
 
 // ADR-0020 #136 — a campaign starts from a book on the shelf.
 // ADR-0022 #147 — with the 村规 ticked there; the owner can change them until 开场.
+// #148 — the ones the book recommends come ticked.
 test("home: three ways in; 开一场新团 → 书架 → 用这本开团 (+村规) → the campaign", async ({
   page,
   isMobile,
@@ -23,10 +24,19 @@ test("home: three ways in; 开一场新团 → 书架 → 用这本开团 (+村�
   await expect(writing.getByRole("button", { name: "重新写" })).toBeVisible();
   await expect(writing.getByRole("button", { name: "改用快速" })).toBeVisible();
 
-  // 「用这本开团」 unfolds the 村规 for the book's system; tick one, then 开团.
+  // #148 — the book recommends a 村规: the shelf names it.
+  await expect(shelf).toContainText("推荐村规：「理智检定失败要描述幻觉」");
+
+  // 「用这本开团」 unfolds the 村规 for the book's system, the recommended one
+  // already ticked (and marked); the player may untick it — here they keep it.
   await shelf.getByRole("button", { name: "用这本开团" }).click();
   const open = shelf.getByRole("group", { name: "用《雾港账本》开团" });
-  await open.getByLabel("理智检定失败要描述幻觉").check();
+  const recommended = open.getByLabel("理智检定失败要描述幻觉");
+  await expect(recommended).toBeChecked();
+  await expect(open).toContainText("书推荐");
+  await recommended.uncheck();
+  await expect(recommended).not.toBeChecked();
+  await recommended.check();
   await open.getByRole("button", { name: "开团" }).click();
   await expect(page).toHaveURL(/\/c\/fresh\/s\/main$/);
 

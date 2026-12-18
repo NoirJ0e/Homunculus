@@ -5,11 +5,11 @@ import type { CardVault, VaultCard } from "../../ports/card-vault.js";
 import type { Player, PlayerStore } from "../../ports/player-store.js";
 import {
   type Book,
+  type BookContent,
   type BookVersion,
   type CampaignScenarioStore,
   entryOf,
   onShelfOf,
-  type PrepReport,
   type PrepStatus,
   type ScenarioLibrary,
 } from "../../ports/scenario-store.js";
@@ -80,13 +80,13 @@ export class MemoryScenarioLibrary implements ScenarioLibrary {
   versions(id: string) {
     return (this.vs.get(id) ?? []).map(({ scenario: _s, report: _r, ...head }) => head);
   }
-  add(book: Book, first: { scenario: Scenario; report?: PrepReport }) {
+  add(book: Book, first: BookContent) {
     const v: BookVersion = { version: 1, updatedAt: book.createdAt, ...first };
     this.books.set(book.id, book);
     this.vs.set(book.id, [v]);
     return { ...book, ...v };
   }
-  revise(id: string, next: { scenario: Scenario; report?: PrepReport; note?: string }) {
+  revise(id: string, next: BookContent & { readonly note?: string }) {
     const book = this.books.get(id);
     if (!book) throw new Error(`no book ${id}`);
     const all = this.vs.get(id)!;

@@ -16,6 +16,7 @@ import type { CampaignScenarioStore } from "../ports/scenario-store.js";
 import { buildWriterPrompt } from "../adapters/agent-sdk/writer-prompt.js";
 import { createWriterMcpServer, WRITER_TOOLS } from "../adapters/agent-sdk/writer-mcp.js";
 import type { BookSeed } from "../ports/writing-job-store.js";
+import type { HouseRules } from "../runtime/house-rules.js";
 import {
   chargenToolNames,
   chargenTools,
@@ -96,6 +97,8 @@ export interface RunnerDeps {
   /** ADR-0020 #137 — start writing a book for `owner`'s shelf; returns what
    *  to tell the writing assistant. */
   readonly writeBook?: (owner: string, seed: BookSeed, mode: "quick" | "full") => string;
+  /** ADR-0022 #148 — the 村规, for the books the writing assistant recommends them in. */
+  readonly houseRules?: Pick<HouseRules, "list" | "enable">;
   /** A campaign's table came up — its referee (scene membership for the page). */
   readonly onTable?: (campaign: CampaignId, referee: Referee) => void;
   /**
@@ -314,19 +317,24 @@ export function makeRunners(deps: RunnerDeps): Runners {
    * The lobby room is the player's own (its scene is their id): what it
    * writes goes on their shelf.
    */
-  const runWriterQuery = (ctx: QueryRunnerContext): QueryHandle =>
-    runConversation(ctx, WRITER, {
+  const runWriterQuery = (ctx: QueryRunnerContext): QueryHandle => {
+    const owner = ctx.room.slice(ctx.room.indexOf("/") + 1);
+    const rules = deps.houseRules;
+    return runConversation(ctx, WRITER, {
       systemPrompt: buildWriterPrompt(),
       mcpServers: {
-        writer: createWriterMcpServer((seed, mode) =>
-          deps.writeBook
-            ? deps.writeBook(ctx.room.slice(ctx.room.indexOf("/") + 1), seed, mode)
-            : "现在写不了本。",
+        writer: createWriterMcpServer(
+          (seed, mode) => (deps.writeBook ? deps.writeBook(owner, seed, mode) : "现在写不了本。"),
+          rules && {
+            list: () => rules.list(owner),
+            check: (system, ids) => rules.enable(owner, system, ids),
+          },
         ),
       },
       allowedTools: [...WRITER_TOOLS],
       permissionMode: "bypassPermissions",
     });
+  };
 
   const deleteSession = (room: string): void => {
     const teardown = teardowns.get(room);

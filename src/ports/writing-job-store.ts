@@ -13,6 +13,9 @@ export interface BookSeed {
   readonly desiredClimax: string;
   readonly system: RuleSystem;
   readonly setting: BookSetting;
+  /** ADR-0022 #148 — the 村规 the book recommends (house-rule ids the player
+   *  could see and that apply to its system when the writer recorded them). */
+  readonly houseRules?: readonly string[];
 }
 
 export interface WritingJob {

@@ -3,6 +3,7 @@ import { useList } from "./useList.ts";
 import { LOBBY, type ShelfBookView, type WritingJobView } from "../../src/adapters/web/protocol.ts";
 import { Header } from "./room/Header.tsx";
 import { HouseRulePicker, useApplicableRules } from "./HouseRulePicker.tsx";
+import { recommendedChoice } from "./recommendedRules.ts";
 import { useRoom } from "./room/useRoom.ts";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 
@@ -12,7 +13,8 @@ import { ThemeToggle } from "./ThemeToggle.tsx";
  * campaign keeps the version shown. Or write one of your own first (#137):
  * books being written show here too, and a failed one can be retried.
  * ADR-0022 #147 — when there are 村规 for the book's system, 「用这本开团」
- * first unfolds them to tick, then 「开团」.
+ * first unfolds them to tick, then 「开团」. #148 — the ones the book
+ * recommends show under it, and come ticked (the player can untick them).
  */
 export function Shelf() {
   // The lobby room carries the command and the goto it sends back.
@@ -50,7 +52,7 @@ export function Shelf() {
   };
   const start = (b: ShelfBookView) => {
     if (forBook(b).length === 0) return void open(b);
-    setChosen(new Set());
+    setChosen(recommendedChoice(b.houseRules, forBook(b)));
     setPicking(b.id);
   };
   return (
@@ -82,6 +84,11 @@ export function Shelf() {
                     </span>
                   </p>
                   <p className="text-muted">{b.premise}</p>
+                  {b.houseRules.length > 0 && (
+                    <p className="text-subtle">
+                      推荐村规：{b.houseRules.map((r) => `「${r.label}」`).join("")}
+                    </p>
+                  )}
                 </div>
                 {picking === b.id ? (
                   <div
@@ -89,7 +96,12 @@ export function Shelf() {
                     aria-label={`用《${b.title}》开团`}
                     className="w-full space-y-2 border-t border-line-subtle pt-2"
                   >
-                    <HouseRulePicker rules={forBook(b)} chosen={chosen} onChange={setChosen} />
+                    <HouseRulePicker
+                      rules={forBook(b)}
+                      chosen={chosen}
+                      onChange={setChosen}
+                      recommended={new Set(b.houseRules.map((r) => r.id))}
+                    />
                     <div className="flex flex-wrap gap-2">
                       <button
                         disabled={busy !== undefined}

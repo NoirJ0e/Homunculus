@@ -161,6 +161,10 @@ export interface ShelfBookView {
   readonly visibility: "public" | "private";
   /** On the player's own (private) shelf. */
   readonly mine: boolean;
+  /** ADR-0022 #148 — the 村规 this version recommends that the player can see
+   *  and that apply to its system (ticked by default when opening with it).
+   *  Someone else's private rule is left out, name and all. */
+  readonly houseRules: readonly { readonly id: string; readonly label: string }[];
 }
 
 /** ADR-0022 #146 — a 文字村规 the player can see (GET /api/house-rules): its

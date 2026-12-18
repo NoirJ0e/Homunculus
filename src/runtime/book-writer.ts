@@ -73,6 +73,7 @@ export function createBookWriter(deps: BookWriterDeps) {
       deps.onFailed(failed);
       return;
     }
+    const recommended = job.seed.houseRules ?? [];
     const book = deps.library.add(
       {
         id: deps.newId(),
@@ -85,7 +86,12 @@ export function createBookWriter(deps: BookWriterDeps) {
         mode: job.mode,
         createdAt: deps.now().toISOString(),
       },
-      { scenario, ...(report && { report }) },
+      {
+        scenario,
+        ...(report && { report }),
+        // #148 — the 村规 the writer recorded, on version 1.
+        ...(recommended.length > 0 && { houseRules: recommended }),
+      },
     );
     const done: WritingJob = { ...job, state: "done", bookId: book.id };
     deps.jobs.set(done);

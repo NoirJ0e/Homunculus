@@ -255,7 +255,7 @@ const server = await startWebServer(
         reason: "没能写出通过校验的模组。",
       },
     ],
-    // ADR-0020 #136 — the shelf: one book; 「用这本开团」 lands on the demo campaign.
+    // ADR-0020 #136 — the shelf: one book; 「用这本开团」 lands on a fresh campaign.
     listShelf: () => [
       {
         id: "s1",
@@ -267,6 +267,10 @@ const server = await startWebServer(
         updatedAt: "2026-12-17T00:00:00.000Z",
         visibility: "private" as const,
         mine: true,
+        // #148 — it recommends the sample 村规 (the real visibility / system check).
+        houseRules: houseRules
+          .recommended("player", "coc7", ["hr-sample"])
+          .map((r) => ({ id: r.id, label: r.label })),
       },
     ],
     // #100 — the demo owner chose spoilers: the fixture scenario, one clue found.

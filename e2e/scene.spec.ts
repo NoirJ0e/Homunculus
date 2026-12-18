@@ -118,8 +118,12 @@ test("自己聊一本: the writing assistant writes a book → 写好了 → 立
   const done = page.getByRole("region", { name: "写好的本" });
   await expect(done).toContainText("《雾港账本》");
   await expect(done.getByRole("link", { name: "去书架看看" })).toHaveAttribute("href", "/new");
+  // #148 — the 村规 the book recommends come ticked here too; untick it.
+  const rule = done.getByLabel("理智检定失败要描述幻觉");
+  await expect(rule).toBeChecked();
+  await rule.uncheck();
   await done.getByRole("button", { name: "立刻用它开团" }).click();
-  // A fresh campaign (no 村规 ticked: its owner can add them on the table panel).
+  // A fresh campaign (no 村规: its owner can add them on the table panel).
   await expect(page).toHaveURL(/\/c\/fresh\/s\/main$/);
 
   // Back on the writing page, the history is there but the navigation is not replayed.

@@ -373,6 +373,7 @@ describe("Web substrate — lobby (#65)", () => {
       updatedAt: "2026-12-17T00:00:00.000Z",
       visibility: "private" as const,
       mine: true,
+      houseRules: [],
     };
     server = await startWebServer({
       hub: new SceneHub(),

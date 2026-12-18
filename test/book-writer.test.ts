@@ -169,10 +169,10 @@ describe("writing jobs in the library", () => {
 });
 
 describe("the writing assistant", () => {
-  test("its one tool hands the settled seed to the writer — a book, not a campaign", async () => {
+  test("write_book hands the settled seed to the writer — a book, not a campaign", async () => {
     const got: unknown[] = [];
     const tools = writerTools((s, mode) => (got.push([s, mode]), "已开始快速写本"));
-    expect(tools.map((t) => t.name)).toEqual(["write_book"]);
+    expect(tools.map((t) => t.name)).toEqual(["write_book", "list_house_rules"]);
     const r = await tools[0]!.handler(
       {
         system: "coc7",

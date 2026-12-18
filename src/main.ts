@@ -30,7 +30,8 @@ import {
 } from "./composition/runners.js";
 import { FileTraceSink } from "./adapters/trace/file-trace-sink.js";
 import { SceneHub, WebSubstrate, roomOf } from "./adapters/web/scene-hub.js";
-import { LOBBY, VAULT, type ShelfBookView, type WritingJobView } from "./adapters/web/protocol.js";
+import { LOBBY, VAULT, type WritingJobView } from "./adapters/web/protocol.js";
+import { shelfBookView } from "./adapters/web/shelf-view.js";
 import { vaultCardView } from "./adapters/web/card-view.js";
 import { checkView } from "./adapters/web/check-view.js";
 import { createIdentity } from "./runtime/identity.js";
@@ -289,6 +290,7 @@ const bookWriter = createBookWriter({
 bookWriter.recover();
 
 const runners = makeRunners({
+  houseRules,
   writeBook: (owner, seed, mode) => {
     bookWriter.start(owner, seed, mode);
     return mode === "full"
@@ -718,18 +720,7 @@ const server = await startWebServer(
           ...(j.stage !== undefined && { stage: j.stage }),
           ...(j.reason !== undefined && { reason: j.reason }),
         })),
-    listShelf: (player) =>
-      library.list(player).map((b): ShelfBookView => ({
-        id: b.id,
-        title: b.title,
-        premise: b.premise,
-        system: b.system,
-        systemLabel: ruleSystem(b.system).shortLabel,
-        version: b.version,
-        updatedAt: b.updatedAt,
-        visibility: b.visibility,
-        mine: b.ownerId === player,
-      })),
+    listShelf: (player) => library.list(player).map((b) => shelfBookView(b, player, houseRules)),
     houseRules: houseRulesApi(houseRules),
     staticDir: fileURLToPath(new URL("../web/dist", import.meta.url)),
   },

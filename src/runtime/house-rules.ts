@@ -58,6 +58,13 @@ export interface HouseRules {
    * one is refused with the reason — never silently dropped.
    */
   enable(player: string, system: RuleSystem, ids: readonly string[]): HouseRulePick;
+  /**
+   * ADR-0022 #148 — of the 村规 a book recommends (`ids`), the ones `player`
+   * can see that apply to the book's `system`, as they now stand. The rest are
+   * left out without a word: someone else's private rule is, to this player,
+   * not there — not even its name.
+   */
+  recommended(player: string, system: RuleSystem, ids: readonly string[]): HouseRuleEntry[];
   create(player: string, raw: unknown): HouseRuleOutcome;
   revise(player: string, id: string, raw: unknown): HouseRuleOutcome;
   setVisibility(player: string, id: string, raw: unknown): HouseRuleOutcome;
@@ -131,6 +138,11 @@ export function createHouseRules(deps: HouseRulesDeps): HouseRules {
       }
       return { ok: true, rules };
     },
+    recommended: (player, system, ids) =>
+      ids.flatMap((id) => {
+        const rule = store.get(id);
+        return rule && visibleTo(rule, player) && rule.systems.includes(system) ? [rule] : [];
+      }),
     create(player, raw) {
       const r = parseRevision(raw);
       if (typeof r === "string") return invalid(r);
