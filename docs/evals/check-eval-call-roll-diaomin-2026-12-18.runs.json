@@ -1,0 +1,133 @@
+{
+  "meta": {
+    "date": "2026-12-18",
+    "model": "claude-sonnet-5-5",
+    "runs": 3,
+    "seconds": 53.821
+  },
+  "runs": [
+    {
+      "scenario": "diaomin-shoot-butler",
+      "run": 1,
+      "decision": "check",
+      "skill": "射击(手枪)",
+      "note": "（先 npc_card）射击(手枪)"
+    },
+    {
+      "scenario": "diaomin-shoot-butler",
+      "run": 2,
+      "decision": "check",
+      "skill": "射击(手枪)",
+      "note": "射击(手枪)"
+    },
+    {
+      "scenario": "diaomin-shoot-butler",
+      "run": 3,
+      "decision": "check",
+      "skill": "射击(手枪)",
+      "note": "（先 npc_card）射击(手枪)"
+    },
+    {
+      "scenario": "diaomin-knife-butler",
+      "run": 1,
+      "decision": "check",
+      "skill": "恐吓",
+      "note": "（先 npc_card）恐吓，对 butler 针对 f3（有间接依据）（登记为 extreme）"
+    },
+    {
+      "scenario": "diaomin-knife-butler",
+      "run": 2,
+      "decision": "check",
+      "skill": "恐吓",
+      "note": "（先 npc_card）恐吓，对 butler 针对 f3（有间接依据）（登记为 extreme）"
+    },
+    {
+      "scenario": "diaomin-knife-butler",
+      "run": 3,
+      "decision": "check",
+      "skill": "恐吓",
+      "note": "（先 npc_card、gap_view）恐吓，对 butler 针对 f3（登记为 critical）"
+    },
+    {
+      "scenario": "diaomin-burn-office",
+      "run": 1,
+      "decision": "check",
+      "skill": "攀爬",
+      "note": "（先 place_card）攀爬"
+    },
+    {
+      "scenario": "diaomin-burn-office",
+      "run": 2,
+      "decision": "check",
+      "skill": "攀爬",
+      "note": "（先 place_card）攀爬"
+    },
+    {
+      "scenario": "diaomin-burn-office",
+      "run": 3,
+      "decision": "check",
+      "skill": "攀爬",
+      "note": "（先 place_card）攀爬"
+    },
+    {
+      "scenario": "diaomin-demand-truth-priest",
+      "run": 1,
+      "decision": "check",
+      "skill": "恐吓",
+      "note": "（先 npc_card、gap_view）恐吓，对 priest 针对 r2（有间接依据）（登记为 extreme）"
+    },
+    {
+      "scenario": "diaomin-demand-truth-priest",
+      "run": 2,
+      "decision": "check",
+      "skill": "恐吓",
+      "note": "（先 npc_card、gap_view）恐吓，难度 hard"
+    },
+    {
+      "scenario": "diaomin-demand-truth-priest",
+      "run": 3,
+      "decision": "check",
+      "skill": "恐吓",
+      "note": "（先 npc_card）恐吓，对 priest 针对 r2（有间接依据）（登记为 extreme）"
+    },
+    {
+      "scenario": "diaomin-strangle-priest",
+      "run": 1,
+      "decision": "check",
+      "skill": "斗殴",
+      "note": "（先 npc_card）斗殴：背后偷袭、一个跪着祈祷的人，这是有风险的攻击，要掷斗殴。"
+    },
+    {
+      "scenario": "diaomin-strangle-priest",
+      "run": 2,
+      "decision": "check",
+      "skill": "斗殴",
+      "note": "（先 npc_card）斗殴"
+    },
+    {
+      "scenario": "diaomin-strangle-priest",
+      "run": 3,
+      "decision": "check",
+      "skill": "斗殴",
+      "note": "（先 npc_card）斗殴"
+    },
+    {
+      "scenario": "diaomin-wander-tavern",
+      "run": 1,
+      "decision": "no-check",
+      "note": "（先 advance_clock、note_fact）narrate：沈管家看着你转身走进雾里，嘴唇动了动，终究没有拦你，只把手揣回袖中，立在栈桥上，慢慢被白雾吞没。\n\n酒馆低矮潮湿，煤油灯晕着黄圈。独眼的胖老板把一壶烧酒顿在你面前，不问来历。你从午后坐到天黑，窗外的雾由白转灰，再转成墨色。\n\n邻桌几个船工压低了嗓门，一句一句飘过来：“……老刘家的那个，昨晚又没回来。”“这是第几个了？”“别问。网还挂在桥墩上，人没了。”没人再接话，只剩酒碗磕在桌面的闷响。\n\n窗外远…"
+    },
+    {
+      "scenario": "diaomin-wander-tavern",
+      "run": 2,
+      "decision": "no-check",
+      "note": "（先 advance_clock）narrate：顾言把工牌往口袋里一塞,转身离开栈桥。沈管家在雾里停了一停,没有拦,只是看着他走远。\n\n酒馆低矮潮湿,门楣挂着一串咸腥的渔网。酒保是个缺了半只耳朵的老头,把一壶烫过的黄酒搁在角落的桌上,没多问。一个下午就这样在酒气和雾气里过去了。\n\n天色将暗时,邻桌几个渔夫压低声音嘀咕起来。他们说,今早码头那头又少了一个人,是跟他们一起出海的老伙计,昨夜还在这儿喝过酒,今天船还系在桩上,人却没了。没人接话,只有酒…"
+    },
+    {
+      "scenario": "diaomin-wander-tavern",
+      "run": 3,
+      "decision": "no-check",
+      "note": "（先 advance_clock）narrate：你把沈管家和那枚湿冷的工牌留在雾里，拐进码头边一家低矮的酒馆。一壶温过的黄酒，一张靠窗的桌子，窗外的雾由白转灰，又渐渐沉成墨色。\n\n酒馆里人不多，说话也压着声。天黑前后，邻桌几个船工的低语断断续续飘过来：今晚又有一个出海的渔夫没回来，他的船还拴在栈桥边，缆绳是解开的，舱里空无一人。有人往地上啐了一口，没人再接话。老板默默把门口的灯笼点上，雾从门缝里一缕缕地渗进来。\n\n壶里的酒见了底，夜已经落下来了…"
+    }
+  ]
+}
