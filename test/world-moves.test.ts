@@ -171,3 +171,22 @@ describe("#122 an ending is checked, but a win off the written road still counts
     ).toMatchObject({ ok: true });
   });
 });
+
+describe("#154 结团 — reaching an ending tells the table", () => {
+  test("reach_ending calls onEnding once the ending is on record; a refused one doesn't", async () => {
+    const camp = campaignId("c-end");
+    const store = new MemoryCampaignScenarioStore();
+    store.setScenario(camp, SCENARIO);
+    let ended = 0;
+    const tools = scenarioTools(store, camp, undefined, { onEnding: () => void ended++ });
+    const call = (name: string, args: unknown = {}) =>
+      tools.find((t) => t.name === name)!.handler(args as never, undefined);
+
+    await call("reach_ending", { id: "nope" });
+    expect(ended).toBe(0);
+    await call("reach_ending", { id: "e2" }); // clock not full: refused
+    expect(ended).toBe(0);
+    await call("reach_ending", { id: "e2", how: "他们自己烧了灯塔" });
+    expect(ended).toBe(1);
+  });
+});

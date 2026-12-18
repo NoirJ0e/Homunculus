@@ -77,3 +77,12 @@ describe("#152 the agent dreamer", () => {
     await expect(late.dream(input)).rejects.toThrow();
   });
 });
+
+describe("#154 the ending dream", () => {
+  test("asks to fold the whole campaign down, keeping how each bond began", () => {
+    const { system } = buildDreamRequest({ ...input, ending: true });
+    expect(system).toContain("这一团结束了");
+    expect(system).toContain("往团");
+    expect(buildDreamRequest(input).system).not.toContain("这一团结束了");
+  });
+});

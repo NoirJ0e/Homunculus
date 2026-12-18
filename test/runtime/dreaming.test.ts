@@ -167,3 +167,25 @@ describe("#152 做梦 — digesting what they witnessed into their recollection 
     expect(store.load(campaign, butler)).toBeUndefined();
   });
 });
+
+describe("#154 结团梦", () => {
+  test("an ending dream runs on any new post (minNew aside) and says it is the end", async () => {
+    const dreamer = new ScriptedDreamer(citeAll);
+    const { referee, dreams } = setup(dreamer, 50);
+    await referee.narrate(tavern, "灯塔塌了，雾散了。");
+
+    expect(await dreams.dream(ally)).toMatchObject({ kind: "skipped" });
+    const outcomes = await dreams.dreamAll({ ending: true });
+
+    expect(outcomes.find((o) => o.actor === ally)).toMatchObject({ kind: "dreamt" });
+    expect(dreamer.inputs[0]!.ending).toBe(true);
+  });
+
+  test("an ordinary dream doesn't carry the ending flag", async () => {
+    const dreamer = new ScriptedDreamer(citeAll);
+    const { referee, dreams } = setup(dreamer);
+    await referee.narrate(tavern, "一");
+    await dreams.dream(ally);
+    expect("ending" in dreamer.inputs[0]!).toBe(false);
+  });
+});

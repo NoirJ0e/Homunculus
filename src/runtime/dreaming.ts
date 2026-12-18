@@ -51,11 +51,16 @@ export type DreamOutcome =
   | { readonly actor: ActorId; readonly kind: "skipped" | "busy" }
   | { readonly actor: ActorId; readonly kind: "failed"; readonly why: string };
 
+export interface DreamOptions {
+  readonly ending?: boolean;
+}
+
 export interface Dreams {
-  /** One character's dream. */
-  dream(actor: ActorId): Promise<DreamOutcome>;
+  /** One character's dream. `ending` (#154): the campaign is over — any new
+   *  post is enough, and the dream folds the campaign down. */
+  dream(actor: ActorId, o?: DreamOptions): Promise<DreamOutcome>;
   /** Everyone in the cast, side by side. */
-  dreamAll(): Promise<DreamOutcome[]>;
+  dreamAll(o?: DreamOptions): Promise<DreamOutcome[]>;
   /** Who dreams, right now. */
   actors(): ActorId[];
   /** How many posts a character witnessed since its last dream (#153). */
@@ -66,7 +71,7 @@ export function makeDreams(deps: DreamsDeps): Dreams {
   const dreaming = new Set<ActorId>();
   const minNew = deps.minNew ?? 1;
 
-  const dream = async (actor: ActorId): Promise<DreamOutcome> => {
+  const dream = async (actor: ActorId, o: DreamOptions = {}): Promise<DreamOutcome> => {
     const member = deps.cast().find((m) => m.actor === actor);
     const persona = member?.persona();
     if (member === undefined || persona === undefined) return { actor, kind: "skipped" };
@@ -75,7 +80,7 @@ export function makeDreams(deps: DreamsDeps): Dreams {
     const before = deps.store.load(deps.campaign, actor);
     const end = deps.record.logLength();
     const fresh = deps.record.witnessed(actor, before?.cursor ?? 0).filter((w) => w.seq < end);
-    if (fresh.length < minNew) return { actor, kind: "skipped" };
+    if (fresh.length < (o.ending ? 1 : minNew)) return { actor, kind: "skipped" };
 
     dreaming.add(actor);
     try {
@@ -90,6 +95,7 @@ export function makeDreams(deps: DreamsDeps): Dreams {
           prose: w.post.prose,
           present: [...w.witnesses].map(deps.nameOf),
         })),
+        ...(o.ending && { ending: true as const }),
       });
       const witnessed = new Set(
         deps.record
@@ -111,7 +117,7 @@ export function makeDreams(deps: DreamsDeps): Dreams {
 
   return {
     dream,
-    dreamAll: () => Promise.all(deps.cast().map((m) => dream(m.actor))),
+    dreamAll: (o) => Promise.all(deps.cast().map((m) => dream(m.actor, o))),
     actors: () => deps.cast().map((m) => m.actor),
     pending: (actor) =>
       deps.record.witnessed(actor, deps.store.load(deps.campaign, actor)?.cursor ?? 0).length,

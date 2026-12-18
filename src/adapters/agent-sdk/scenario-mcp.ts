@@ -43,10 +43,17 @@ export interface ScenarioStage {
   retire(id: string): void;
 }
 
+/** What the table hears from the scenario tools. */
+export interface ScenarioHooks {
+  /** #154 — an ending is on record (结团): the characters dream it over. */
+  readonly onEnding?: () => void;
+}
+
 export function scenarioTools(
   store: CampaignScenarioStore,
   campaign: CampaignId,
   stage?: ScenarioStage,
+  hooks: ScenarioHooks = {},
 ): SdkMcpToolDefinition<any>[] {
   const text = (t: string, error = false) => ({
     content: [{ type: "text" as const, text: t }],
@@ -126,7 +133,10 @@ export function scenarioTools(
         const r = read();
         if (!r) return none;
         const d = reachEnding(r.s, r.ledger, a.id, a.how);
-        if (d.ok) store.setLedger(campaign, d.ledger);
+        if (d.ok) {
+          store.setLedger(campaign, d.ledger);
+          hooks.onEnding?.();
+        }
         return text(d.text, !d.ok);
       },
     ),
@@ -267,12 +277,13 @@ export function createScenarioMcpServer(
   store: CampaignScenarioStore,
   campaign: CampaignId,
   stage?: ScenarioStage,
+  hooks?: ScenarioHooks,
 ): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({
     name: "scenario",
     version: "0.1.0",
     alwaysLoad: true,
-    tools: scenarioTools(store, campaign, stage),
+    tools: scenarioTools(store, campaign, stage, hooks),
   });
 }
 

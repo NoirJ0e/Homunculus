@@ -513,7 +513,14 @@ export function assembleTable(deps: TableDeps): AssembledTable {
     ...(scenarioCast &&
       store && {
         scenario: {
-          server: createScenarioMcpServer(store, deps.campaign, scenarioCast),
+          server: createScenarioMcpServer(store, deps.campaign, scenarioCast, {
+            // #154 — 结团: everyone dreams the campaign down, in the background.
+            onEnding: () =>
+              void dreams
+                ?.dreamAll({ ending: true })
+                .then((o) => deps.onDreams?.(o))
+                .catch((e) => onError(`dream:${deps.scene}`, e)),
+          }),
           onNarrate: scenarioBeat(store, deps.campaign),
           contest: scenarioContest(store, deps.campaign),
           cast: scenarioCast,

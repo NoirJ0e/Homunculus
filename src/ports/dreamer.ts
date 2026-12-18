@@ -30,6 +30,8 @@ export interface DreamInput {
   readonly previous: readonly RecollectionEntry[];
   /** What they witnessed since. */
   readonly lines: readonly DreamLine[];
+  /** #154 — the campaign has ended: fold it down to what is worth carrying. */
+  readonly ending?: true;
 }
 
 export interface Dreamer {
