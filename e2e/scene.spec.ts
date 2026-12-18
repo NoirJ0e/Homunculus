@@ -28,13 +28,23 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await expect(log).toContainText("玩家我举起火把往里走");
   await expect(log).toContainText("你说「我举起火把往里走」");
 
-  // The DM called a check → a roll card in the table's system's words (#133):
-  // a CoC table offers 奖励骰 / 惩罚骰, never D&D's 优势 / 劣势; rolling with a
-  // bonus die resolves it.
+  // The DM called a check → a dice tray in the check card's place, in the
+  // table's system's words (#133): a CoC table offers 奖励骰 / 惩罚骰, never
+  // D&D's 优势 / 劣势. #150 — the dice it takes are picked already (1D100);
+  // declaring a bonus die picks one D10 more; one press rolls.
   const card = page.getByRole("region", { name: "检定" });
   await expect(card).toContainText("检定：侦查");
-  await expect(card.getByRole("button")).toHaveText(["掷骰", "奖励骰", "惩罚骰"]);
+  await expect(card.getByRole("button", { name: "惩罚骰" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "优势" })).toHaveCount(0);
+  await expect(card.getByLabel("将要掷")).toHaveText("1D100");
   await card.getByRole("button", { name: "奖励骰" }).click();
+  await expect(card.getByLabel("将要掷")).toHaveText("1D100+1D10");
+  // Picked wrong → the roll greys out and says what it takes.
+  await card.getByRole("button", { name: "d20" }).click();
+  await expect(card.getByRole("button", { name: "掷骰" })).toBeDisabled();
+  await expect(card).toContainText("选错骰子了：这次要掷 1D100+1D10");
+  await card.getByRole("button", { name: "少一颗 d20" }).click();
+  await card.getByRole("button", { name: "掷骰" }).click();
   // #149 — the dice tumble in (the engine's faces; the bonus die not kept is
   // greyed), then the verdict shows.
   await expect(log.getByRole("img", { name: "d10：60（不取）" })).toBeVisible();
@@ -49,6 +59,23 @@ test("scene page: DM narration streams in, a typed turn reaches the table", asyn
   await card.getByRole("button", { name: "掷骰" }).click();
   await expect(log).toContainText("说服 ×3 → 1 / 42 → 失败");
   await expect(card).toBeHidden();
+
+  // #150 — plain dice the DM asks for (a 理智损失): the tray holds them already.
+  // With 「自动选好骰子」 off the player picks them; until then it can't roll.
+  await page.getByLabel("你的行动").fill("我凑近看那具尸体");
+  await page.getByRole("button", { name: "行动" }).click();
+  await expect(card).toContainText("掷骰：理智损失");
+  await expect(card.getByLabel("将要掷")).toHaveText("1D4");
+  await card.getByLabel("自动选好骰子").uncheck();
+  await expect(card.getByLabel("将要掷")).toHaveText("1D4"); // what's picked stays
+  await card.getByRole("button", { name: "少一颗 d4" }).click();
+  await expect(card.getByRole("button", { name: "掷骰" })).toBeDisabled();
+  await card.getByRole("button", { name: "d4" }).click();
+  await card.getByRole("button", { name: "掷骰" }).click();
+  await expect(log.getByRole("img", { name: "d4：3" })).toBeVisible();
+  await expect(log).toContainText("理智损失：(1D4) ＞ 3（假骰）");
+  await expect(log).toContainText("扣掉 3 点理智");
+  await card.page().evaluate(() => localStorage.removeItem("homunculus.autoPick"));
 
   // ADR-0022 #140 — 「暂存的大成功」: the table enabled it and the player holds
   // one. A miss one step would lift waits on them; using it, the result is the

@@ -201,7 +201,7 @@ const fresh = campaignId("fresh");
 let started = false;
 let paused = false;
 // The check the fake DM called (#145: a 逼问 is one that needs criticals in a row).
-let pending: { skill: string; difficulty?: string } | undefined;
+let pending: { skill: string; difficulty?: string; expr?: string } | undefined;
 const inbox = new PushInbox((a) =>
   hub.publish(roomOf(camp, scene), {
     kind: "waiting",
@@ -488,12 +488,25 @@ for (;;) {
   } else if (turn?.kind === "prose" && turn.prose.includes("逼问")) {
     await say(`（假 DM）你说「${turn.prose}」。你手里一条证据都没有——硬逼他开口。`);
     pending = { skill: "说服", difficulty: "critical:3" };
+  } else if (turn?.kind === "prose" && turn.prose.includes("尸体")) {
+    // #150 — plain dice the DM asks for: not a check, a 理智损失.
+    await say(`（假 DM）你说「${turn.prose}」。那张脸已经不像人了——掷理智损失。`);
+    pending = { skill: "理智损失", expr: "1D4" };
   } else if (turn?.kind === "prose" && turn.prose.includes("翻找")) {
     await say(`（假 DM）你说「${turn.prose}」。旧报纸堆成了山——掷一次图书馆使用。`);
     pending = { skill: "图书馆使用" };
   } else if (turn?.kind === "prose") {
     await say(`（假 DM）你说「${turn.prose}」。黑暗里有什么动了一下——掷一次侦查。`);
     pending = { skill: "侦查" };
+  } else if (turn?.kind === "roll" && pending?.expr !== undefined) {
+    await substrate.emit({
+      sceneId: scene,
+      actorId: human.actorId,
+      prose: `${pending.skill}：(1D4) ＞ 3（假骰）`,
+      dice: [[{ sides: 4, face: "3" }]],
+    });
+    pending = undefined;
+    await say("（假 DM）你扣掉 3 点理智，手一直在抖。");
   } else if (turn?.kind === "roll" && pending?.difficulty !== undefined) {
     await substrate.emit({
       sceneId: scene,

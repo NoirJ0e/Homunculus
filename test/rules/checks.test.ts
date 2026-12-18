@@ -64,14 +64,23 @@ describe("difficulty, in each system's own terms", () => {
 
 describe("the check card's words come from the system", () => {
   test("a CoC check offers only 奖励骰 / 惩罚骰", () => {
+    const oneD100AndD10 = {
+      dice: [
+        { sides: 100, count: 1 },
+        { sides: 10, count: 1 },
+      ],
+      add: 0,
+    };
     const v = checkView("coc7", { actor: actorId("p"), skill: "侦查" });
     expect(v).toEqual({
       skill: "侦查",
       label: "检定",
       modifiers: [
-        { id: "bonus", label: "奖励骰" },
-        { id: "penalty", label: "惩罚骰" },
+        { id: "bonus", label: "奖励骰", need: oneD100AndD10 },
+        { id: "penalty", label: "惩罚骰", need: oneD100AndD10 },
       ],
+      // #150 — the dice the page's tray holds for it.
+      need: { dice: [{ sides: 100, count: 1 }], add: 0 },
     });
   });
 

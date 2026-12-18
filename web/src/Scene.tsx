@@ -1,8 +1,8 @@
 import { ChargenPanel } from "./room/ChargenPanel.tsx";
-import { CheckCard, OfferCard } from "./room/CheckCard.tsx";
+import { OfferCard } from "./room/CheckCard.tsx";
 import { Composer } from "./room/Composer.tsx";
 import { Drawer } from "./room/Drawer.tsx";
-import { AutoRollToggle, DiceTray } from "./room/DiceTray.tsx";
+import { AutoRollToggle, CheckTray, DiceTray } from "./room/DiceTray.tsx";
 import { Header } from "./room/Header.tsx";
 import { MessageLog } from "./room/MessageLog.tsx";
 import { TablePanel } from "./room/TablePanel.tsx";
@@ -154,7 +154,9 @@ export function Scene({
         )}
       </p>
       {check && (
-        <CheckCard
+        <CheckTray
+          // A new roll starts a fresh tray (nothing declared, picked anew).
+          key={JSON.stringify(check)}
           check={check}
           onRoll={(modifier) => command("check", modifier ? { modifier } : {})}
         />

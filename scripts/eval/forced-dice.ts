@@ -9,7 +9,8 @@
  */
 import { NativeDice } from "../../src/adapters/dice/native-dice.js";
 import type { CardStore } from "../../src/ports/card-store.js";
-import type { DicePort, RollRequest, RollResult } from "../../src/ports/dice.js";
+import type { ActorId } from "../../src/domain/ids.js";
+import type { DicePort, DiceSumResult, RollRequest, RollResult } from "../../src/ports/dice.js";
 
 export class ForcedDice implements DicePort {
   constructor(
@@ -40,5 +41,10 @@ export class ForcedDice implements DicePort {
       throw new Error(`ForcedDice: no roll of 「${req.skill}」 reaches 「${this.tier}」`);
     this.onRoll?.(r);
     return r;
+  }
+
+  /** #150 — plain dice (理智损失, 伤害) aren't forced: each lands mid-range. */
+  rollDice(actor: ActorId, expr: string): Promise<DiceSumResult> {
+    return new NativeDice(this.cards, () => 0.5).rollDice(actor, expr);
   }
 }
